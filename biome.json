@@ -1,0 +1,22 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+	"files": {
+		"includes": [
+			"**",
+			"!**/node_modules",
+			"!**/dist",
+			"!**/.wrangler",
+			"!apps/api/drizzle",
+			"!apps/desktop/src-tauri",
+			"!apps/mobile",
+			"!docs/tools",
+			"!**/src/routeTree.gen.ts",
+			"!packages/api-spec/openapi.json",
+			"!bun.lock"
+		]
+	},
+	"css": { "parser": { "tailwindDirectives": true } },
+	"formatter": { "indentStyle": "tab", "lineWidth": 110 },
+	"javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+	"linter": { "enabled": true, "rules": { "preset": "recommended" } }
+}

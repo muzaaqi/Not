@@ -1,0 +1,100 @@
+# Pin toolchains here. Add flutter/rust when CI builds mobile/desktop.
+[tools]
+bun = "1.5.0"
+
+[env]
+_.file = { path = ".env.local", redact = true }
+
+[tasks."api:dev"]
+description = "Run the API locally on Bun (watch mode)"
+run = "bun run --cwd apps/api dev"
+
+[tasks."api:dev:worker"]
+description = "Run the API locally in the Workers runtime (wrangler dev)"
+run = "bun run --cwd apps/api dev:worker"
+
+[tasks."api:typecheck"]
+description = "Type-check the API"
+run = "bun run --cwd apps/api typecheck"
+
+[tasks."api:build:worker"]
+description = "Build the Cloudflare Worker bundle"
+run = "bun run --cwd apps/api build:worker"
+
+[tasks."api:spec"]
+description = "Export the OpenAPI spec to packages/api-spec/openapi.json"
+run = "bun run --cwd apps/api spec"
+
+[tasks."api:test"]
+description = "Run the API tests"
+run = "bun run --cwd apps/api test"
+
+[tasks."db:generate"]
+description = "Generate a Drizzle migration from the schema"
+run = "bun run --cwd apps/api db:generate"
+
+[tasks."db:migrate"]
+description = "Apply migrations (needs API_DATABASE_URL)"
+run = "bun run --cwd apps/api db:migrate"
+
+[tasks."web:dev"]
+description = "Run the TanStack Start web app locally (port 3000)"
+run = "bun run --cwd apps/web dev"
+
+[tasks."web:build"]
+description = "Build the TanStack Start web app (SSR)"
+run = "bun run --cwd apps/web build"
+
+[tasks."web:typecheck"]
+description = "Type-check the web app"
+run = "bun run --cwd apps/web typecheck"
+
+[tasks."desktop:dev"]
+description = "Run the Tauri desktop app locally"
+run = "bun run --cwd apps/desktop tauri dev"
+
+[tasks."desktop:build"]
+description = "Build the desktop Vite frontend bundle"
+run = "bun run --cwd apps/desktop build"
+
+[tasks."desktop:typecheck"]
+description = "Type-check the desktop frontend"
+run = "bun run --cwd apps/desktop typecheck"
+
+[tasks."ui:typecheck"]
+description = "Type-check the shared @not/ui package"
+run = "bun run --cwd packages/ui typecheck"
+
+[tasks."mobile:analyze"]
+description = "Run Flutter static analysis"
+run = "flutter analyze"
+dir = "apps/mobile"
+
+[tasks."mobile:test"]
+description = "Run Flutter tests"
+run = "flutter test"
+dir = "apps/mobile"
+
+[tasks.lint]
+description = "Biome check across repo plus @shadcn/lint on web and desktop"
+run = "bun run lint"
+
+[tasks.typecheck]
+description = "Type-check all TypeScript workspaces"
+depends = ["ui:typecheck", "api:typecheck", "web:typecheck", "desktop:typecheck"]
+run = "echo 'typecheck passed'"
+
+[tasks.test]
+description = "Run all tests that exist"
+depends = ["api:test"]
+run = "echo 'tests passed'"
+
+[tasks.gen]
+description = "Regenerate the OpenAPI spec (Dart client generation is added with apps/mobile)"
+depends = ["api:spec"]
+run = "echo 'spec generated'"
+
+[tasks.check]
+description = "Everything CI checks, locally"
+depends = ["lint", "typecheck", "api:test", "api:build:worker", "web:build", "desktop:build", "api:spec"]
+run = "git diff --exit-code packages/api-spec"

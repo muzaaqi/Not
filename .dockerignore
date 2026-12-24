@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.wrangler
+.git
+.github
+.env*
+docs
+apps/mobile
+apps/web/**
+!apps/web/package.json
+apps/desktop/**
+!apps/desktop/package.json
+packages/ui/**
+!packages/ui/package.json

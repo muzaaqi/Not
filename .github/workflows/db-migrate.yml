@@ -1,0 +1,22 @@
+name: Database migrations
+
+# Manual on purpose: review the generated SQL before it touches production.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: bun install --frozen-lockfile
+      - name: Apply migrations
+        run: mise run db:migrate
+        env:
+          API_DATABASE_URL: ${{ secrets.API_DATABASE_URL }}

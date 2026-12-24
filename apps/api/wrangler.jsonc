@@ -1,0 +1,17 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "not-api",
+	"main": "dist/worker.js",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"build": { "command": "bun scripts/build-worker.ts" },
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			// Create with: bunx wrangler hyperdrive create not-db --connection-string="postgres://..."
+			"id": "00000000000000000000000000000000",
+			// Used by `wrangler dev` only.
+			"localConnectionString": "postgres://postgres:postgres@localhost:5432/not_dev"
+		}
+	]
+}

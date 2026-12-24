@@ -1,0 +1,19 @@
+{
+	"name": "not",
+	"private": true,
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
+	"devDependencies": {
+		"@biomejs/biome": "2.6.12",
+		"typescript": "^7.1.2"
+	},
+	"scripts": {
+		"lint": "bun run lint:biome && bun run lint:design",
+		"lint:biome": "biome check .",
+		"lint:design": "bun --filter @not/web lint:design && bun --filter @not/desktop lint:design",
+		"lint:design:fix": "bun --filter @not/web lint:design:fix && bun --filter @not/desktop lint:design:fix",
+		"lint:fix": "biome check --write ."
+	}
+}

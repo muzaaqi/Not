@@ -1,0 +1,52 @@
+{
+	"name": "@not/web",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#/*": "./src/*"
+	},
+	"scripts": {
+		"dev": "vite dev --port 3000",
+		"generate-routes": "vite build",
+		"build": "vite build",
+		"preview": "vite preview",
+		"typecheck": "tsc --noEmit",
+		"format": "biome format",
+		"lint": "biome lint",
+		"lint:design": "eslint src",
+		"lint:design:fix": "eslint src --fix",
+		"check": "biome check",
+		"deploy": "bun run build && wrangler deploy"
+	},
+	"dependencies": {
+		"@elysia/eden": "2.0.0-rc.2",
+		"@not/ui": "workspace:*",
+		"@tailwindcss/vite": "^4.1.18",
+		"@tanstack/react-devtools": "0.10.17",
+		"@tanstack/react-query": "^5.108.9",
+		"@tanstack/react-router": "1.172.1",
+		"@tanstack/react-router-devtools": "1.167.7",
+		"@tanstack/react-start": "1.170.3",
+		"@tanstack/router-core": "1.173.1",
+		"lucide-react": "^1.96.0",
+		"react": "^19.2.0",
+		"react-dom": "^19.2.0",
+		"tailwindcss": "^4.1.18",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@cloudflare/vite-plugin": "^1.26.0",
+		"@shadcn/lint": "^0.2.5",
+		"@tanstack/devtools-vite": "0.8.8",
+		"@tanstack/react-query-devtools": "^5.108.9",
+		"@types/node": "^22.10.2",
+		"@types/react": "^19.2.0",
+		"@types/react-dom": "^19.2.0",
+		"@typescript-eslint/parser": "^8.77.0",
+		"@vitejs/plugin-react": "^6.0.1",
+		"eslint": "^10.17.0",
+		"typescript": "^6.0.2",
+		"vite": "^8.0.0",
+		"wrangler": "^4.70.0"
+	}
+}

@@ -1,0 +1,85 @@
+# ---------------------------------------------------------------------------
+# Common (dependencies, env, logs, OS, IDEs)
+# ---------------------------------------------------------------------------
+node_modules/
+dist/
+out/
+build/
+coverage/
+.cache/
+.eslintcache
+*.tsbuildinfo
+*.log
+*.tgz
+*.pem
+.DS_Store
+.idea/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.class
+*.pyc
+package-lock.json
+.env
+.env.*
+!.env.example
+*.local
+
+# Local documentation symlinks and agent scratch (never committed)
+docs/tools
+.superpowers/
+
+# ---------------------------------------------------------------------------
+# API / Cloudflare Workers / Bun (apps/api)
+# ---------------------------------------------------------------------------
+.wrangler/
+.vercel/
+**/*.trace
+**/*.bun
+
+# ---------------------------------------------------------------------------
+# Web / TanStack Start (apps/web)
+# ---------------------------------------------------------------------------
+dist-ssr/
+.nitro/
+.tanstack/
+.output/
+.vinxi/
+__unconfig*
+apps/web/src/routeTree.gen.ts
+
+# ---------------------------------------------------------------------------
+# Desktop / Tauri (apps/desktop)
+# ---------------------------------------------------------------------------
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/schemas/
+
+# ---------------------------------------------------------------------------
+# Mobile / Flutter / Android (apps/mobile)
+# ---------------------------------------------------------------------------
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+.widget_preview/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+app.*.symbols
+app.*.map.json
+apps/mobile/**/*.g.dart
+apps/mobile/**/*.freezed.dart
+apps/mobile/android/.gradle/
+apps/mobile/android/captures/
+apps/mobile/android/.cxx/
+apps/mobile/android/local.properties
+apps/mobile/android/key.properties
+apps/mobile/android/gradle/wrapper/gradle-wrapper.jar
+apps/mobile/android/gradlew
+apps/mobile/android/gradlew.bat
+apps/mobile/android/app/debug/
+apps/mobile/android/app/profile/
+apps/mobile/android/app/release/
+apps/mobile/android/**/GeneratedPluginRegistrant.java
+**/*.keystore
+**/*.jks

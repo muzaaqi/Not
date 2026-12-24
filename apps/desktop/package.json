@@ -1,0 +1,34 @@
+{
+	"name": "@not/desktop",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite --port 3002",
+		"build": "vite build",
+		"preview": "vite preview --port 3002",
+		"typecheck": "tsc --noEmit",
+		"lint:design": "eslint src",
+		"lint:design:fix": "eslint src --fix",
+		"tauri": "tauri"
+	},
+	"dependencies": {
+		"@elysia/eden": "2.0.0-rc.2",
+		"@not/ui": "workspace:*",
+		"react": "^19.2.0",
+		"react-dom": "^19.2.0",
+		"tailwindcss": "^4.1.18",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@shadcn/lint": "^0.2.5",
+		"@tailwindcss/vite": "^4.1.18",
+		"@tauri-apps/cli": "^2.13.1",
+		"@types/react": "^19.2.0",
+		"@types/react-dom": "^19.2.0",
+		"@typescript-eslint/parser": "^8.77.0",
+		"@vitejs/plugin-react": "^6.0.1",
+		"eslint": "^10.17.0",
+		"typescript": "^6.0.2",
+		"vite": "^8.0.0"
+	}
+}
