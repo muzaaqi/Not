@@ -22,14 +22,14 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Lint and format (Biome + @shadcn/lint)
         run: mise run lint
+      - name: Build Web (TanStack Start SSR, generates routeTree.gen.ts)
+        run: mise run web:build
       - name: Type-check all TypeScript workspaces
         run: mise run typecheck
       - name: API tests
         run: mise run api:test
       - name: Build API Worker bundle
         run: mise run api:build:worker
-      - name: Build Web (TanStack Start SSR)
-        run: mise run web:build
       - name: Build Desktop frontend (Vite SPA)
         run: mise run desktop:build
       - name: Verify committed OpenAPI spec is up to date
