@@ -2,13 +2,41 @@ import type { Db, DbProvider } from '../db/client'
 import { withDb } from '../db/with-db'
 import { createAuth } from '../utils/auth'
 import type { AuthConfig } from '../utils/env'
-import { HttpError } from '../utils/errors'
+import { ForbiddenError, HttpError, TooManyRequestsError } from '../utils/errors'
+
+export type ApiKeyResource = 'projects' | 'tasks' | 'notes'
+export type ApiKeyAction = 'read' | 'write'
+export type PermissionRequirement = { resource: ApiKeyResource; action: ApiKeyAction }
+export type ActorPermissions = Partial<Record<ApiKeyResource, ApiKeyAction[]>>
+
+export const PERMISSIONS = {
+	projectsRead: [{ resource: 'projects', action: 'read' }] as PermissionRequirement[],
+	projectsWrite: [{ resource: 'projects', action: 'write' }] as PermissionRequirement[],
+	tasksRead: [{ resource: 'tasks', action: 'read' }] as PermissionRequirement[],
+	tasksWrite: [{ resource: 'tasks', action: 'write' }] as PermissionRequirement[],
+	notesRead: [{ resource: 'notes', action: 'read' }] as PermissionRequirement[],
+	notesWrite: [{ resource: 'notes', action: 'write' }] as PermissionRequirement[],
+	linksRead: [
+		{ resource: 'tasks', action: 'read' },
+		{ resource: 'notes', action: 'read' },
+	] as PermissionRequirement[],
+	linksWrite: [
+		{ resource: 'tasks', action: 'write' },
+		{ resource: 'notes', action: 'write' },
+	] as PermissionRequirement[],
+	projectStateRead: [
+		{ resource: 'projects', action: 'read' },
+		{ resource: 'tasks', action: 'read' },
+		{ resource: 'notes', action: 'read' },
+	] as PermissionRequirement[],
+}
 
 export type ActorContext = {
 	userId: string
 	kind: 'human' | 'agent'
 	apiKeyId: string | null
 	label: string | null
+	permissions?: ActorPermissions
 }
 
 export type AuthProviderOptions = {
@@ -19,9 +47,91 @@ export type AuthProviderOptions = {
 	resolveActorOverride?: (db: Db, headers: Headers) => Promise<ActorContext | null>
 }
 
+export type VerifyApiKeyResult = {
+	valid: boolean
+	error: { code?: string | null; message?: string | null; details?: { tryAgainIn?: number } | null } | null
+	key: {
+		id: string
+		referenceId: string
+		name?: string | null
+		permissions?: Record<string, string[]> | null
+	} | null
+}
+
+type ResolveActorDependencies = {
+	verifyApiKey?: (key: string) => Promise<VerifyApiKeyResult>
+	getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>
+}
+
+const BEARER_API_KEY_PATTERN = /^Bearer\s+(not_\S+)$/i
+const BEARER_API_KEY_ATTEMPT_PATTERN = /^Bearer\s+not_/i
+const VALID_RESOURCES = new Set<ApiKeyResource>(['projects', 'tasks', 'notes'])
+const VALID_ACTIONS = new Set<ApiKeyAction>(['read', 'write'])
+
 export class UnauthorizedError extends HttpError {
 	constructor(message = 'Unauthorized') {
 		super(401, message, 'UnauthorizedError')
+	}
+}
+
+export function extractBearerApiKey(headers: Headers): string | null {
+	const authorization = headers.get('authorization')?.trim()
+	if (!authorization) return null
+	const match = authorization.match(BEARER_API_KEY_PATTERN)
+	return match?.[1] ?? null
+}
+
+function isBearerApiKeyAttempt(headers: Headers): boolean {
+	const authorization = headers.get('authorization')?.trim()
+	return authorization ? BEARER_API_KEY_ATTEMPT_PATTERN.test(authorization) : false
+}
+
+function resolveRetryAfterSeconds(tryAgainIn: number | undefined): number | undefined {
+	if (typeof tryAgainIn !== 'number' || !Number.isFinite(tryAgainIn) || tryAgainIn <= 0) {
+		return undefined
+	}
+	return Math.max(1, Math.ceil(tryAgainIn / 1000))
+}
+
+function normalizePermissions(rawPermissions: Record<string, string[]> | null | undefined): ActorPermissions {
+	if (!rawPermissions) return {}
+	const normalized: ActorPermissions = {}
+	for (const [resource, actions] of Object.entries(rawPermissions)) {
+		if (!VALID_RESOURCES.has(resource as ApiKeyResource) || !Array.isArray(actions)) continue
+		const allowedActions = actions.filter((action): action is ApiKeyAction =>
+			VALID_ACTIONS.has(action as ApiKeyAction),
+		)
+		if (allowedActions.length > 0) {
+			normalized[resource as ApiKeyResource] = allowedActions
+		}
+	}
+	return normalized
+}
+
+export function hasAnyReadPermission(actor: ActorContext): boolean {
+	if (actor.kind === 'human') return true
+	if (!actor.permissions) return false
+	for (const resource of VALID_RESOURCES) {
+		if (actor.permissions[resource]?.includes('read')) return true
+	}
+	return false
+}
+
+export function assertActorHasAnyReadPermission(actor: ActorContext): void {
+	if (!hasAnyReadPermission(actor)) {
+		throw new ForbiddenError()
+	}
+}
+
+export function assertActorPermissions(actor: ActorContext, required: PermissionRequirement[]): void {
+	if (actor.kind === 'human' || required.length === 0) return
+	const permissions = actor.permissions
+	if (!permissions) throw new ForbiddenError()
+	for (const requirement of required) {
+		const allowedActions = permissions[requirement.resource]
+		if (!allowedActions?.includes(requirement.action)) {
+			throw new ForbiddenError()
+		}
 	}
 }
 
@@ -30,9 +140,44 @@ export async function resolveActor(
 	headers: Headers,
 	authConfig: AuthConfig,
 	trustedOrigins: string[] = [],
+	dependencies: ResolveActorDependencies = {},
 ): Promise<ActorContext | null> {
-	const auth = createAuth(db, authConfig, trustedOrigins)
-	const session = await auth.api.getSession({ headers })
+	const rawApiKey = extractBearerApiKey(headers)
+	if (rawApiKey === null && isBearerApiKeyAttempt(headers)) {
+		return null
+	}
+	const createAuthInstance = () => createAuth(db, authConfig, trustedOrigins)
+
+	if (rawApiKey !== null) {
+		const verifyResult = dependencies.verifyApiKey
+			? await dependencies.verifyApiKey(rawApiKey)
+			: ((await createAuthInstance().api.verifyApiKey({
+					body: { key: rawApiKey },
+				})) as VerifyApiKeyResult)
+
+		if (!verifyResult.valid || !verifyResult.key) {
+			const errorCode = verifyResult.error?.code
+			if (errorCode === 'RATE_LIMITED' || errorCode === 'USAGE_EXCEEDED') {
+				throw new TooManyRequestsError(
+					'Rate limit exceeded',
+					resolveRetryAfterSeconds(verifyResult.error?.details?.tryAgainIn),
+				)
+			}
+			return null
+		}
+
+		return {
+			userId: verifyResult.key.referenceId,
+			kind: 'agent',
+			apiKeyId: verifyResult.key.id,
+			label: verifyResult.key.name ?? null,
+			permissions: normalizePermissions(verifyResult.key.permissions),
+		}
+	}
+
+	const session = dependencies.getSession
+		? await dependencies.getSession(headers)
+		: await createAuthInstance().api.getSession({ headers })
 	if (!session) return null
 
 	return {
@@ -43,25 +188,134 @@ export async function resolveActor(
 	}
 }
 
+type AuthOptions = {
+	permissions?: PermissionRequirement[]
+	requireAnyRead?: boolean
+}
+
+async function resolveActorForRequest(
+	headers: Headers,
+	options: AuthProviderOptions,
+): Promise<(db: Db) => Promise<ActorContext | null>> {
+	const resolveActorOverride = options.resolveActorOverride
+	if (resolveActorOverride) {
+		return (db: Db) => resolveActorOverride(db, headers)
+	}
+	const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
+	if (!authConfig) throw new UnauthorizedError()
+	const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
+	return (db: Db) => resolveActor(db, headers, authConfig, trustedOrigins)
+}
+
+async function authenticateActor(
+	db: Db,
+	resolve: (db: Db) => Promise<ActorContext | null>,
+	authOptions: AuthOptions,
+): Promise<ActorContext> {
+	const actor = await resolve(db)
+	if (!actor) throw new UnauthorizedError()
+	if (authOptions.requireAnyRead) {
+		assertActorHasAnyReadPermission(actor)
+	}
+	if (authOptions.permissions) {
+		assertActorPermissions(actor, authOptions.permissions)
+	}
+	return actor
+}
+
 export async function withAuthenticatedDb<Result>(
 	acquireDb: DbProvider,
 	headers: Headers,
 	options: AuthProviderOptions,
 	work: (db: Db, actor: ActorContext) => Promise<Result>,
+	authOptions: AuthOptions = {},
 ): Promise<Result> {
-	const resolveActorOverride = options.resolveActorOverride
-	let resolve: (db: Db) => Promise<ActorContext | null>
-	if (resolveActorOverride) {
-		resolve = (db) => resolveActorOverride(db, headers)
-	} else {
-		const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
-		if (!authConfig) throw new UnauthorizedError()
-		const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
-		resolve = (db) => resolveActor(db, headers, authConfig, trustedOrigins)
-	}
+	const resolve = await resolveActorForRequest(headers, options)
 	return withDb(acquireDb, async (db) => {
-		const actor = await resolve(db)
-		if (!actor) throw new UnauthorizedError()
+		const actor = await authenticateActor(db, resolve, authOptions)
 		return work(db, actor)
 	})
+}
+
+export async function withAuthenticatedStreamingDb(
+	acquireDb: DbProvider,
+	request: Request,
+	options: AuthProviderOptions,
+	work: (db: Db, actor: ActorContext) => Promise<Response>,
+	authOptions: AuthOptions = {},
+): Promise<Response> {
+	if (request.signal.aborted) {
+		return new Response(null, { status: 499 })
+	}
+	const resolve = await resolveActorForRequest(request.headers, options)
+	const handle = await acquireDb()
+	let releasePromise: Promise<void> | null = null
+	const releaseOnce = () => {
+		if (!releasePromise) {
+			releasePromise = handle.release()
+		}
+		return releasePromise
+	}
+
+	try {
+		const actor = await authenticateActor(handle.db, resolve, authOptions)
+		const response = await work(handle.db, actor)
+		const contentType = response.headers.get('content-type') ?? ''
+		if (!contentType.includes('text/event-stream') || response.body === null) {
+			await releaseOnce()
+			return response
+		}
+
+		const reader = response.body.getReader()
+		const onAbort = () => {
+			void reader.cancel().catch(() => {})
+			void releaseOnce()
+		}
+		const cleanupAndRelease = async () => {
+			request.signal.removeEventListener('abort', onAbort)
+			await releaseOnce()
+		}
+		if (request.signal.aborted) {
+			await reader.cancel().catch(() => {})
+			await releaseOnce()
+			return new Response(null, {
+				status: response.status,
+				statusText: response.statusText,
+				headers: response.headers,
+			})
+		}
+		request.signal.addEventListener('abort', onAbort, { once: true })
+
+		const stream = new ReadableStream<Uint8Array>({
+			pull: async (controller) => {
+				try {
+					const chunk = await reader.read()
+					if (chunk.done) {
+						await cleanupAndRelease()
+						controller.close()
+						return
+					}
+					controller.enqueue(chunk.value)
+				} catch (error) {
+					await cleanupAndRelease()
+					controller.error(error)
+				}
+			},
+			cancel: async (reason) => {
+				try {
+					await reader.cancel(reason)
+				} finally {
+					await cleanupAndRelease()
+				}
+			},
+		})
+		return new Response(stream, {
+			status: response.status,
+			statusText: response.statusText,
+			headers: response.headers,
+		})
+	} catch (error) {
+		await releaseOnce()
+		throw error
+	}
 }

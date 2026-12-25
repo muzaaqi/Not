@@ -1,7 +1,7 @@
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
+import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
 import {
 	CreateTaskBodySchema,
 	DeletedTaskSchema,
@@ -30,19 +30,26 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: PaginatedTasksSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, query, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					TasksService.list(db, actor.userId, params.projectId, {
-						status: query.status,
-						parentId: query.parent_id,
-						includeSubtasks: query.include_subtasks === 'true',
-						cursor: query.cursor,
-						limit: query.limit,
-					}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) =>
+						TasksService.list(db, actor.userId, params.projectId, {
+							status: query.status,
+							parentId: query.parent_id,
+							includeSubtasks: query.include_subtasks === 'true',
+							cursor: query.cursor,
+							limit: query.limit,
+						}),
+					{ permissions: PERMISSIONS.tasksRead },
 				),
 		)
 		.get(
@@ -52,15 +59,22 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: PaginatedActiveTasksSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ query, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					TasksService.listActive(db, actor.userId, {
-						cursor: query.cursor,
-						limit: query.limit,
-					}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) =>
+						TasksService.listActive(db, actor.userId, {
+							cursor: query.cursor,
+							limit: query.limit,
+						}),
+					{ permissions: PERMISSIONS.tasksRead },
 				),
 		)
 		.post(
@@ -71,17 +85,25 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					201: TaskSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, body, request, set }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, async (db, actor) => {
-					const task = await TasksService.create(db, actor.userId, params.projectId, body, actor)
-					set.status = 201
-					return task
-				}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					async (db, actor) => {
+						const task = await TasksService.create(db, actor.userId, params.projectId, body, actor)
+						set.status = 201
+						return task
+					},
+					{ permissions: PERMISSIONS.tasksWrite },
+				),
 		)
 		.post(
 			'/projects/:projectId/tasks/reorder',
@@ -91,14 +113,20 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: z.array(TaskSchema),
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, body, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					TasksService.reorder(db, actor.userId, params.projectId, body),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => TasksService.reorder(db, actor.userId, params.projectId, body),
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.get(
@@ -108,13 +136,19 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: TaskSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					TasksService.getById(db, actor.userId, params.taskId),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => TasksService.getById(db, actor.userId, params.taskId),
+					{ permissions: PERMISSIONS.tasksRead },
 				),
 		)
 		.patch(
@@ -125,14 +159,20 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: TaskSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, body, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					TasksService.update(db, actor.userId, params.taskId, body),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => TasksService.update(db, actor.userId, params.taskId, body),
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.delete(
@@ -143,14 +183,20 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: DeletedTaskSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, query, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					TasksService.remove(db, actor.userId, params.taskId, query.expected_version),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => TasksService.remove(db, actor.userId, params.taskId, query.expected_version),
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.post(
@@ -161,14 +207,20 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: TaskSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, body, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					TasksService.move(db, actor.userId, params.taskId, body),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => TasksService.move(db, actor.userId, params.taskId, body),
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.post(
@@ -178,15 +230,23 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					201: TaskSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, request, set }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, async (db, actor) => {
-					const task = await TasksService.duplicate(db, actor.userId, params.taskId, actor)
-					set.status = 201
-					return task
-				}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					async (db, actor) => {
+						const task = await TasksService.duplicate(db, actor.userId, params.taskId, actor)
+						set.status = 201
+						return task
+					},
+					{ permissions: PERMISSIONS.tasksWrite },
+				),
 		)

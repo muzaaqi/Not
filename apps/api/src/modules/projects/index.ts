@@ -1,6 +1,6 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
+import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
 import {
 	CreateProjectBodySchema,
 	DeletedProjectSchema,
@@ -23,16 +23,23 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 				response: {
 					200: PaginatedProjectsSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ query, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					ProjectsService.list(db, actor.userId, {
-						includeArchived: query.include_archived === 'true',
-						cursor: query.cursor,
-						limit: query.limit,
-					}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) =>
+						ProjectsService.list(db, actor.userId, {
+							includeArchived: query.include_archived === 'true',
+							cursor: query.cursor,
+							limit: query.limit,
+						}),
+					{ permissions: PERMISSIONS.projectsRead },
 				),
 		)
 		.get(
@@ -42,13 +49,19 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 				response: {
 					200: ProjectSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					ProjectsService.getById(db, actor.userId, params.projectId),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => ProjectsService.getById(db, actor.userId, params.projectId),
+					{ permissions: PERMISSIONS.projectsRead },
 				),
 		)
 		.post(
@@ -58,15 +71,23 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 				response: {
 					201: ProjectSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ body, request, set }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, async (db, actor) => {
-					const project = await ProjectsService.create(db, body, actor)
-					set.status = 201
-					return project
-				}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					async (db, actor) => {
+						const project = await ProjectsService.create(db, body, actor)
+						set.status = 201
+						return project
+					},
+					{ permissions: PERMISSIONS.projectsWrite },
+				),
 		)
 		.patch(
 			'/:projectId',
@@ -76,14 +97,20 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 				response: {
 					200: ProjectSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, body, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					ProjectsService.update(db, actor.userId, params.projectId, body),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => ProjectsService.update(db, actor.userId, params.projectId, body),
+					{ permissions: PERMISSIONS.projectsWrite },
 				),
 		)
 		.delete(
@@ -94,13 +121,19 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 				response: {
 					200: DeletedProjectSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, query, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					ProjectsService.remove(db, actor.userId, params.projectId, query.expected_version),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => ProjectsService.remove(db, actor.userId, params.projectId, query.expected_version),
+					{ permissions: PERMISSIONS.projectsWrite },
 				),
 		)

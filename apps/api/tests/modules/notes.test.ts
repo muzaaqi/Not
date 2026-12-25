@@ -670,4 +670,78 @@ describe('notes routes', () => {
 		).toBe(200)
 		expect(fake.counters.acquired).toBe(fake.counters.released)
 	})
+
+	it('enforces API key read/write scope on notes routes before resource lookups', async () => {
+		const fake = createNotesLinksFakeProvider({ notes: [baseNoteRow] })
+		const readOnlyAgentApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({
+				userId: 'user-2',
+				kind: 'agent',
+				apiKeyId: 'key-ro',
+				label: 'reader',
+				permissions: { notes: ['read'] },
+			}),
+		})
+
+		expect((await readOnlyAgentApp.handle(new Request('http://localhost/notes'))).status).toBe(200)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/projects/${baseRow.id}/notes`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ title: 'Blocked' }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/notes/${baseNoteRow.id}`, {
+						method: 'PATCH',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 1, title: 'Foreign Write' }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/notes/${baseNoteRow.id}?expected_version=1`, {
+						method: 'DELETE',
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/notes/${baseNoteRow.id}/move`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 1, target_project_id: OTHER_PROJECT_ID }),
+					}),
+				)
+			).status,
+		).toBe(403)
+
+		const noReadAgentApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({
+				userId: 'user-2',
+				kind: 'agent',
+				apiKeyId: 'key-none',
+				label: 'empty',
+				permissions: { tasks: ['read'] },
+			}),
+		})
+		expect((await noReadAgentApp.handle(new Request('http://localhost/notes'))).status).toBe(403)
+		expect(
+			(await noReadAgentApp.handle(new Request(`http://localhost/projects/${baseRow.id}/notes`))).status,
+		).toBe(403)
+		expect(
+			(await noReadAgentApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}`))).status,
+		).toBe(403)
+	})
 })

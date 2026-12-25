@@ -559,4 +559,68 @@ describe('links routes', () => {
 		).toBe(200)
 		expect(fake.counters.acquired).toBe(fake.counters.released)
 	})
+
+	it('enforces dual tasks and notes API key scopes on links routes before resource lookups', async () => {
+		const fake = createNotesLinksFakeProvider({
+			tasks: [baseTaskRow],
+			notes: [baseNoteRow],
+			links: [baseLinkRow],
+		})
+		const tasksOnlyApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({
+				userId: 'user-1',
+				kind: 'agent',
+				apiKeyId: 'key-tasks',
+				label: 'tasks-only',
+				permissions: { tasks: ['read'] },
+			}),
+		})
+		expect(
+			(await tasksOnlyApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`))).status,
+		).toBe(403)
+		expect(
+			(await tasksOnlyApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}/tasks`))).status,
+		).toBe(403)
+
+		const readBothApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({
+				userId: 'user-2',
+				kind: 'agent',
+				apiKeyId: 'key-ro',
+				label: 'reader',
+				permissions: { tasks: ['read'], notes: ['read'] },
+			}),
+		})
+		expect(
+			(
+				await readBothApp.handle(
+					new Request('http://localhost/links', {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ task_id: baseTaskRow.id, note_id: baseNoteRow.id }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readBothApp.handle(
+					new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ title: 'Blocked' }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readBothApp.handle(
+					new Request(`http://localhost/links/${baseLinkRow.id}?expected_version=1`, {
+						method: 'DELETE',
+					}),
+				)
+			).status,
+		).toBe(403)
+	})
 })

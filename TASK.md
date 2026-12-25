@@ -83,11 +83,11 @@ Phase 0 and Phase 1 are the current focus.
 
 ## Phase 3: Agents (MCP)
 
-- [ ] **Per-agent API keys and auth wiring** - `[MVP]` create, name, revoke on top of `apikeys`; wire `not_` bearer API key authentication into `middleware/auth.ts` (`resolveActor`), setting `created_by = agent`, `created_by_api_key_id`, `created_by_label` snapshot, and enforcing key scope (read-only default vs read-write), expiry, and creation rate limit
-- [ ] **Production security config checks** - `[MVP]` ensure `NODE_ENV=production` is set in Workers/Docker so DB-backed Better Auth `rate_limits` is active; confirm canonical API hostname in Tauri CSP
-- [ ] **MCP server, stateless Streamable HTTP** - `[MVP]` served from the API using `@modelcontextprotocol/server` `WebStandardStreamableHTTPServerTransport` (R9)
-- [ ] **`get_project_state`** - `[MVP]` bounded size, only essential fields: progress, in progress, next, open subtasks, recent notes
-- [ ] **Read tools** - `[MVP]` `list_projects`, `list_tasks`, `get_task`, `get_note`; field selection and cursor pagination; hard output limits
+- [x] ~~Per-agent API keys and auth wiring~~ (2026-12-25) - wired `Bearer not_...` API key verification into `middleware/auth.ts` (`resolveActor`, never falling back to session cookie on invalid `not_` key), `created_by = agent` attribution, least-privilege `projects`/`tasks`/`notes` read/write scope checks (`403` before resource lookup), `120 req / 60s` key rate limit (`429`), and live rollback-safe verification on Neon `dev`
+- [ ] **Production security config checks** - `[MVP]` ensure `NODE_ENV=production` and `observability` are set in `apps/api/wrangler.jsonc` (Docker already sets `NODE_ENV=production`); confirm `cf-connecting-ip` proxy header stripping on Bun/Docker ingress; verify production Hyperdrive ID and `API_CORS_ORIGINS`; confirm canonical API hostname in Tauri CSP; note Better Auth API key rate limit uses an idle-gap reset (`60_000` ms) and backfill any pre-existing `apikeys` rows created with the old `10/day` DB defaults
+- [x] ~~MCP server, stateless Streamable HTTP~~ (2026-12-25) - served from `apps/api` at `/mcp` using `@modelcontextprotocol/server` v2.6.0 `createMcpHandler(..., { legacy: 'stateless' })`, authenticated via `withAuthenticatedDb`, excluded from OpenAPI, with `SECURITY_HEADERS` on all responses and `405` on legacy `GET`/`DELETE` (R9)
+- [x] ~~`get_project_state`~~ (2026-12-25) - bounded snapshot with project metadata, SQL status counts (`todo`, `doing`, `done`, `open_subtasks`), `in_progress`, `next_tasks`, `open_subtasks`, `recent_notes` (`body_preview` only), and `truncated` flags
+- [x] ~~Read tools~~ (2026-12-25) - `list_projects`, `list_tasks`, `get_task`, `get_note`; keyset cursor pagination (`limit` default `20`, max `50`), `body_markdown` capped at `24_000` chars with `body_truncated`, permission checks, and untrusted-data framing in server instructions
 - [ ] **Agent badge in the UI** - `[MVP]` items created by an agent show the `agent-soft` badge and `created_by_label`
 - [ ] **Tool descriptions and a short usage guide for agents** - `[MVP]` test with a real agent workflow before widening
 

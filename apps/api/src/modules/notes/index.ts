@@ -1,6 +1,6 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
+import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
 import {
 	CreateNoteBodySchema,
 	DeletedNoteSchema,
@@ -26,16 +26,23 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: PaginatedNoteSummariesSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ query, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					NotesService.listGlobal(db, actor.userId, {
-						includeArchivedProjects: query.include_archived_projects === 'true',
-						cursor: query.cursor,
-						limit: query.limit,
-					}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) =>
+						NotesService.listGlobal(db, actor.userId, {
+							includeArchivedProjects: query.include_archived_projects === 'true',
+							cursor: query.cursor,
+							limit: query.limit,
+						}),
+					{ permissions: PERMISSIONS.notesRead },
 				),
 		)
 		.get(
@@ -46,16 +53,23 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: PaginatedNoteSummariesSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, query, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					NotesService.listByProject(db, actor.userId, params.projectId, {
-						cursor: query.cursor,
-						limit: query.limit,
-					}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) =>
+						NotesService.listByProject(db, actor.userId, params.projectId, {
+							cursor: query.cursor,
+							limit: query.limit,
+						}),
+					{ permissions: PERMISSIONS.notesRead },
 				),
 		)
 		.post(
@@ -66,17 +80,25 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					201: NoteSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, body, request, set }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, async (db, actor) => {
-					const note = await NotesService.create(db, params.projectId, body, actor)
-					set.status = 201
-					return note
-				}),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					async (db, actor) => {
+						const note = await NotesService.create(db, params.projectId, body, actor)
+						set.status = 201
+						return note
+					},
+					{ permissions: PERMISSIONS.notesWrite },
+				),
 		)
 		.get(
 			'/notes/:noteId',
@@ -85,13 +107,19 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: NoteSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					NotesService.getById(db, actor.userId, params.noteId),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => NotesService.getById(db, actor.userId, params.noteId),
+					{ permissions: PERMISSIONS.notesRead },
 				),
 		)
 		.patch(
@@ -102,14 +130,20 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: NoteSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, body, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					NotesService.update(db, actor.userId, params.noteId, body),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => NotesService.update(db, actor.userId, params.noteId, body),
+					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)
 		.delete(
@@ -120,14 +154,20 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: DeletedNoteSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, query, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					NotesService.remove(db, actor.userId, params.noteId, query.expected_version),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => NotesService.remove(db, actor.userId, params.noteId, query.expected_version),
+					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)
 		.post(
@@ -138,13 +178,19 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				response: {
 					200: NoteSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			({ params, body, request }) =>
-				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					NotesService.move(db, actor.userId, params.noteId, body),
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => NotesService.move(db, actor.userId, params.noteId, body),
+					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)

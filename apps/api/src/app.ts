@@ -3,7 +3,8 @@ import { openapi } from '@elysia/openapi'
 import { Elysia } from 'elysia'
 import type { DbProvider } from './db/client'
 import { withDb } from './db/with-db'
-import type { AuthProviderOptions } from './middleware/auth'
+import { createNotMcpHandler } from './mcp/server'
+import { type AuthProviderOptions, UnauthorizedError, withAuthenticatedStreamingDb } from './middleware/auth'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
@@ -11,13 +12,14 @@ import { publicModule } from './modules/public'
 import { tasksModule } from './modules/tasks'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
-import { ConflictError, UnprocessableError } from './utils/errors'
+import { ConflictError, ForbiddenError, TooManyRequestsError, UnprocessableError } from './utils/errors'
 import { toOpenApiSchema } from './utils/openapi-schema'
-import { applySecurityHeaders } from './utils/security-headers'
+import { applySecurityHeaders, withSecurityHeaders } from './utils/security-headers'
 
 export type CreateAppOptions = AuthProviderOptions
 
 const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
+const MCP_OPENAPI_EXCLUDE_PATTERN = /^\/mcp(\/|$)/
 
 function resolveErrorStatus(error: unknown): number | undefined {
 	if (typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number') {
@@ -37,8 +39,8 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			cors({
 				origin: (request: Request) => isOriginAllowed(request.headers.get('origin'), getAllowedOrigins()),
 				methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-				allowedHeaders: ['Content-Type', 'Authorization'],
-				exposeHeaders: ['set-auth-token'],
+				allowedHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name'],
+				exposeHeaders: ['set-auth-token', 'Retry-After'],
 				credentials: true,
 			}),
 		)
@@ -53,6 +55,17 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			if (errorStatus === 401 || errorName === 'UnauthorizedError') {
 				set.status = 401
 				return { error: 'Unauthorized' }
+			}
+			if (errorStatus === 403 || errorName === 'ForbiddenError') {
+				set.status = 403
+				return { error: 'Forbidden' }
+			}
+			if (errorStatus === 429 || errorName === 'TooManyRequestsError') {
+				set.status = 429
+				if (error instanceof TooManyRequestsError && error.retryAfterSeconds !== undefined) {
+					set.headers['retry-after'] = String(error.retryAfterSeconds)
+				}
+				return { error: 'Rate limit exceeded' }
 			}
 			if (errorName === 'ValidationError' || errorStatus === 422) {
 				set.status = 422
@@ -76,7 +89,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		.use(
 			openapi({
 				documentation: { info: { title: 'Not API', version: '0.1.0' } },
-				exclude: { paths: [AUTH_OPENAPI_EXCLUDE_PATTERN] },
+				exclude: { paths: [AUTH_OPENAPI_EXCLUDE_PATTERN, MCP_OPENAPI_EXCLUDE_PATTERN] },
 				mapJsonSchema: { zod: toOpenApiSchema },
 			}),
 		)
@@ -87,6 +100,24 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 				return { error: 'Authentication is not configured' }
 			}
 			return withDb(acquireDb, (db) => createAuth(db, authConfig, getAllowedOrigins()).handler(request))
+		})
+		.all('/mcp', ({ request }) => {
+			const origin = request.headers.get('origin')
+			if (origin && !isOriginAllowed(origin, getAllowedOrigins())) {
+				const hasCredentials =
+					Boolean(request.headers.get('authorization')) || Boolean(request.headers.get('cookie'))
+				throw hasCredentials ? new ForbiddenError() : new UnauthorizedError()
+			}
+			return withAuthenticatedStreamingDb(
+				acquireDb,
+				request,
+				options,
+				async (db, actor) => {
+					const response = await createNotMcpHandler(db, actor).fetch(request)
+					return withSecurityHeaders(response)
+				},
+				{ requireAnyRead: true },
+			)
 		})
 		.use(publicModule())
 		.use(projectsModule(acquireDb, options))

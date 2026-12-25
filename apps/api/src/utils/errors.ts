@@ -25,6 +25,21 @@ export class UnprocessableError extends HttpError {
 	}
 }
 
+export class ForbiddenError extends HttpError {
+	constructor(message = 'Forbidden') {
+		super(403, message, 'ForbiddenError')
+	}
+}
+
+export class TooManyRequestsError extends HttpError {
+	readonly retryAfterSeconds?: number
+
+	constructor(message = 'Rate limit exceeded', retryAfterSeconds?: number) {
+		super(429, message, 'TooManyRequestsError')
+		this.retryAfterSeconds = retryAfterSeconds
+	}
+}
+
 export const ErrorResponseSchema = z.object({
 	error: z.string(),
 })

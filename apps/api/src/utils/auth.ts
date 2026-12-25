@@ -1,6 +1,7 @@
 import { apiKey } from '@better-auth/api-key'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
 import { betterAuth } from 'better-auth'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { bearer } from 'better-auth/plugins'
 import type { Db } from '../db/client'
 import { accounts, apikeys, rateLimits, sessions, users, verifications } from '../db/schema/auth'
@@ -8,6 +9,7 @@ import { ensureInboxProject } from '../modules/projects/inbox'
 import type { AuthConfig } from './env'
 
 const DEFAULT_API_KEY_EXPIRATION_SECONDS = 60 * 60 * 24 * 90
+const API_KEY_PREFIX = 'not_'
 
 const authSchema = {
 	users,
@@ -52,8 +54,13 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 		plugins: [
 			bearer(),
 			apiKey({
-				defaultPrefix: 'not_',
+				defaultPrefix: API_KEY_PREFIX,
 				requireName: true,
+				rateLimit: {
+					enabled: true,
+					timeWindow: 60_000,
+					maxRequests: 120,
+				},
 				keyExpiration: {
 					defaultExpiresIn: DEFAULT_API_KEY_EXPIRATION_SECONDS,
 					maxExpiresIn: 365,
@@ -67,6 +74,24 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 				},
 			}),
 		],
+		hooks: {
+			before: createAuthMiddleware(async (context) => {
+				if (context.path === '/api-key/update' && context.body?.expiresIn === null) {
+					throw new APIError('BAD_REQUEST', {
+						message: 'API key expiration cannot be removed',
+					})
+				}
+				if (
+					context.path === '/api-key/create' &&
+					context.body?.prefix !== undefined &&
+					context.body.prefix !== API_KEY_PREFIX
+				) {
+					throw new APIError('BAD_REQUEST', {
+						message: 'API key prefix must be not_',
+					})
+				}
+			}),
+		},
 		databaseHooks: {
 			user: {
 				create: {
