@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../src/app'
-import { fakeProvider } from './helpers'
+import { baseActor, fakeProvider } from './helpers'
 
 describe('app', () => {
 	it('answers health without opening a database handle and sets security headers', async () => {
@@ -14,13 +14,22 @@ describe('app', () => {
 		expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
 	})
 
-	it('exposes the OpenAPI spec with snake_case project fields', async () => {
+	it('returns 503 for /api/auth/* when authConfig is not provided', async () => {
 		const { provider } = fakeProvider()
-		const response = await createApp(provider).handle(new Request('http://localhost/openapi/json'))
+		const response = await createApp(provider).handle(new Request('http://localhost/api/auth/get-session'))
+		expect(response.status).toBe(503)
+	})
+
+	it('exposes the OpenAPI spec with snake_case project fields and single-project route', async () => {
+		const { provider } = fakeProvider()
+		const response = await createApp(provider, {
+			resolveActorOverride: async () => baseActor,
+		}).handle(new Request('http://localhost/openapi/json'))
 		const spec = await response.json()
 		const serialized = JSON.stringify(spec)
 
 		expect(Object.keys(spec.paths)).toContain('/projects')
+		expect(Object.keys(spec.paths)).toContain('/projects/{projectId}')
 		expect(serialized).toContain('created_at')
 		expect(serialized).not.toContain('createdAt')
 	})

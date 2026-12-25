@@ -1,14 +1,23 @@
-// Entry point for Cloudflare Workers. The DB goes through Hyperdrive.
 import { createApp } from './app'
 import { perRequestProvider } from './db/client'
+import { readAuthConfig } from './utils/env'
 
-// Lazy import: `cloudflare:workers` only exists inside the Workers runtime,
-// and the AOT build step evaluates this file under Bun.
 export const app = createApp(
 	perRequestProvider(async () => {
 		const { env } = await import('cloudflare:workers')
 		return env.HYPERDRIVE.connectionString
 	}),
+	{
+		getAuthConfig: async () => {
+			const { env } = await import('cloudflare:workers')
+			return readAuthConfig({
+				API_BETTER_AUTH_SECRET: env.API_BETTER_AUTH_SECRET,
+				API_BETTER_AUTH_URL: env.API_BETTER_AUTH_URL,
+				API_GOOGLE_CLIENT_ID: env.API_GOOGLE_CLIENT_ID,
+				API_GOOGLE_CLIENT_SECRET: env.API_GOOGLE_CLIENT_SECRET,
+			})
+		},
+	},
 )
 
 export default {
