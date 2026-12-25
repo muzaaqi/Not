@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the reusable Flutter design system (`lib/core/theme/`) and shadcn-inspired primitive widget library (`lib/core/widgets/`) in `apps/mobile`, using bundled offline `Playfair Display` + `Noto Sans` fonts, `lucide_icons_flutter`, exact Light/Dark `DESIGN.md` tokens, and all layout/accessibility decisions from the Home prototype review.
+**Goal:** Build the reusable Flutter design system (`lib/core/theme/`) and shadcn-inspired primitive widget library (`lib/core/widgets/`) in `apps/mobile`, using bundled offline `Plus Jakarta Sans` + `Noto Sans` fonts, `lucide_icons_flutter`, exact Light/Dark `DESIGN.md` tokens, and all layout/accessibility decisions from the Home prototype review.
 
 **Architecture:** All tokens live in `lib/core/theme/` (`ColorScheme` + `NotColors` `ThemeExtension`, `NotTypography`, `NotSpacing`/`NotRadius`/`NotSizes`). All UI primitives live in `lib/core/widgets/` with explicit variant enums modeled on shadcn (`NotButton`, `NotCard`, `NotBadge`, `NotInput`, `NotSearchBar`, `NotFilterBar`, `NotProgressBar`, `NotSegmentedControl`, `NotEmptyState`, `NotBottomSheet`, `NotFloatingNav`, `NotOfflineBanner`, `NotUndoToast`), using standard `package:flutter/material.dart` and zero hardcoded hex colors or ad hoc text styles inside widgets.
 
-**Tech Stack:** Flutter (`package:flutter/material.dart`), `flutter_riverpod` (for `NotSyncStatusBanner` wrapper), `lucide_icons_flutter: ^4.0.5` (confirmed by pilot), locally bundled static `.ttf` fonts (`Playfair Display` + `Noto Sans` in `apps/mobile/assets/fonts/`), `flutter_test`.
+**Tech Stack:** Flutter (`package:flutter/material.dart`), `flutter_riverpod` (for `NotSyncStatusBanner` wrapper), `lucide_icons_flutter: ^4.0.5` (confirmed by pilot), locally bundled static `.ttf` fonts (`Plus Jakarta Sans` + `Noto Sans` in `apps/mobile/assets/fonts/`), `flutter_test`.
 
 **Spec:** [DESIGN.md](../../DESIGN.md) (§1-§8), [AGENTS.md](../../AGENTS.md) (§7 rules 18-27), [docs/design-notes/2026-12-25-home-prototype-feedback.md](../design-notes/2026-12-25-home-prototype-feedback.md), and `packages/ui/src/components/*.tsx` (31 installed shadcn `base-luma` reference primitives).
 
@@ -30,7 +30,7 @@ Read the matching `.tsx` file before implementing each Flutter widget so variant
 ## Global Constraints
 
 - **No hardcoded colors or ad hoc text styles inside widgets:** Every widget reads `Theme.of(context).colorScheme`, `context.notColors`, and `Theme.of(context).textTheme` (AGENTS.md rule 20).
-- **Two-font hierarchy (offline bundled):** `PlayfairDisplay` (600, 700) for display/headline/title styles; `NotoSans` (400, 500, 600, 700) for body, labels, chips, nav items, and tabular numbers (DESIGN.md §3).
+- **Two-font hierarchy (offline bundled):** `PlusJakartaSans` (600, 700) for display/headline/title styles; `NotoSans` (400, 500, 600, 700) for body, labels, chips, nav items, and tabular numbers (DESIGN.md §3).
 - **Neutral cards, purposeful color:** `NotCard` uses neutral `card` (`surfaceContainerLow`) with `1 px` `border` (`outlineVariant`) and zero elevation shadows. Deep Slate blue `primary` highlights focal elements, CTAs, active markers, and progress fill; status hues live inside `NotBadge`; teal (`agentSoft`/`agent`) is reserved strictly for agent items (DESIGN.md §2.2).
 - **Minimum touch target `48 dp`:** Every tappable button, search clear control, filter chip, nav item, and detached `+` button exposes at least `48 x 48 dp` hit area (DESIGN.md §4, AGENTS.md rule 23).
 - **Never convey status by color alone:** Every status/agent badge and active state carries a label or Lucide icon (DESIGN.md §2.2, §8).
@@ -56,8 +56,8 @@ apps/mobile/
 ├── pubspec.yaml                                         (modify: add lucide_icons_flutter and flutter.fonts declarations)
 ├── assets/
 │   └── fonts/
-│       ├── PlayfairDisplay-SemiBold.ttf                 (add: static 600)
-│       ├── PlayfairDisplay-Bold.ttf                     (add: static 700)
+│       ├── PlusJakartaSans-SemiBold.ttf                 (add: static 600)
+│       ├── PlusJakartaSans-Bold.ttf                     (add: static 700)
 │       ├── NotoSans-Regular.ttf                         (add: static 400)
 │       ├── NotoSans-Medium.ttf                          (add: static 500)
 │       ├── NotoSans-SemiBold.ttf                        (add: static 600)
@@ -69,7 +69,7 @@ apps/mobile/
 │       ├── theme/
 │       │   ├── not_tokens.dart                          (create: NotSpacing, NotRadius, NotSizes, NotDuration)
 │       │   ├── not_colors.dart                          (create: NotColors ThemeExtension + light/dark ColorScheme)
-│       │   ├── not_typography.dart                      (create: PlayfairDisplay + NotoSans TextTheme)
+│       │   ├── not_typography.dart                      (create: PlusJakartaSans + NotoSans TextTheme)
 │       │   ├── not_theme.dart                           (create: NotTheme.light/dark + BuildContext extension)
 │       │   └── theme.dart                               (create: barrel export)
 │       └── widgets/
@@ -119,7 +119,7 @@ apps/mobile/
 - Produces:
   - `abstract final class NotSpacing` (`xs = 4`, `sm = 8`, `md = 12`, `lg = 16`, `xl = 24`, `xxl = 32`), `NotRadius` (`sm = 8`, `md = 12`, `base = 14`, `card = 24`, `pill = 999`), `NotSizes` (`minTouchTarget = 48`, `floatingNavHeight = 64`, `detachedAddSize = 56`), `NotDuration` (`fast = 150ms`, `normal = 220ms`, `toast = 5s`)
   - `@immutable class NotColors extends ThemeExtension<NotColors>` (`primarySoft`, `primarySoftForeground`, `tile1`, `tile2`, `tile3`, `tileForeground`, `success`, `successForeground`, `successSoft`, `successSoftForeground`, `warning`, `warningForeground`, `warningSoft`, `warningSoftForeground`, `agent`, `agentForeground`, `agentSoft`, `agentSoftForeground`)
-  - `abstract final class NotTypography` (`headingFamily = 'PlayfairDisplay'`, `bodyFamily = 'NotoSans'`, `buildTextTheme(ColorScheme)`)
+  - `abstract final class NotTypography` (`headingFamily = 'PlusJakartaSans'`, `bodyFamily = 'NotoSans'`, `buildTextTheme(ColorScheme)`)
   - `abstract final class NotTheme` (`static ThemeData light()`, `static ThemeData dark()`)
   - `extension NotThemeContext on BuildContext` (`NotColors get notColors`, `ColorScheme get colorScheme`, `TextTheme get textTheme`)
 
@@ -130,14 +130,14 @@ Run inside `apps/mobile`:
 ```powershell
 flutter pub add lucide_icons_flutter
 ```
-Download the 6 official static `.ttf` weights (`PlayfairDisplay-SemiBold.ttf`, `PlayfairDisplay-Bold.ttf`, `NotoSans-Regular.ttf`, `NotoSans-Medium.ttf`, `NotoSans-SemiBold.ttf`, `NotoSans-Bold.ttf`) into `apps/mobile/assets/fonts/` and register both font families under `flutter.fonts:` in `apps/mobile/pubspec.yaml`.
+Download the 6 official static `.ttf` weights (`PlusJakartaSans-SemiBold.ttf`, `PlusJakartaSans-Bold.ttf`, `NotoSans-Regular.ttf`, `NotoSans-Medium.ttf`, `NotoSans-SemiBold.ttf`, `NotoSans-Bold.ttf`) into `apps/mobile/assets/fonts/` and register both font families under `flutter.fonts:` in `apps/mobile/pubspec.yaml`.
 
 - [ ] **Step 2: Write the failing test `apps/mobile/test/core/theme/not_theme_test.dart`**
 
 Assert:
 
 - `NotTheme.light()` and `NotTheme.dark()` both attach `NotColors` `ThemeExtension` and verify exact `DESIGN.md` primary colors (`Color(0xFF3A5A8C)` light, `Color(0xFFC8D3EA)` dark) and agent colors (`Color(0xFF207070)` light, `Color(0xFF65D2D2)` dark).
-- `textTheme.headlineMedium?.fontFamily == 'PlayfairDisplay'` and `textTheme.bodyMedium?.fontFamily == 'NotoSans'`.
+- `textTheme.headlineMedium?.fontFamily == 'PlusJakartaSans'` and `textTheme.bodyMedium?.fontFamily == 'NotoSans'`.
 - `NotColors.lerp(NotColors.light, NotColors.dark, 0.5)` returns a valid interpolated `NotColors`.
 - **WCAG AA contrast ratio >= 4.5:1 (Review Focus #2)** computed via relative luminance formula for all key Light and Dark pairs (`onSurface` on `surface`, `onSurfaceVariant` on `surface`, `onPrimary` on `primary`, `primarySoftForeground` on `primarySoft`, `successSoftForeground` on `successSoft`, `warningSoftForeground` on `warningSoft`, `agentSoftForeground` on `agentSoft`, `onError` on `error`).
 
@@ -292,7 +292,7 @@ Test:
 
 - `NotFloatingNav`: renders 3 tabs (`Projects`, `Active`, `Notes`) with **icon above label** inside the floating pill and a **detached** circular `+` button (`>= 48 dp`, `Semantics(label: addSemanticLabel)`) beside the pill; tapping each tab fires `onSelect(index)`, tapping `+` fires `onAddPressed`; holds up at `360 px` with `1.3x` text scaling without overflow (Review Focus #1, #4).
 - `NotEmptyState`: renders centered icon above title, description, and CTA button directly on the scaffold background with **zero `NotCard` or bordered box wrapper** (Review Focus #3), and fires `onAction` when tapped.
-- `showNotBottomSheet`: opens modal sheet with drag handle, `PlayfairDisplay` title, child content, and keyboard `viewInsets.bottom` padding (Review Focus #5), and closes cleanly when popped.
+- `showNotBottomSheet`: opens modal sheet with drag handle, `PlusJakartaSans` title, child content, and keyboard `viewInsets.bottom` padding (Review Focus #5), and closes cleanly when popped.
 
 - [ ] **Step 2: Run test to verify it fails**
 

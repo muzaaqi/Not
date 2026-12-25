@@ -57,6 +57,12 @@ abstract final class AppStrings {
   static const String archive = 'Archive';
   static const String unarchive = 'Unarchive';
   static const String undo = 'Undo';
+  static const String searchHint = 'Search';
+  static const String clearSearchLabel = 'Clear search';
+  static const String navProjects = 'Projects';
+  static const String navActive = 'Active';
+  static const String navNotes = 'Notes';
+  static const String quickAddLabel = 'Quick capture';
 
   static const List<String> allValues = [
     appName,
@@ -105,5 +111,11 @@ abstract final class AppStrings {
     archive,
     unarchive,
     undo,
+    searchHint,
+    clearSearchLabel,
+    navProjects,
+    navActive,
+    navNotes,
+    quickAddLabel,
   ];
 }

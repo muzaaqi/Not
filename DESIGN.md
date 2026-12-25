@@ -310,11 +310,9 @@ this before release.
 
 ## 3. Typography
 
-- **Two distinct fonts** create clear separation between headings and supporting UI/body copy:
-  - **Headings and titles:** Playfair Display (serif, weight 600-700) for screen titles, section headers, and card
-    titles. Bundle the same font files in Flutter.
-  - **UI, body, labels, and numbers:** Noto Sans (variable) for body text, chips, controls, nav labels, and stat
-    numbers (with tabular figures where counts align).
+- **Single typeface:** Plus Jakarta Sans (400-700, variable on web and static bundled `.ttf` on Flutter) for headings,
+  titles, body text, chips, controls, nav labels, and stat numbers (with tabular figures where counts align). Clear
+  hierarchy comes from weight, size, and color contrast rather than mixing two font families.
 - **Source mode and code:** system monospace.
 - **Scale (sp):** 11 caption, 13 small, 15 body, 17 subtitle, 20 title, 28-40 stat numbers.
   Respect system font scaling; screens must hold up at 1.3x.

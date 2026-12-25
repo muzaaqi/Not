@@ -96,7 +96,7 @@ not/
 │   └── desktop/                  (exists) Tauri 2 + Vite + React 19 SPA (port 3002), shares @not/ui
 ├── packages/
 │   ├── api-spec/                 (exists) openapi.json, generated and committed
-│   ├── ui/                       (exists) @not/ui shared shadcn base-luma primitives, Noto Sans, Tailwind v4 theme
+│   ├── ui/                       (exists) @not/ui shared shadcn base-luma primitives, Plus Jakarta Sans, Tailwind v4 theme
 │   ├── api-client-dart/          (exists) generated standalone Dio Dart client from OpenAPI spec, committed
 │   └── design-tokens/            (planned) tokens.json -> web CSS and Dart theme
 ├── docs/standards/               (planned) split this file when it outgrows one page

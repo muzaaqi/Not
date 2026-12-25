@@ -29,7 +29,7 @@ A task, note, and project manager built for humans and their AI agents. Not orga
 - **Dual-runtime API (`apps/api`):** ElysiaJS 2 RC app factory running on Bun/Docker and Cloudflare Workers (via Hyperdrive) with Zod 4 Standard Schema validation and generated OpenAPI 3.1 contract (`packages/api-spec/openapi.json`).
 - **Sync-ready modular schema:** Drizzle ORM 1.0 RC schema partitioned by domain (`base`, `projects`, `tasks`, `notes`, `links`) using `snakeCase.table`, soft delete (`deleted_at`), optimistic concurrency (`version`), actor attribution (`human` or `agent`), and partial unique indexes.
 - **Multi-platform clients:** Flutter Android app (`apps/mobile`), TanStack Start default SSR web app (`apps/web`), and Tauri 2 + Vite React 19 offline-first-ready desktop app (`apps/desktop`).
-- **Shared design system primitives (`packages/ui`):** `@not/ui` exposes shadcn `base-luma` (`@base-ui/react`) components, Noto Sans Variable typography, and Tailwind CSS v4 tokens consumed by both web and desktop.
+- **Shared design system primitives (`packages/ui`):** `@not/ui` exposes shadcn `base-luma` (`@base-ui/react`) components, Plus Jakarta Sans Variable typography, and Tailwind CSS v4 tokens consumed by both web and desktop.
 - **Automated quality gates:** Biome formatting and linting across the repository, `@shadcn/lint` design enforcement on web and desktop, TypeScript strict checking across all workspaces, `riverpod_lint` on Flutter, and OpenAPI drift checks in CI.
 
 ## Tech Stack
@@ -41,7 +41,7 @@ A task, note, and project manager built for humans and their AI agents. Not orga
 | Database and ORM      | PostgreSQL (Neon), `postgres` (postgres.js), Drizzle ORM `1.0.0-rc.6`, `drizzle-kit`                                                                                    |
 | Web                   | TanStack Start (React 19, Vite 8, default SSR), TanStack Query v5, `@elysia/eden`, Cloudflare Vite plugin                                                               |
 | Desktop               | Tauri 2 (`@tauri-apps/cli`), Vite 8, React 19 SPA                                                                                                                       |
-| Shared UI             | `@not/ui` (shadcn `base-luma` on `@base-ui/react`, Tailwind CSS v4, Lucide icons, Noto Sans)                                                                            |
+| Shared UI             | `@not/ui` (shadcn `base-luma` on `@base-ui/react`, Tailwind CSS v4, Lucide icons, Plus Jakarta Sans)                                                                    |
 | Mobile                | Flutter `3.50.4` (Android, Kotlin), Riverpod 3 (`riverpod_generator`, `riverpod_lint`), Freezed 3, `go_router`, Dio, `flutter_markdown_plus`, `mermaid_flutter` `0.8.0` |
 | Quality and CI        | Biome, ESLint + `@shadcn/lint`, `bun test`, `flutter analyze`, GitHub Actions                                                                                           |
 
