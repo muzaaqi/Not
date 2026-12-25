@@ -1,14 +1,28 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { notes, projectMembers, projects } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError } from '../../utils/errors'
+import {
+	buildPinnedUpdatedIdCursorCondition,
+	decodeCursor,
+	encodeCursor,
+	PinnedUpdatedIdCursorSchema,
+	resolvePageLimit,
+	slicePage,
+} from '../../utils/pagination'
 import { LinksService } from '../links/service'
 import { assertProjectMember } from '../projects/access'
-import type { CreateNoteBody, DeletedNote, MoveNoteBody, Note, UpdateNoteBody } from './model'
-
-const GLOBAL_NOTES_LIMIT = 100
-const PROJECT_NOTES_LIMIT = 200
+import {
+	type CreateNoteBody,
+	type DeletedNote,
+	type MoveNoteBody,
+	NOTE_BODY_PREVIEW_LENGTH,
+	type Note,
+	type NoteSummary,
+	type PaginatedNoteSummaries,
+	type UpdateNoteBody,
+} from './model'
 
 export class NoteNotFoundError extends HttpError {
 	constructor(message = 'Note not found') {
@@ -16,12 +30,11 @@ export class NoteNotFoundError extends HttpError {
 	}
 }
 
-type NoteWireRow = Pick<
+type NoteBaseWireRow = Pick<
 	typeof notes.$inferSelect,
 	| 'id'
 	| 'projectId'
 	| 'title'
-	| 'bodyMarkdown'
 	| 'pinnedAt'
 	| 'createdBy'
 	| 'createdByLabel'
@@ -30,17 +43,29 @@ type NoteWireRow = Pick<
 	| 'version'
 >
 
-const noteSelect = {
+type NoteWireRow = NoteBaseWireRow & Pick<typeof notes.$inferSelect, 'bodyMarkdown'>
+type NoteSummaryWireRow = NoteBaseWireRow & { bodyPreview: string }
+
+const noteBaseSelect = {
 	id: notes.id,
 	projectId: notes.projectId,
 	title: notes.title,
-	bodyMarkdown: notes.bodyMarkdown,
 	pinnedAt: notes.pinnedAt,
 	createdBy: notes.createdBy,
 	createdByLabel: notes.createdByLabel,
 	createdAt: notes.createdAt,
 	updatedAt: notes.updatedAt,
 	version: notes.version,
+}
+
+const noteSelect = {
+	...noteBaseSelect,
+	bodyMarkdown: notes.bodyMarkdown,
+}
+
+const noteSummarySelect = {
+	...noteBaseSelect,
+	bodyPreview: sql<string>`left(${notes.bodyMarkdown}, ${NOTE_BODY_PREVIEW_LENGTH})`,
 }
 
 export function toNote(row: NoteWireRow): Note {
@@ -56,6 +81,37 @@ export function toNote(row: NoteWireRow): Note {
 		updated_at: row.updatedAt.toISOString(),
 		version: row.version,
 	}
+}
+
+function toNoteSummary(row: NoteSummaryWireRow): NoteSummary {
+	return {
+		id: row.id,
+		project_id: row.projectId,
+		title: row.title,
+		body_preview: row.bodyPreview,
+		pinned_at: row.pinnedAt ? row.pinnedAt.toISOString() : null,
+		created_by: row.createdBy,
+		created_by_label: row.createdByLabel,
+		created_at: row.createdAt.toISOString(),
+		updated_at: row.updatedAt.toISOString(),
+		version: row.version,
+	}
+}
+
+function encodeNoteCursor(note: NoteSummary): string {
+	return encodeCursor({
+		pinned_at: note.pinned_at,
+		updated_at: note.updated_at,
+		id: note.id,
+	})
+}
+
+function buildNoteCursorCondition(rawCursor: string): SQL {
+	const cursor = decodeCursor(rawCursor, PinnedUpdatedIdCursorSchema)
+	return buildPinnedUpdatedIdCursorCondition(
+		{ pinnedAt: notes.pinnedAt, updatedAt: notes.updatedAt, id: notes.id },
+		cursor,
+	)
 }
 
 async function requireMemberNote(
@@ -128,16 +184,25 @@ export const NotesService = {
 		db: Db,
 		projectId: string,
 		noteIds: string[],
-		limit: number,
-	): Promise<Note[]> => {
-		if (noteIds.length === 0) return []
+		options: { cursor?: string; limit?: number } = {},
+	): Promise<PaginatedNoteSummaries> => {
+		const limit = resolvePageLimit(options.limit)
+		if (noteIds.length === 0) return { items: [], next_cursor: null }
+		const conditions: SQL[] = [
+			eq(notes.projectId, projectId),
+			inArray(notes.id, noteIds),
+			isNull(notes.deletedAt),
+		]
+		if (options.cursor !== undefined) {
+			conditions.push(buildNoteCursorCondition(options.cursor))
+		}
 		const rows = await db
-			.select(noteSelect)
+			.select(noteSummarySelect)
 			.from(notes)
-			.where(and(eq(notes.projectId, projectId), inArray(notes.id, noteIds), isNull(notes.deletedAt)))
+			.where(and(...conditions))
 			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
-			.limit(limit)
-		return rows.map(toNote)
+			.limit(limit + 1)
+		return slicePage(rows.map(toNoteSummary), limit, encodeNoteCursor)
 	},
 
 	createInProject: async (
@@ -151,9 +216,10 @@ export const NotesService = {
 	listGlobal: async (
 		db: Db,
 		userId: string,
-		options: { includeArchivedProjects?: boolean } = {},
-	): Promise<Note[]> => {
-		const conditions = [
+		options: { includeArchivedProjects?: boolean; cursor?: string; limit?: number } = {},
+	): Promise<PaginatedNoteSummaries> => {
+		const limit = resolvePageLimit(options.limit)
+		const conditions: SQL[] = [
 			eq(projectMembers.userId, userId),
 			isNull(notes.deletedAt),
 			isNull(projectMembers.deletedAt),
@@ -162,26 +228,39 @@ export const NotesService = {
 		if (!options.includeArchivedProjects) {
 			conditions.push(isNull(projects.archivedAt))
 		}
+		if (options.cursor !== undefined) {
+			conditions.push(buildNoteCursorCondition(options.cursor))
+		}
 		const rows = await db
-			.select(noteSelect)
+			.select(noteSummarySelect)
 			.from(notes)
 			.innerJoin(projectMembers, eq(projectMembers.projectId, notes.projectId))
 			.innerJoin(projects, eq(projects.id, notes.projectId))
 			.where(and(...conditions))
 			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
-			.limit(GLOBAL_NOTES_LIMIT)
-		return rows.map(toNote)
+			.limit(limit + 1)
+		return slicePage(rows.map(toNoteSummary), limit, encodeNoteCursor)
 	},
 
-	listByProject: async (db: Db, userId: string, projectId: string): Promise<Note[]> => {
+	listByProject: async (
+		db: Db,
+		userId: string,
+		projectId: string,
+		options: { cursor?: string; limit?: number } = {},
+	): Promise<PaginatedNoteSummaries> => {
 		await assertProjectMember(db, userId, projectId)
+		const limit = resolvePageLimit(options.limit)
+		const conditions: SQL[] = [eq(notes.projectId, projectId), isNull(notes.deletedAt)]
+		if (options.cursor !== undefined) {
+			conditions.push(buildNoteCursorCondition(options.cursor))
+		}
 		const rows = await db
-			.select(noteSelect)
+			.select(noteSummarySelect)
 			.from(notes)
-			.where(and(eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.where(and(...conditions))
 			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
-			.limit(PROJECT_NOTES_LIMIT)
-		return rows.map(toNote)
+			.limit(limit + 1)
+		return slicePage(rows.map(toNoteSummary), limit, encodeNoteCursor)
 	},
 
 	getById: async (db: Db, userId: string, noteId: string): Promise<Note> => {
@@ -192,7 +271,10 @@ export const NotesService = {
 	create: async (db: Db, projectId: string, body: CreateNoteBody, actor: ActorContext): Promise<Note> => {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
-			await assertProjectMember(transaction, actor.userId, projectId, { lock: 'share' })
+			await assertProjectMember(transaction, actor.userId, projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
 			return insertNoteRow(transaction, projectId, body, actor, now)
 		})
 	},
@@ -201,7 +283,10 @@ export const NotesService = {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
-			await assertProjectMember(transaction, userId, existing.projectId, { lock: 'share' })
+			await assertProjectMember(transaction, userId, existing.projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
 			const patch: Omit<Partial<typeof notes.$inferInsert>, 'version'> & {
 				version: ReturnType<typeof sql>
 			} = {
@@ -244,7 +329,10 @@ export const NotesService = {
 		const projectIdsToLock = [current.projectId, body.target_project_id].sort()
 		return db.transaction(async (transaction) => {
 			for (const projectIdToLock of projectIdsToLock) {
-				await assertProjectMember(transaction, userId, projectIdToLock, { lock: 'share' })
+				await assertProjectMember(transaction, userId, projectIdToLock, {
+					lock: 'share',
+					requireUnarchived: true,
+				})
 			}
 			const lockedNote = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
 			if (lockedNote.projectId !== current.projectId) {
@@ -282,7 +370,10 @@ export const NotesService = {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
-			await assertProjectMember(transaction, userId, existing.projectId, { lock: 'share' })
+			await assertProjectMember(transaction, userId, existing.projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
 			const [deleted] = await transaction
 				.update(notes)
 				.set({

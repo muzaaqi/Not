@@ -7,6 +7,7 @@ import {
 	toTaskNoteLink,
 } from '../../src/modules/links/service'
 import { NoteNotFoundError } from '../../src/modules/notes/service'
+import { ProjectArchivedError } from '../../src/modules/projects/access'
 import { TaskNotFoundError } from '../../src/modules/tasks/service'
 import { ConflictError } from '../../src/utils/errors'
 import { baseActor, baseRow, baseTaskRow } from '../helpers'
@@ -87,10 +88,14 @@ describe('LinksService', () => {
 		})
 
 		const notesForTask = await LinksService.listNotesForTask(fake.db, 'user-1', baseTaskRow.id)
-		expect(notesForTask.map((note) => note.id)).toEqual([baseNoteRow.id])
+		expect(notesForTask.items.map((note) => note.id)).toEqual([baseNoteRow.id])
+		expect(notesForTask.next_cursor).toBeNull()
+		expect('body_markdown' in (notesForTask.items[0] ?? {})).toBe(false)
+		expect(typeof notesForTask.items[0]?.body_preview).toBe('string')
 
 		const tasksForNote = await LinksService.listTasksForNote(fake.db, 'user-1', baseNoteRow.id)
-		expect(tasksForNote.map((task) => task.id)).toEqual([baseTaskRow.id])
+		expect(tasksForNote.items.map((task) => task.id)).toEqual([baseTaskRow.id])
+		expect(tasksForNote.next_cursor).toBeNull()
 
 		await expect(LinksService.listNotesForTask(fake.db, 'user-2', baseTaskRow.id)).rejects.toBeInstanceOf(
 			TaskNotFoundError,
@@ -304,6 +309,34 @@ describe('LinksService', () => {
 		expect(deleted.version).toBe(2)
 		expect(fake.links[0]?.deletedAt).not.toBeNull()
 	})
+
+	it('enforces archived project read-only on link create, createNoteFromTask, and remove', async () => {
+		const archivedFake = createNotesLinksFakeProvider({
+			projects: [{ ...baseRow, archivedAt: new Date('2026-12-22T00:00:00.000Z') }],
+			tasks: [baseTaskRow],
+			notes: [baseNoteRow],
+			links: [baseLinkRow],
+		})
+
+		expect((await LinksService.listNotesForTask(archivedFake.db, 'user-1', baseTaskRow.id)).items).toHaveLength(
+			1,
+		)
+		expect((await LinksService.listTasksForNote(archivedFake.db, 'user-1', baseNoteRow.id)).items).toHaveLength(
+			1,
+		)
+
+		await expect(
+			LinksService.create(archivedFake.db, { task_id: baseTaskRow.id, note_id: baseNoteRow.id }, baseActor),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(
+			LinksService.createNoteFromTask(archivedFake.db, baseTaskRow.id, { title: 'Blocked' }, baseActor),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(LinksService.remove(archivedFake.db, 'user-1', baseLinkRow.id, 1)).rejects.toBeInstanceOf(
+			ProjectArchivedError,
+		)
+		expect(archivedFake.links[0]?.deletedAt).toBeNull()
+		expect(archivedFake.notes).toHaveLength(1)
+	})
 })
 
 describe('links routes', () => {
@@ -392,12 +425,26 @@ describe('links routes', () => {
 			).status,
 		).toBe(409)
 
+		const taskNotesRes = await ownerApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`))
+		expect(taskNotesRes.status).toBe(200)
+		const taskNotesBody = await taskNotesRes.json()
+		expect(taskNotesBody.items.map((note: { id: string }) => note.id)).toEqual([baseNoteRow.id])
+		expect(taskNotesBody.next_cursor).toBeNull()
+		expect('body_markdown' in taskNotesBody.items[0]).toBe(false)
+
+		const noteTasksRes = await ownerApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}/tasks`))
+		expect(noteTasksRes.status).toBe(200)
+		const noteTasksBody = await noteTasksRes.json()
+		expect(noteTasksBody.items.map((task: { id: string }) => task.id)).toEqual([baseTaskRow.id])
+		expect(noteTasksBody.next_cursor).toBeNull()
+
 		expect(
-			(await ownerApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`))).status,
-		).toBe(200)
+			(await ownerApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}/notes?cursor=invalid`)))
+				.status,
+		).toBe(422)
 		expect(
-			(await ownerApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}/tasks`))).status,
-		).toBe(200)
+			(await ownerApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}/tasks?limit=101`))).status,
+		).toBe(422)
 
 		const noteFromTaskResponse = await ownerApp.handle(
 			new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`, {

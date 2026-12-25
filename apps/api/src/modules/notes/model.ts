@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { DeletedRecordSchema, ExpectedVersionQuerySchema, MAX_EXPECTED_VERSION } from '../../utils/errors'
+import { PaginationQuerySchema, paginatedResponseSchema } from '../../utils/pagination'
 
 export { ErrorResponseSchema } from '../../utils/errors'
+
+export const NOTE_BODY_PREVIEW_LENGTH = 240
 
 const NoteTitleSchema = z.string().trim().min(1).max(200)
 const NoteBodyMarkdownSchema = z.string().max(200_000)
@@ -20,6 +23,21 @@ export const NoteSchema = z.object({
 	version: z.number().int(),
 })
 
+export const NoteSummarySchema = z.object({
+	id: z.uuid(),
+	project_id: z.uuid(),
+	title: z.string(),
+	body_preview: z.string(),
+	pinned_at: z.iso.datetime().nullable(),
+	created_by: z.enum(['human', 'agent']),
+	created_by_label: z.string().nullable(),
+	created_at: z.iso.datetime(),
+	updated_at: z.iso.datetime(),
+	version: z.number().int(),
+})
+
+export const PaginatedNoteSummariesSchema = paginatedResponseSchema(NoteSummarySchema)
+
 export const ProjectNotesParamsSchema = z.object({
 	projectId: z.uuid(),
 })
@@ -30,7 +48,10 @@ export const NoteParamsSchema = z.object({
 
 export const ListGlobalNotesQuerySchema = z.object({
 	include_archived_projects: z.enum(['true', 'false']).optional(),
+	...PaginationQuerySchema.shape,
 })
+
+export const ListProjectNotesQuerySchema = PaginationQuerySchema
 
 export const CreateNoteBodySchema = z.object({
 	title: NoteTitleSchema,
@@ -61,7 +82,10 @@ export const DeleteNoteQuerySchema = ExpectedVersionQuerySchema
 export const DeletedNoteSchema = DeletedRecordSchema
 
 export type Note = z.infer<typeof NoteSchema>
+export type NoteSummary = z.infer<typeof NoteSummarySchema>
+export type PaginatedNoteSummaries = z.infer<typeof PaginatedNoteSummariesSchema>
 export type ListGlobalNotesQuery = z.infer<typeof ListGlobalNotesQuerySchema>
+export type ListProjectNotesQuery = z.infer<typeof ListProjectNotesQuerySchema>
 export type CreateNoteBody = z.infer<typeof CreateNoteBodySchema>
 export type UpdateNoteBody = z.infer<typeof UpdateNoteBodySchema>
 export type MoveNoteBody = z.infer<typeof MoveNoteBodySchema>

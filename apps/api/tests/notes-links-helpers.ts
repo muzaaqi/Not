@@ -203,8 +203,49 @@ export function createNotesLinksFakeProvider(options: {
 		)
 	}
 
+function matchesNoteCursor(note: FakeNoteRow, sqlText: string, params: unknown[]): boolean {
+	const idMatch = sqlText.match(/"notes"\."id"\s*<\s*\$(\d+)/)
+	if (!idMatch) return true
+	const cursorId = String(params[Number(idMatch[1]) - 1])
+	const updatedMatch = sqlText.match(/"notes"\."updated_at"\s*<\s*\$(\d+)/)
+	const updatedAtMs = updatedMatch ? Date.parse(String(params[Number(updatedMatch[1]) - 1])) : 0
+	const pinnedMatch = sqlText.match(/"notes"\."pinned_at"\s*<\s*\$(\d+)/)
+	const pinnedAtMs = pinnedMatch ? Date.parse(String(params[Number(pinnedMatch[1]) - 1])) : null
+
+	if (pinnedAtMs !== null) {
+		if (note.pinnedAt === null) return true
+		const notePinMs = note.pinnedAt.getTime()
+		if (notePinMs < pinnedAtMs) return true
+		if (notePinMs > pinnedAtMs) return false
+	} else if (note.pinnedAt !== null) {
+		return false
+	}
+
+	const noteUpdatedMs = note.updatedAt.getTime()
+	if (noteUpdatedMs < updatedAtMs) return true
+	if (noteUpdatedMs > updatedAtMs) return false
+	return note.id.localeCompare(cursorId) < 0
+}
+
+function matchesTaskCursor(task: FakeTaskRow, sqlText: string, params: unknown[]): boolean {
+	const posMatch = sqlText.match(/"tasks"\."position"\s*>\s*\$(\d+)/)
+	if (!posMatch) return true
+	const cursorPos = Number(params[Number(posMatch[1]) - 1])
+	const createdMatch = sqlText.match(/"tasks"\."created_at"\s*>\s*\$(\d+)/)
+	const cursorCreatedMs = createdMatch ? Date.parse(String(params[Number(createdMatch[1]) - 1])) : 0
+	const idMatch = sqlText.match(/"tasks"\."id"\s*>\s*\$(\d+)/)
+	const cursorId = idMatch ? String(params[Number(idMatch[1]) - 1]) : ''
+	if (task.position > cursorPos) return true
+	if (task.position < cursorPos) return false
+	const taskCreatedMs = task.createdAt.getTime()
+	if (taskCreatedMs > cursorCreatedMs) return true
+	if (taskCreatedMs < cursorCreatedMs) return false
+	return task.id.localeCompare(cursorId) > 0
+}
+
 	const selectRows = (
 		table: unknown,
+		fields: Record<string, unknown> | undefined,
 		query: { sql: string; params: unknown[] },
 		joinedTables: unknown[],
 	): Array<Record<string, unknown>> => {
@@ -215,10 +256,13 @@ export function createNotesLinksFakeProvider(options: {
 		if (table === projectMembers) {
 			if (typeof userIdParam !== 'string' || typeof projectIdParam !== 'string') return []
 			if (!hasActiveMember(projectIdParam, userIdParam, true)) return []
-			return storeMembers.filter(
-				(member) =>
-					member.projectId === projectIdParam && member.userId === userIdParam && member.deletedAt === null,
-			)
+			const project = findActiveProject(projectIdParam, true)
+			return storeMembers
+				.filter(
+					(member) =>
+						member.projectId === projectIdParam && member.userId === userIdParam && member.deletedAt === null,
+				)
+				.map((member) => ({ ...member, archivedAt: project?.archivedAt ?? null }))
 		}
 
 		if (table === notes) {
@@ -245,8 +289,22 @@ export function createNotesLinksFakeProvider(options: {
 					)
 					if (!linked) return false
 				}
-				return true
+				return matchesNoteCursor(note, sqlText, query.params)
 			})
+			if (fields && 'bodyPreview' in fields) {
+				return matched.map((note) => ({
+					id: note.id,
+					projectId: note.projectId,
+					title: note.title,
+					bodyPreview: note.bodyMarkdown.slice(0, 240),
+					pinnedAt: note.pinnedAt,
+					createdBy: note.createdBy,
+					createdByLabel: note.createdByLabel,
+					createdAt: note.createdAt,
+					updatedAt: note.updatedAt,
+					version: note.version,
+				}))
+			}
 			return matched.map((note) => ({ ...note }))
 		}
 
@@ -273,7 +331,7 @@ export function createNotesLinksFakeProvider(options: {
 					)
 					if (!linked) return false
 				}
-				return true
+				return matchesTaskCursor(task, sqlText, query.params)
 			})
 			return matched.map((task) => ({ ...task }))
 		}
@@ -300,7 +358,7 @@ export function createNotesLinksFakeProvider(options: {
 	}
 
 	const queryBuilder = {
-		select: () => ({
+		select: (fields?: Record<string, unknown>) => ({
 			from: (table: unknown) => {
 				const joinedTables: unknown[] = []
 				const chain = {
@@ -309,7 +367,7 @@ export function createNotesLinksFakeProvider(options: {
 						return chain
 					},
 					where: (condition: SQL) =>
-						makeSelectResult(selectRows(table, pgDialect.sqlToQuery(condition), joinedTables)),
+						makeSelectResult(selectRows(table, fields, pgDialect.sqlToQuery(condition), joinedTables)),
 				}
 				return chain
 			},

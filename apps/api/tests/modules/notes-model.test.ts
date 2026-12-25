@@ -3,7 +3,10 @@ import {
 	CreateNoteBodySchema,
 	DeleteNoteQuerySchema,
 	ListGlobalNotesQuerySchema,
+	ListProjectNotesQuerySchema,
 	MoveNoteBodySchema,
+	NOTE_BODY_PREVIEW_LENGTH,
+	NoteSummarySchema,
 	UpdateNoteBodySchema,
 } from '../../src/modules/notes/model'
 
@@ -58,5 +61,25 @@ describe('notes schemas', () => {
 			include_archived_projects: 'false',
 		})
 		expect(ListGlobalNotesQuerySchema.safeParse({ include_archived_projects: 'yes' }).success).toBe(false)
+		expect(ListGlobalNotesQuerySchema.parse({ limit: '15', cursor: 'abc' })).toEqual({
+			limit: 15,
+			cursor: 'abc',
+		})
+		expect(ListProjectNotesQuerySchema.safeParse({ limit: '0' }).success).toBe(false)
+		expect(NOTE_BODY_PREVIEW_LENGTH).toBe(240)
+		expect(
+			NoteSummarySchema.safeParse({
+				id: PROJECT_ID,
+				project_id: PROJECT_ID,
+				title: 'Title',
+				body_preview: 'short',
+				pinned_at: null,
+				created_by: 'human',
+				created_by_label: null,
+				created_at: '2026-12-20T10:00:00.000Z',
+				updated_at: '2026-12-20T10:00:00.000Z',
+				version: 1,
+			}).success,
+		).toBe(true)
 	})
 })
