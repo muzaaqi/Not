@@ -76,7 +76,38 @@ function compareProjectRows(left: typeof baseRow, right: typeof baseRow): number
 	const leftPin = left.pinnedAt ? left.pinnedAt.getTime() : -1
 	const rightPin = right.pinnedAt ? right.pinnedAt.getTime() : -1
 	if (leftPin !== rightPin) return rightPin - leftPin
-	return right.updatedAt.getTime() - left.updatedAt.getTime()
+	const updatedDiff = right.updatedAt.getTime() - left.updatedAt.getTime()
+	if (updatedDiff !== 0) return updatedDiff
+	return right.id.localeCompare(left.id)
+}
+
+function matchesProjectCursor(row: typeof baseRow, sqlText: string, params: unknown[]): boolean {
+	const idMatch = sqlText.match(/"projects"\."id"\s*<\s*\$(\d+)/)
+	if (!idMatch) return true
+	const cursorId = String(params[Number(idMatch[1]) - 1])
+	const updatedMatch = sqlText.match(/"projects"\."updated_at"\s*<\s*\$(\d+)/)
+	const updatedAtMs = updatedMatch ? Date.parse(String(params[Number(updatedMatch[1]) - 1])) : 0
+	const pinnedMatch = sqlText.match(/"projects"\."pinned_at"\s*<\s*\$(\d+)/)
+	const pinnedAtMs = pinnedMatch ? Date.parse(String(params[Number(pinnedMatch[1]) - 1])) : null
+	const inboxMatches = [...sqlText.matchAll(/"projects"\."is_inbox"\s*=\s*\$(\d+)/g)]
+	const cursorIsInbox = inboxMatches.some((match) => params[Number(match[1]) - 1] === true)
+
+	if (cursorIsInbox && !row.isInbox) return true
+	if (!cursorIsInbox && row.isInbox) return false
+
+	if (pinnedAtMs !== null) {
+		if (row.pinnedAt === null) return true
+		const rowPinMs = row.pinnedAt.getTime()
+		if (rowPinMs < pinnedAtMs) return true
+		if (rowPinMs > pinnedAtMs) return false
+	} else if (row.pinnedAt !== null) {
+		return false
+	}
+
+	const rowUpdatedMs = row.updatedAt.getTime()
+	if (rowUpdatedMs < updatedAtMs) return true
+	if (rowUpdatedMs > updatedAtMs) return false
+	return row.id.localeCompare(cursorId) < 0
 }
 
 export function fakeProvider(
@@ -93,6 +124,20 @@ export function fakeProvider(
 	const insertedProjects: Array<Record<string, unknown>> = []
 	const insertedMembers: Array<Record<string, unknown>> = []
 
+	const withLock = <Item>(items: Item[]) =>
+		Object.assign(Promise.resolve(items), {
+			limit: (count?: number) => {
+				const sliced = count === undefined ? items : items.slice(0, count)
+				return Object.assign(Promise.resolve(sliced), {
+					for: async () => sliced,
+				})
+			},
+			for: () =>
+				Object.assign(Promise.resolve(items), {
+					limit: async (count?: number) => (count === undefined ? items : items.slice(0, count)),
+				}),
+		})
+
 	const queryBuilder = {
 		select: () => ({
 			from: () => ({
@@ -103,15 +148,12 @@ export function fakeProvider(
 						const result = storeRows.filter(
 							(row) =>
 								row.deletedAt === null &&
-								storeMembers.some((member) => matchesMemberWhere(member, row, sqlText, query.params)),
+								storeMembers.some((member) => matchesMemberWhere(member, row, sqlText, query.params)) &&
+								matchesProjectCursor(row, sqlText, query.params),
 						)
 						const sorted = [...result].sort(compareProjectRows)
-						return Object.assign(Promise.resolve(result), {
-							limit: async (count?: number) => (count === undefined ? result : result.slice(0, count)),
-							orderBy: () =>
-								Object.assign(Promise.resolve(sorted), {
-									limit: async (count?: number) => (count === undefined ? sorted : sorted.slice(0, count)),
-								}),
+						return Object.assign(withLock(result), {
+							orderBy: () => withLock(sorted),
 						})
 					},
 				}),

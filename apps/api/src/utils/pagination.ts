@@ -1,3 +1,5 @@
+import { and, eq, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
+import type { PgColumn } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { UnprocessableError } from './errors'
 
@@ -13,6 +15,34 @@ export const PaginationQuerySchema = z.object({
 	limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).optional(),
 	cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
 })
+
+export const PinnedUpdatedIdCursorSchema = z.object({
+	pinned_at: z.iso.datetime().nullable(),
+	updated_at: z.iso.datetime(),
+	id: z.uuid(),
+})
+
+export type PinnedUpdatedIdCursor = z.infer<typeof PinnedUpdatedIdCursorSchema>
+
+export function buildPinnedUpdatedIdCursorCondition(
+	columns: { pinnedAt: PgColumn; updatedAt: PgColumn; id: PgColumn },
+	cursor: PinnedUpdatedIdCursor,
+): SQL {
+	const updatedAtValue = sql`${cursor.updated_at}::timestamptz`
+	const afterUpdatedOrId = or(
+		lt(columns.updatedAt, updatedAtValue),
+		and(eq(columns.updatedAt, updatedAtValue), lt(columns.id, cursor.id)),
+	)
+	if (cursor.pinned_at === null) {
+		return and(isNull(columns.pinnedAt), afterUpdatedOrId) as SQL
+	}
+	const pinnedAtValue = sql`${cursor.pinned_at}::timestamptz`
+	return or(
+		lt(columns.pinnedAt, pinnedAtValue),
+		isNull(columns.pinnedAt),
+		and(eq(columns.pinnedAt, pinnedAtValue), afterUpdatedOrId),
+	) as SQL
+}
 
 export function paginatedResponseSchema<ItemSchema extends z.ZodTypeAny>(itemSchema: ItemSchema) {
 	return z.object({

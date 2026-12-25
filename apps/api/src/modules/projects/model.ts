@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { MAX_EXPECTED_VERSION } from '../../utils/errors'
+import { DeletedRecordSchema, ExpectedVersionQuerySchema, MAX_EXPECTED_VERSION } from '../../utils/errors'
+import { PaginationQuerySchema, paginatedResponseSchema } from '../../utils/pagination'
 
 export { ErrorResponseSchema } from '../../utils/errors'
 
@@ -20,12 +21,15 @@ export const ProjectSchema = z.object({
 	version: z.number().int(),
 })
 
+export const PaginatedProjectsSchema = paginatedResponseSchema(ProjectSchema)
+
 export const ProjectParamsSchema = z.object({
 	projectId: z.uuid(),
 })
 
 export const ListProjectsQuerySchema = z.object({
 	include_archived: z.enum(['true', 'false']).optional(),
+	...PaginationQuerySchema.shape,
 })
 
 export const CreateProjectBodySchema = z.object({
@@ -50,17 +54,12 @@ export const UpdateProjectBodySchema = z
 		{ message: 'At least one field must be provided for update' },
 	)
 
-export const DeleteProjectQuerySchema = z.object({
-	expected_version: z.coerce.number().int().min(1).max(MAX_EXPECTED_VERSION),
-})
+export const DeleteProjectQuerySchema = ExpectedVersionQuerySchema
 
-export const DeletedProjectSchema = z.object({
-	id: z.uuid(),
-	deleted_at: z.iso.datetime(),
-	version: z.number().int(),
-})
+export const DeletedProjectSchema = DeletedRecordSchema
 
 export type Project = z.infer<typeof ProjectSchema>
+export type PaginatedProjects = z.infer<typeof PaginatedProjectsSchema>
 export type ListProjectsQuery = z.infer<typeof ListProjectsQuerySchema>
 export type CreateProjectBody = z.infer<typeof CreateProjectBodySchema>
 export type UpdateProjectBody = z.infer<typeof UpdateProjectBodySchema>

@@ -1,5 +1,4 @@
 import { Elysia } from 'elysia'
-import { z } from 'zod'
 import type { DbProvider } from '../../db/client'
 import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
 import {
@@ -8,6 +7,7 @@ import {
 	DeleteProjectQuerySchema,
 	ErrorResponseSchema,
 	ListProjectsQuerySchema,
+	PaginatedProjectsSchema,
 	ProjectParamsSchema,
 	ProjectSchema,
 	UpdateProjectBodySchema,
@@ -21,14 +21,18 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 			{
 				query: ListProjectsQuerySchema,
 				response: {
-					200: z.array(ProjectSchema),
+					200: PaginatedProjectsSchema,
 					401: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 				},
 			},
 			({ query, request }) =>
 				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					ProjectsService.list(db, actor.userId, { includeArchived: query.include_archived === 'true' }),
+					ProjectsService.list(db, actor.userId, {
+						includeArchived: query.include_archived === 'true',
+						cursor: query.cursor,
+						limit: query.limit,
+					}),
 				),
 		)
 		.get(
