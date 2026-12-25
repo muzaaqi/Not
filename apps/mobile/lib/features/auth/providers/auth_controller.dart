@@ -28,7 +28,9 @@ AuthRepository authRepository(Ref ref) {
   );
 }
 
-@Riverpod(keepAlive: true)
+Duration? _noAuthRetry(int retryCount, Object error) => null;
+
+@Riverpod(keepAlive: true, retry: _noAuthRetry)
 class AuthController extends _$AuthController {
   @override
   Future<AuthState> build() {

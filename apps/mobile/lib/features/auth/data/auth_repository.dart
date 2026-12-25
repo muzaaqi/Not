@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/api/api_error.dart';
@@ -32,8 +33,20 @@ class NativeGoogleIdTokenProvider implements GoogleIdTokenProvider {
   @override
   Future<String?> getIdToken() async {
     await _ensureInitialized();
-    final account = await GoogleSignIn.instance.authenticate();
-    return account.authentication.idToken;
+    try {
+      final account = await GoogleSignIn.instance.authenticate();
+      return account.authentication.idToken;
+    } on GoogleSignInException catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          'GoogleSignInException code=${error.code} description=${error.description}',
+        );
+      }
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw StateError(AppStrings.signInCancelled);
+      }
+      rethrow;
+    }
   }
 
   @override

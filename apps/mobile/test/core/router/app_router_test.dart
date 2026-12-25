@@ -1,0 +1,287 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:not_mobile/core/router/app_router.dart';
+import 'package:not_mobile/core/router/app_routes.dart';
+import 'package:not_mobile/core/router/app_shell.dart';
+import 'package:not_mobile/core/strings/app_strings.dart';
+import 'package:not_mobile/core/sync/sync_providers.dart';
+import 'package:not_mobile/core/sync/sync_status.dart';
+import 'package:not_mobile/core/theme/theme.dart';
+import 'package:not_mobile/core/widgets/widgets.dart';
+import 'package:not_mobile/features/auth/data/auth_models.dart';
+import 'package:not_mobile/features/auth/providers/auth_controller.dart';
+import 'package:not_mobile/features/auth/ui/splash_screen.dart';
+import 'package:not_mobile/features/auth/ui/welcome_sign_in_screen.dart';
+
+class _ControlledAuthController extends AuthController {
+  _ControlledAuthController(this._loader, {this._onSignIn});
+
+  final Future<AuthState> Function() _loader;
+  final Future<AuthState> Function()? _onSignIn;
+
+  @override
+  Future<AuthState> build() => _loader();
+
+  @override
+  Future<void> signInWithGoogle() async {
+    state = const AsyncValue.loading();
+    final handler = _onSignIn;
+    if (handler == null) {
+      state = const AsyncValue.data(AuthState.unauthenticated());
+      return;
+    }
+    state = await AsyncValue.guard(handler);
+  }
+
+  @override
+  Future<void> signOut() async {
+    state = const AsyncValue.data(AuthState.unauthenticated());
+  }
+}
+
+void main() {
+  testWidgets(
+    'stays on /splash while loading then redirects to /welcome when unauthenticated',
+    (tester) async {
+      final completer = Completer<AuthState>();
+
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(
+            () => _ControlledAuthController(() => completer.future),
+          ),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus()),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: NotTheme.light(),
+            routerConfig: container.read(appRouterProvider),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(SplashScreen), findsOneWidget);
+
+      completer.complete(const AuthState.unauthenticated());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WelcomeSignInScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('redirects to /welcome when auth restoration errors', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(
+          () => _ControlledAuthController(
+            () async => throw Exception('storage error'),
+          ),
+        ),
+        syncStatusProvider.overrideWith(
+          (ref) => Stream.value(const SyncStatus()),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          theme: NotTheme.light(),
+          routerConfig: container.read(appRouterProvider),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(WelcomeSignInScreen), findsOneWidget);
+    expect(find.text(AppStrings.signInFailed), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets(
+    'routes cached offline session to /projects and keeps same GoRouter on sign-out',
+    (tester) async {
+      const user = AuthUser(
+        id: 'user-1',
+        email: 'pilot@example.com',
+        name: 'Pilot',
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(
+            () => _ControlledAuthController(
+              () async =>
+                  const AuthState.authenticated(user, isOfflineSession: true),
+            ),
+          ),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus(isOnline: false)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final initialRouter = container.read(appRouterProvider);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: NotTheme.light(),
+            routerConfig: initialRouter,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppShell), findsOneWidget);
+      expect(find.byType(NotFloatingNav), findsOneWidget);
+
+      await tester.tap(find.text(AppStrings.navActive));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.emptyActiveTitle), findsOneWidget);
+
+      await tester.tap(find.text(AppStrings.navNotes));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.emptyNotesTitle), findsOneWidget);
+
+      await container.read(authControllerProvider.notifier).signOut();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WelcomeSignInScreen), findsOneWidget);
+      expect(
+        identical(container.read(appRouterProvider), initialRouter),
+        isTrue,
+      );
+
+      initialRouter.go(AppRoutes.projects);
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomeSignInScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'stays on /welcome during signInWithGoogle loading then enters AppShell',
+    (tester) async {
+      final signInCompleter = Completer<AuthState>();
+      const user = AuthUser(
+        id: 'user-1',
+        email: 'pilot@example.com',
+        name: 'Pilot',
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(
+            () => _ControlledAuthController(
+              () async => const AuthState.unauthenticated(),
+              onSignIn: () => signInCompleter.future,
+            ),
+          ),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus()),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: NotTheme.light(),
+            routerConfig: container.read(appRouterProvider),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppStrings.signInWithGoogle));
+      await tester.pump();
+
+      expect(find.byType(WelcomeSignInScreen), findsOneWidget);
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      signInCompleter.complete(const AuthState.authenticated(user));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppShell), findsOneWidget);
+    },
+  );
+
+  for (final (label, theme) in [
+    ('Light', NotTheme.light()),
+    ('Dark', NotTheme.dark()),
+  ]) {
+    testWidgets(
+      'AppShell with offline banner fits 360x800 at 1.3x scale in $label',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        const user = AuthUser(
+          id: 'user-1',
+          email: 'pilot@example.com',
+          name: 'Pilot',
+        );
+        final container = ProviderContainer(
+          overrides: [
+            authControllerProvider.overrideWith(
+              () => _ControlledAuthController(
+                () async => const AuthState.authenticated(user),
+              ),
+            ),
+            syncStatusProvider.overrideWith(
+              (ref) => Stream.value(
+                const SyncStatus(isOnline: false, pendingCount: 3),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              theme: theme,
+              builder: (context, child) {
+                return MediaQuery(
+                  data: const MediaQueryData(
+                    size: Size(360, 800),
+                    textScaler: TextScaler.linear(1.3),
+                  ),
+                  child: child!,
+                );
+              },
+              routerConfig: container.read(appRouterProvider),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppShell), findsOneWidget);
+        expect(find.byType(NotOfflineBanner), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}

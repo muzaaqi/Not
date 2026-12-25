@@ -53,9 +53,9 @@ Phase 0 and Phase 1 are the current focus.
 ### Mobile (Flutter, Android)
 
 - [x] ~~Flutter core and offline-first data layer~~ (2026-12-25) - Merged via PR #9 (`ae5e99e`): `lib/core/{strings,storage,api,database,sync}`, `lib/features/{auth,projects,tasks,notes}/{data,providers}`, `test/`, `mise run mobile:gen`; verified `47/47` tests, `flutter analyze` clean, `dart format` clean, code review and security audit findings resolved (deferred: SQLCipher decision for rooted devices, `link_id` pull sync once API exposes it)
-- [ ] **Flutter UI shell (`router`, `theme`, `widgets`)** - `[MVP]` add `lib/core/{router,theme,widgets}` (Plus Jakarta Sans, neutral cards, Slate blue `primary`, teal agent accent, split floating bottom nav) and `lib/features/*/ui`
-- [ ] **Android release checks** - `[MVP]` add `<uses-permission android:name="android.permission.INTERNET"/>` to `main/AndroidManifest.xml`, confirm `minSdk` and `flutter_secure_storage` Android options, and pass `--dart-define=NOT_API_BASE_URL=https://...` in release builds
-- [ ] **Sign-in screen** - `[MVP]` UI on top of completed `AuthController`, `AuthRepository`, `TokenStorage`, and cached `AuthUser` offline ownership checks
+- [ ] **Flutter UI shell (`router`, `theme`, `widgets`)** - `[MVP]` `lib/core/{router,theme,widgets}` (Plus Jakarta Sans, neutral cards, Slate blue `primary`, teal agent accent, split floating bottom nav), native/bootstrap splash, and `AppShell` complete; `lib/features/*/ui` screens remaining
+- [ ] **Android release checks** - `[MVP]` confirm `minSdk` and `flutter_secure_storage` Android options, and pass `--dart-define=MOBILE_API_BASE_URL=https://...` in release builds
+- [x] ~~Sign-in screen~~ (2026-12-26) - 3-slide `WelcomeSignInScreen` with sticky Google Sign-In, `AppStrings`, and `go_router` auth guard wired to `AuthController`; verified end-to-end on Android emulator (`emulator-5554`)
 - [ ] **Home: project list** - `[MVP]` General first, then pinned and active projects; pin and archive
 - [ ] **Board screen** - `[MVP]` R3: status bar with counts, one column at a time, full-width cards, floating + button
 - [ ] **Swipe to advance and the → button** - `[MVP]` with haptic feedback

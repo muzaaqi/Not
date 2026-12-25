@@ -85,6 +85,16 @@ description = "Run smoke tests for packages/api-client-dart"
 run = "dart test"
 dir = "packages/api-client-dart"
 
+[tasks."mobile:emulator"]
+description = "Launch the Android emulator (medium_phone)"
+run = "flutter emulators --launch medium_phone"
+
+[tasks."mobile:dev"]
+description = "Run the Flutter mobile app on the Android emulator (emulator-5554)"
+raw = true
+run = "bun -e \"import { spawnSync } from 'node:child_process'; const url = process.env.MOBILE_API_BASE_URL || 'http://10.0.2.2:3001'; const cid = process.env.MOBILE_GOOGLE_SERVER_CLIENT_ID || ''; if (!cid) { console.error('Missing MOBILE_GOOGLE_SERVER_CLIENT_ID in .env.local'); process.exit(1); } process.exit(spawnSync('flutter', ['run', '-d', 'emulator-5554', '--dart-define=MOBILE_API_BASE_URL=' + url, '--dart-define=MOBILE_GOOGLE_SERVER_CLIENT_ID=' + cid], { stdio: 'inherit', shell: true }).status ?? 1);\""
+dir = "apps/mobile"
+
 [tasks."mobile:analyze"]
 description = "Run Flutter static analysis"
 run = "flutter analyze"

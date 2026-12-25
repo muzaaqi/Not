@@ -1,5 +1,6 @@
 export 'not_badge.dart';
 export 'not_bottom_sheet.dart';
+export 'not_brand_mark.dart';
 export 'not_button.dart';
 export 'not_card.dart';
 export 'not_empty_state.dart';

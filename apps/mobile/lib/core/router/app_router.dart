@@ -1,0 +1,120 @@
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../features/auth/data/auth_models.dart';
+import '../../features/auth/providers/auth_controller.dart';
+import '../../features/auth/ui/splash_screen.dart';
+import '../../features/auth/ui/welcome_sign_in_screen.dart';
+import '../strings/app_strings.dart';
+import '../widgets/widgets.dart';
+import 'app_routes.dart';
+import 'app_shell.dart';
+
+part 'app_router.g.dart';
+
+class _AuthRouterRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
+@Riverpod(keepAlive: true)
+GoRouter appRouter(Ref ref) {
+  final refreshNotifier = _AuthRouterRefreshNotifier();
+  ref.listen(authControllerProvider, (_, _) => refreshNotifier.refresh());
+
+  final router = GoRouter(
+    initialLocation: AppRoutes.splash,
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final authState = ref.read(authControllerProvider);
+      final location = state.matchedLocation;
+
+      if (authState.hasError) {
+        return location == AppRoutes.welcome ? null : AppRoutes.welcome;
+      }
+
+      if (authState.isLoading) {
+        if (!authState.hasValue) {
+          return location == AppRoutes.splash ? null : AppRoutes.splash;
+        }
+        if (location == AppRoutes.welcome) {
+          return null;
+        }
+      }
+
+      final isAuthenticated = authState.value is AuthenticatedState;
+      if (isAuthenticated) {
+        if (location == AppRoutes.splash || location == AppRoutes.welcome) {
+          return AppRoutes.projects;
+        }
+        return null;
+      }
+
+      if (location == AppRoutes.welcome) {
+        return null;
+      }
+      return AppRoutes.welcome;
+    },
+    routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.welcome,
+        builder: (context, state) => const WelcomeSignInScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.projects,
+                builder: (context, state) => const NotEmptyState(
+                  icon: LucideIcons.folderPlus,
+                  title: AppStrings.emptyProjectsTitle,
+                  description: AppStrings.emptyProjectsBody,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.active,
+                builder: (context, state) => const NotEmptyState(
+                  icon: LucideIcons.listTodo,
+                  title: AppStrings.emptyActiveTitle,
+                  description: AppStrings.emptyActiveBody,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.notes,
+                builder: (context, state) => const NotEmptyState(
+                  icon: LucideIcons.notebookPen,
+                  title: AppStrings.emptyNotesTitle,
+                  description: AppStrings.emptyNotesBody,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+
+  ref.onDispose(() {
+    router.dispose();
+    refreshNotifier.dispose();
+  });
+
+  return router;
+}

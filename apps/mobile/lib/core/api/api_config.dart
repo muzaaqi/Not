@@ -5,11 +5,11 @@ class ApiConfig {
 
   factory ApiConfig.fromEnvironment() {
     const rawBaseUrl = String.fromEnvironment(
-      'NOT_API_BASE_URL',
+      'MOBILE_API_BASE_URL',
       defaultValue: 'http://10.0.2.2:3001',
     );
     const rawGoogleClientId = String.fromEnvironment(
-      'NOT_GOOGLE_SERVER_CLIENT_ID',
+      'MOBILE_GOOGLE_SERVER_CLIENT_ID',
     );
     final normalizedClientId = rawGoogleClientId.trim().isEmpty
         ? null
@@ -33,10 +33,10 @@ class ApiConfig {
         parsed == null ||
         !parsed.hasScheme ||
         parsed.host.isEmpty) {
-      throw StateError('NOT_API_BASE_URL must be a valid URL.');
+      throw StateError('MOBILE_API_BASE_URL must be a valid URL.');
     }
     if (isReleaseMode && parsed.scheme != 'https') {
-      throw StateError('NOT_API_BASE_URL must use HTTPS in release builds.');
+      throw StateError('MOBILE_API_BASE_URL must use HTTPS in release builds.');
     }
     return trimmed;
   }

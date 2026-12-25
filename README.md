@@ -70,7 +70,7 @@ flutter pub get
 
 ## Environment Configuration
 
-Environment variables are centralized at the repository root and separated by app prefix (`API_`, `WEB_`/`PUBLIC_WEB_`, `NOT_`).
+Environment variables are centralized at the repository root and separated by app prefix (`API_`, `WEB_`/`PUBLIC_WEB_`, `DESKTOP_`/`PUBLIC_DESKTOP_`, `MOBILE_`).
 
 ```sh
 cp .env.example .env.local
@@ -82,7 +82,7 @@ Key variables in `.env.example`:
 - **`API_PORT`** — Local API port (defaults to `3001` so web uses `3000`).
 - **`API_CORS_ORIGINS`** — Comma-separated allowed browser origins (defaults to `http://localhost:3000`).
 - **`PUBLIC_WEB_API_URL`** — Public API base URL exposed to the browser in `apps/web`.
-- **`NOT_API_URL`** — Reference value passed via `--dart-define` to `apps/mobile`.
+- **`MOBILE_API_BASE_URL` / `MOBILE_GOOGLE_SERVER_CLIENT_ID`** — Passed via `--dart-define` to `apps/mobile`.
 
 ## Running the Project
 

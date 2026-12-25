@@ -341,11 +341,11 @@ Shared UI lives in `lib/core/ui/`. Create a shared component only when a second 
 ## 10. Environment variables
 
 - **Prefixes:** `API_` for `apps/api`, `WEB_` (server only) and `PUBLIC_WEB_` (browser) for `apps/web`; mobile receives
-  `NOT_`-prefixed `--dart-define` values.
+  `MOBILE_`-prefixed `--dart-define` values.
 - **One canonical name per variable.** No fallback chains such as `A || B`.
 - **Fail fast.** Required variables have no silent defaults. `validateApiConfig()` runs at startup and throws a clear
   error naming the missing variable.
-- **Development** loads a single centralized `.env.local` at the repository root (grouped by app section with `API_`, `WEB_`/`PUBLIC_WEB_`, and `NOT_` prefixes). **Production** uses platform secrets (Cloudflare secrets and bindings, GitHub environment secrets). `.env*` files are git-ignored; keep one centralized `.env.example` and one centralized `.gitignore` at the repository root.
+- **Development** loads a single centralized `.env.local` at the repository root (grouped by app section with `API_`, `WEB_`/`PUBLIC_WEB_`, `DESKTOP_`/`PUBLIC_DESKTOP_`, and `MOBILE_` prefixes). **Production** uses platform secrets (Cloudflare secrets and bindings, GitHub environment secrets). `.env*` files are git-ignored; keep one centralized `.env.example` and one centralized `.gitignore` at the repository root.
 - The Workers entry point reads the `HYPERDRIVE` binding, not a connection string variable.
 
 ---
