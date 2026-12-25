@@ -1,0 +1,109 @@
+abstract final class AppStrings {
+  static const String appName = 'Not';
+
+  static const String signInWithGoogle = 'Sign in with Google';
+  static const String signOut = 'Sign out';
+  static const String sessionExpired = 'Your session expired. Sign in again.';
+  static const String signInCancelled = 'Sign in was cancelled.';
+  static const String signInFailed = 'Could not sign in right now. Try again.';
+
+  static const String offlineBanner = 'Offline';
+  static const String pendingChangesLabel = 'Pending changes';
+  static const String syncFailedBanner = 'Sync failed';
+  static const String retry = 'Retry';
+  static const String conflictUpdatedElsewhere =
+      'Updated on another device. Review before retrying.';
+
+  static const String errorNetwork = 'No connection. Changes stay on device.';
+  static const String errorUnauthorized = 'Please sign in again to continue.';
+  static const String errorForbidden = 'You do not have access to this action.';
+  static const String errorNotFound = 'This item is no longer available.';
+  static const String errorConflict = 'This item changed since your last sync.';
+  static const String errorValidation =
+      'Check the entered fields and try again.';
+  static const String errorRateLimited = 'Too many requests. Wait a moment.';
+  static const String errorServer = 'Server error. Try again shortly.';
+  static const String errorUnknown = 'Something went wrong. Try again.';
+
+  static const String generalProjectName = 'General';
+  static const String generalProtectedError =
+      'General cannot be archived or deleted.';
+  static const String projectArchivedReadOnlyError =
+      'Archived projects are read only. Unarchive to edit.';
+  static const String emptyProjectsTitle = 'No projects yet';
+  static const String emptyProjectsBody =
+      'Create your first project to organize tasks and linked notes.';
+  static const String createProject = 'Create project';
+
+  static const String statusTodo = 'Todo';
+  static const String statusDoing = 'Doing';
+  static const String statusDone = 'Done';
+  static const String emptyTasksTitle = 'No tasks yet';
+  static const String emptyActiveTitle = 'Nothing in progress';
+  static const String taskTitleLabel = 'Task title';
+  static const String projectLabel = 'Project';
+
+  static const String emptyNotesTitle = 'No notes yet';
+  static const String noteTitleLabel = 'Note title';
+  static const String noteModeRead = 'Read';
+  static const String noteModeEdit = 'Edit';
+  static const String noteModeSource = 'Source';
+
+  static const String quickCapture = 'Quick capture';
+  static const String addTask = 'Add task';
+  static const String cancel = 'Cancel';
+  static const String save = 'Save';
+  static const String delete = 'Delete';
+  static const String archive = 'Archive';
+  static const String unarchive = 'Unarchive';
+  static const String undo = 'Undo';
+
+  static const List<String> allValues = [
+    appName,
+    signInWithGoogle,
+    signOut,
+    sessionExpired,
+    signInCancelled,
+    signInFailed,
+    offlineBanner,
+    pendingChangesLabel,
+    syncFailedBanner,
+    retry,
+    conflictUpdatedElsewhere,
+    errorNetwork,
+    errorUnauthorized,
+    errorForbidden,
+    errorNotFound,
+    errorConflict,
+    errorValidation,
+    errorRateLimited,
+    errorServer,
+    errorUnknown,
+    generalProjectName,
+    generalProtectedError,
+    projectArchivedReadOnlyError,
+    emptyProjectsTitle,
+    emptyProjectsBody,
+    createProject,
+    statusTodo,
+    statusDoing,
+    statusDone,
+    emptyTasksTitle,
+    emptyActiveTitle,
+    taskTitleLabel,
+    projectLabel,
+    emptyNotesTitle,
+    noteTitleLabel,
+    noteModeRead,
+    noteModeEdit,
+    noteModeSource,
+    quickCapture,
+    addTask,
+    cancel,
+    save,
+    delete,
+    archive,
+    unarchive,
+    undo,
+  ];
+}

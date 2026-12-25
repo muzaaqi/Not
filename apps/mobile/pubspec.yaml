@@ -7,7 +7,10 @@ environment:
   sdk: ^3.14.4
 
 dependencies:
+  connectivity_plus: ^7.3.2
   dio: ^5.11.1
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
   flutter:
     sdk: flutter
   flutter_markdown_plus: ^1.1.0
@@ -22,7 +25,9 @@ dependencies:
   mermaid_flutter: 0.8.0
   not_api_client:
     path: ../../packages/api-client-dart
+  path_provider: ^2.1.7
   riverpod_annotation: ^4.0.8
+  uuid: ^4.7.0
 
 dev_dependencies:
   flutter_test:
@@ -34,6 +39,7 @@ dev_dependencies:
   json_serializable: ^6.15.2
   riverpod_lint: ^3.2.0
   mocktail: ^1.0.5
+  drift_dev: ^2.36.0
 
 flutter:
   uses-material-design: true
