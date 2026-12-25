@@ -121,4 +121,59 @@ void main() {
     );
     expect(await database.listAllOutbox(), isEmpty);
   });
+
+  test(
+    'deleteProject cascades soft-delete to local tasks, notes, and links',
+    () async {
+      final now = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.upsertProject(
+        id: 'proj_del',
+        name: 'Delete Me',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'task_del',
+        projectId: 'proj_del',
+        title: 'Child task',
+        status: 'todo',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertNote(
+        id: 'note_del',
+        projectId: 'proj_del',
+        title: 'Child note',
+        bodyPreview: 'Preview',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertLink(
+        id: 'link_del',
+        projectId: 'proj_del',
+        taskId: 'task_del',
+        noteId: 'note_del',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await repository.deleteProject('proj_del');
+
+      expect(await database.getProjectById('proj_del'), isNull);
+      expect(await database.getTaskById('task_del'), isNull);
+      expect(await database.getNoteById('note_del'), isNull);
+      expect(await database.watchLinksForTask('task_del').first, isEmpty);
+    },
+  );
 }

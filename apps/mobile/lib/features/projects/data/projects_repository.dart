@@ -148,21 +148,7 @@ class ProjectsRepository {
     final now = DateTime.now().toUtc();
 
     await database.transaction(() async {
-      await database.upsertProject(
-        id: existing.id,
-        name: existing.name,
-        icon: existing.icon,
-        isInbox: existing.isInbox,
-        pinnedAt: existing.pinnedAt,
-        archivedAt: existing.archivedAt,
-        createdBy: existing.createdBy,
-        createdByLabel: existing.createdByLabel,
-        version: existing.version,
-        createdAt: existing.createdAt,
-        updatedAt: now,
-        deletedAt: now,
-        syncState: SyncState.pending,
-      );
+      await database.cascadeSoftDeleteProject(existing.id, now);
       await database.enqueueOutbox(
         entityType: 'projects',
         entityId: existing.id,

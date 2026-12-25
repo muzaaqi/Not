@@ -159,4 +159,44 @@ void main() {
     expect(outbox.single.operation, 'move');
     expect(outbox.single.expectedVersion, 4);
   });
+
+  test(
+    'getNoteDetail preserves pending local title edit when caching body',
+    () async {
+      await database.upsertNote(
+        id: 'note_pending',
+        projectId: 'proj_a',
+        title: 'Local renamed title',
+        bodyPreview: 'Preview',
+        bodyMarkdown: null,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await repository.updateNote(
+        noteId: 'note_pending',
+        title: 'Local renamed title',
+      );
+      when(() => apiClient.getNotesByNoteId(noteId: 'note_pending')).thenAnswer(
+        (_) async => GetNotesByNoteIdResponse200(
+          id: 'note_pending',
+          projectId: 'proj_a',
+          title: 'Old server title',
+          bodyMarkdown: 'Server body',
+          pinnedAt: null,
+          createdBy: GetNotesByNoteIdResponse200CreatedBy.human,
+          createdByLabel: null,
+          createdAt: now,
+          updatedAt: now,
+          version: 1,
+        ),
+      );
+
+      final detail = await repository.getNoteDetail('note_pending');
+      expect(detail?.title, 'Local renamed title');
+      expect(detail?.bodyMarkdown, 'Server body');
+      expect(detail?.hasPendingSync, isTrue);
+    },
+  );
 }

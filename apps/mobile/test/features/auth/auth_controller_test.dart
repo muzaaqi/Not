@@ -210,4 +210,55 @@ void main() {
     verify(() => tokenStorage.clearToken()).called(1);
     expect(await database.watchProjects(includeArchived: true).first, isEmpty);
   });
+
+  test(
+    'unauthorizedHandlerProvider wipes Drift and signs out AuthController',
+    () async {
+      when(() => tokenStorage.readToken()).thenAnswer((_) async => 'tok_live');
+      when(() => tokenStorage.clearToken()).thenAnswer((_) async {});
+      final now = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.upsertProject(
+        id: 'proj_401',
+        name: 'Clear on 401',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final adapter = _FakeAuthAdapter((options) async {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'user': {
+              'id': 'user_1',
+              'email': 'pilot@example.com',
+              'name': 'Pilot',
+            },
+          }),
+          200,
+          headers: {
+            'content-type': ['application/json'],
+          },
+        );
+      });
+
+      final container = createContainer(adapter);
+      addTearDown(container.dispose);
+
+      final initial = await container.read(authControllerProvider.future);
+      expect(initial, isA<AuthenticatedState>());
+
+      await container.read(unauthorizedHandlerProvider)();
+
+      final afterUnauthorized = await container.read(
+        authControllerProvider.future,
+      );
+      expect(afterUnauthorized, isA<UnauthenticatedState>());
+      expect(
+        await database.watchProjects(includeArchived: true).first,
+        isEmpty,
+      );
+    },
+  );
 }

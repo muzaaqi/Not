@@ -54,60 +54,90 @@ class SyncEngine {
 
   Future<void> _performSync() async {
     final online = await isOnlineReader();
-    await _emitStatus(isSyncing: online, isOnline: online, lastError: null);
+    await _emitStatus(isSyncing: online, isOnline: online, clearError: true);
     if (!online) {
       return;
     }
     try {
-      await pushOutbox();
+      final halted = await _pushOutboxInternal();
+      if (halted) {
+        return;
+      }
       await pullAll();
       await _emitStatus(
-        isSyncing: false,
         isOnline: true,
         lastSyncedAt: DateTime.now().toUtc(),
+        clearError: true,
       );
     } on DioException catch (error) {
       final mapped = ApiError.fromDioException(error);
       await _emitStatus(
-        isSyncing: false,
         isOnline: mapped is! NetworkError,
         lastError: mapped.message,
       );
+    } on Object catch (error) {
+      await _emitStatus(lastError: error.toString());
+    } finally {
+      await _emitStatus(isSyncing: false);
     }
   }
 
   Future<void> pushOutbox() async {
+    await _pushOutboxInternal();
+  }
+
+  Future<bool> _pushOutboxInternal() async {
     final online = await isOnlineReader();
     if (!online) {
       await _emitStatus(isOnline: false);
-      return;
+      return true;
     }
 
-    final operations = await database.listPendingOutbox();
+    final initialIds = (await database.listPendingOutbox())
+        .map((row) => row.id)
+        .toList();
     final blockedEntities = <String>{};
+    final blockedIds = <String>{};
+    var halted = false;
 
-    for (final operation in operations) {
+    for (final opId in initialIds) {
+      final pending = await database.listPendingOutbox();
+      final matches = pending.where((row) => row.id == opId);
+      if (matches.isEmpty) {
+        continue;
+      }
+      final operation = matches.first;
       final entityKey = '${operation.entityType}:${operation.entityId}';
-      if (blockedEntities.contains(entityKey)) {
+      final payload = _decodePayload(operation.payloadJson);
+      final referencedIds = _extractReferencedIds(payload);
+
+      if (blockedEntities.contains(entityKey) ||
+          blockedIds.contains(operation.entityId) ||
+          referencedIds.any(blockedIds.contains)) {
+        blockedEntities.add(entityKey);
+        blockedIds.add(operation.entityId);
         continue;
       }
 
       try {
-        await _dispatchOperation(operation);
+        await _dispatchOperation(operation, payload);
         await database.deleteOutboxOperation(operation.id);
       } on DioException catch (error) {
         final mapped = ApiError.fromDioException(error);
         if (mapped is NetworkError) {
           await _emitStatus(isOnline: false, lastError: mapped.message);
+          halted = true;
           break;
         }
         if (mapped is UnauthorizedError) {
           await _emitStatus(lastError: mapped.message);
+          halted = true;
           break;
         }
         if (mapped is ConflictError) {
           await conflictResolver.resolveConflict(operation, mapped.message);
           blockedEntities.add(entityKey);
+          blockedIds.add(operation.entityId);
           continue;
         }
         await database.markOutboxStatus(
@@ -117,6 +147,7 @@ class SyncEngine {
           lastError: mapped.message,
         );
         blockedEntities.add(entityKey);
+        blockedIds.add(operation.entityId);
       } on FormatException catch (error) {
         await database.markOutboxStatus(
           id: operation.id,
@@ -125,10 +156,12 @@ class SyncEngine {
           lastError: error.message,
         );
         blockedEntities.add(entityKey);
+        blockedIds.add(operation.entityId);
       }
     }
 
     await _emitStatus();
+    return halted;
   }
 
   Future<void> pullAll() async {
@@ -138,7 +171,10 @@ class SyncEngine {
       return;
     }
 
-    final projectIds = <String>[];
+    final activeProjectIds = <String>{};
+    final activeTaskIdsByProject = <String, Set<String>>{};
+    final activeNoteIds = <String>{};
+
     String? projectCursor;
     do {
       final page = await apiClient.getProjects(
@@ -147,7 +183,7 @@ class SyncEngine {
         cursor: projectCursor,
       );
       for (final item in page.items) {
-        projectIds.add(item.id);
+        activeProjectIds.add(item.id);
         final locked = await database.hasPendingOutboxForEntity(
           'projects',
           item.id,
@@ -172,7 +208,8 @@ class SyncEngine {
       projectCursor = page.nextCursor;
     } while (projectCursor != null);
 
-    for (final projectId in projectIds) {
+    for (final projectId in activeProjectIds) {
+      final projectTaskIds = <String>{};
       String? taskCursor;
       do {
         final page = await apiClient.getProjectsByProjectIdTasks(
@@ -182,10 +219,10 @@ class SyncEngine {
           cursor: taskCursor,
         );
         for (final item in page.items) {
-          final locked = await database.hasPendingOutboxForEntity(
-            'tasks',
-            item.id,
-          );
+          projectTaskIds.add(item.id);
+          final locked =
+              await database.hasPendingOutboxForEntity('tasks', item.id) ||
+              await database.hasPendingTaskReorderContaining(item.id);
           if (!locked) {
             await database.upsertTask(
               id: item.id,
@@ -206,6 +243,7 @@ class SyncEngine {
         }
         taskCursor = page.nextCursor;
       } while (taskCursor != null);
+      activeTaskIdsByProject[projectId] = projectTaskIds;
     }
 
     String? noteCursor;
@@ -216,6 +254,7 @@ class SyncEngine {
         cursor: noteCursor,
       );
       for (final item in page.items) {
+        activeNoteIds.add(item.id);
         final locked = await database.hasPendingOutboxForEntity(
           'notes',
           item.id,
@@ -244,14 +283,19 @@ class SyncEngine {
       }
       noteCursor = page.nextCursor;
     } while (noteCursor != null);
+
+    await database.reconcileRemoteDeletions(
+      activeProjectIds: activeProjectIds,
+      activeTaskIdsByProject: activeTaskIdsByProject,
+      activeNoteIds: activeNoteIds,
+      deletedAt: DateTime.now().toUtc(),
+    );
   }
 
-  Future<void> _dispatchOperation(OutboxOperation op) async {
-    final decoded = jsonDecode(op.payloadJson);
-    final payload = decoded is Map<String, Object?>
-        ? decoded
-        : <String, Object?>{};
-
+  Future<void> _dispatchOperation(
+    OutboxOperation op,
+    Map<String, Object?> payload,
+  ) async {
     switch ((op.entityType, op.operation)) {
       case ('projects', 'create'):
         final hasIcon = payload.containsKey('icon');
@@ -260,6 +304,23 @@ class SyncEngine {
             name: payload['name'] as String,
             icon: hasIcon ? (value: payload['icon'] as String?) : null,
           ),
+        );
+        await database.remapEntityId(
+          entityType: 'projects',
+          oldId: op.entityId,
+          newId: remote.id,
+          afterOutboxId: op.id,
+        );
+        await database.updateQueuedExpectedVersion(
+          entityType: 'projects',
+          entityId: remote.id,
+          newVersion: remote.version,
+          afterOutboxId: op.id,
+        );
+        final hasMore = await database.hasPendingOutboxAfter(
+          entityType: 'projects',
+          entityId: remote.id,
+          afterOutboxId: op.id,
         );
         await database.upsertProject(
           id: remote.id,
@@ -273,7 +334,7 @@ class SyncEngine {
           version: remote.version,
           createdAt: remote.createdAt,
           updatedAt: remote.updatedAt,
-          syncState: SyncState.synced,
+          syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('projects', 'update'):
         final version =
@@ -289,6 +350,17 @@ class SyncEngine {
             archived: payload['archived'] as bool?,
           ),
         );
+        await database.updateQueuedExpectedVersion(
+          entityType: 'projects',
+          entityId: remote.id,
+          newVersion: remote.version,
+          afterOutboxId: op.id,
+        );
+        final hasMore = await database.hasPendingOutboxAfter(
+          entityType: 'projects',
+          entityId: remote.id,
+          afterOutboxId: op.id,
+        );
         await database.upsertProject(
           id: remote.id,
           name: remote.name,
@@ -301,7 +373,7 @@ class SyncEngine {
           version: remote.version,
           createdAt: remote.createdAt,
           updatedAt: remote.updatedAt,
-          syncState: SyncState.synced,
+          syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('projects', 'delete'):
         final version =
@@ -326,6 +398,23 @@ class SyncEngine {
             position: payload['position'] as int?,
           ),
         );
+        await database.remapEntityId(
+          entityType: 'tasks',
+          oldId: op.entityId,
+          newId: remote.id,
+          afterOutboxId: op.id,
+        );
+        await database.updateQueuedExpectedVersion(
+          entityType: 'tasks',
+          entityId: remote.id,
+          newVersion: remote.version,
+          afterOutboxId: op.id,
+        );
+        final hasMore = await database.hasPendingOutboxAfter(
+          entityType: 'tasks',
+          entityId: remote.id,
+          afterOutboxId: op.id,
+        );
         await database.upsertTask(
           id: remote.id,
           projectId: remote.projectId,
@@ -339,7 +428,7 @@ class SyncEngine {
           version: remote.version,
           createdAt: remote.createdAt,
           updatedAt: remote.updatedAt,
-          syncState: SyncState.synced,
+          syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('tasks', 'update'):
         final version =
@@ -357,6 +446,17 @@ class SyncEngine {
             position: payload['position'] as int?,
           ),
         );
+        await database.updateQueuedExpectedVersion(
+          entityType: 'tasks',
+          entityId: remote.id,
+          newVersion: remote.version,
+          afterOutboxId: op.id,
+        );
+        final hasMore = await database.hasPendingOutboxAfter(
+          entityType: 'tasks',
+          entityId: remote.id,
+          afterOutboxId: op.id,
+        );
         await database.upsertTask(
           id: remote.id,
           projectId: remote.projectId,
@@ -370,7 +470,7 @@ class SyncEngine {
           version: remote.version,
           createdAt: remote.createdAt,
           updatedAt: remote.updatedAt,
-          syncState: SyncState.synced,
+          syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('tasks', 'move'):
         final version =
@@ -387,6 +487,17 @@ class SyncEngine {
             position: payload['position'] as int?,
           ),
         );
+        await database.updateQueuedExpectedVersion(
+          entityType: 'tasks',
+          entityId: remote.id,
+          newVersion: remote.version,
+          afterOutboxId: op.id,
+        );
+        final hasMore = await database.hasPendingOutboxAfter(
+          entityType: 'tasks',
+          entityId: remote.id,
+          afterOutboxId: op.id,
+        );
         await database.upsertTask(
           id: remote.id,
           projectId: remote.projectId,
@@ -400,7 +511,7 @@ class SyncEngine {
           version: remote.version,
           createdAt: remote.createdAt,
           updatedAt: remote.updatedAt,
-          syncState: SyncState.synced,
+          syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('tasks', 'duplicate'):
         final remote = await apiClient.postTasksByTaskIdDuplicate(
@@ -443,6 +554,17 @@ class SyncEngine {
           ),
         );
         for (final item in reordered) {
+          await database.updateQueuedExpectedVersion(
+            entityType: 'tasks',
+            entityId: item.id,
+            newVersion: item.version,
+            afterOutboxId: op.id,
+          );
+          final hasMore = await database.hasPendingOutboxAfter(
+            entityType: 'tasks',
+            entityId: item.id,
+            afterOutboxId: op.id,
+          );
           await database.upsertTask(
             id: item.id,
             projectId: item.projectId,
@@ -456,7 +578,7 @@ class SyncEngine {
             version: item.version,
             createdAt: item.createdAt,
             updatedAt: item.updatedAt,
-            syncState: SyncState.synced,
+            syncState: hasMore ? SyncState.pending : SyncState.synced,
           );
         }
       case ('tasks', 'delete'):
@@ -477,6 +599,24 @@ class SyncEngine {
         );
         final note = response.note;
         final link = response.link;
+        final localNoteId = payload['local_note_id'] as String?;
+        final localLinkId = payload['local_link_id'] as String?;
+        if (localNoteId != null) {
+          await database.remapEntityId(
+            entityType: 'notes',
+            oldId: localNoteId,
+            newId: note.id,
+            afterOutboxId: op.id,
+          );
+        }
+        if (localLinkId != null) {
+          await database.remapEntityId(
+            entityType: 'links',
+            oldId: localLinkId,
+            newId: link.id,
+            afterOutboxId: op.id,
+          );
+        }
         final preview = note.bodyMarkdown.length > 240
             ? note.bodyMarkdown.substring(0, 240)
             : note.bodyMarkdown;
@@ -515,6 +655,23 @@ class SyncEngine {
             pinned: payload['pinned'] as bool?,
           ),
         );
+        await database.remapEntityId(
+          entityType: 'notes',
+          oldId: op.entityId,
+          newId: remote.id,
+          afterOutboxId: op.id,
+        );
+        await database.updateQueuedExpectedVersion(
+          entityType: 'notes',
+          entityId: remote.id,
+          newVersion: remote.version,
+          afterOutboxId: op.id,
+        );
+        final hasMore = await database.hasPendingOutboxAfter(
+          entityType: 'notes',
+          entityId: remote.id,
+          afterOutboxId: op.id,
+        );
         final preview = remote.bodyMarkdown.length > 240
             ? remote.bodyMarkdown.substring(0, 240)
             : remote.bodyMarkdown;
@@ -530,7 +687,7 @@ class SyncEngine {
           version: remote.version,
           createdAt: remote.createdAt,
           updatedAt: remote.updatedAt,
-          syncState: SyncState.synced,
+          syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('notes', 'update'):
         final version =
@@ -544,6 +701,17 @@ class SyncEngine {
             pinned: payload['pinned'] as bool?,
           ),
         );
+        await database.updateQueuedExpectedVersion(
+          entityType: 'notes',
+          entityId: remote.id,
+          newVersion: remote.version,
+          afterOutboxId: op.id,
+        );
+        final hasMore = await database.hasPendingOutboxAfter(
+          entityType: 'notes',
+          entityId: remote.id,
+          afterOutboxId: op.id,
+        );
         final preview = remote.bodyMarkdown.length > 240
             ? remote.bodyMarkdown.substring(0, 240)
             : remote.bodyMarkdown;
@@ -559,7 +727,7 @@ class SyncEngine {
           version: remote.version,
           createdAt: remote.createdAt,
           updatedAt: remote.updatedAt,
-          syncState: SyncState.synced,
+          syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('notes', 'move'):
         final version =
@@ -571,6 +739,17 @@ class SyncEngine {
             targetProjectId: payload['target_project_id'] as String,
           ),
         );
+        await database.updateQueuedExpectedVersion(
+          entityType: 'notes',
+          entityId: remote.id,
+          newVersion: remote.version,
+          afterOutboxId: op.id,
+        );
+        final hasMore = await database.hasPendingOutboxAfter(
+          entityType: 'notes',
+          entityId: remote.id,
+          afterOutboxId: op.id,
+        );
         final preview = remote.bodyMarkdown.length > 240
             ? remote.bodyMarkdown.substring(0, 240)
             : remote.bodyMarkdown;
@@ -586,7 +765,7 @@ class SyncEngine {
           version: remote.version,
           createdAt: remote.createdAt,
           updatedAt: remote.updatedAt,
-          syncState: SyncState.synced,
+          syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('notes', 'delete'):
         final version =
@@ -601,6 +780,12 @@ class SyncEngine {
             taskId: payload['task_id'] as String,
             noteId: payload['note_id'] as String,
           ),
+        );
+        await database.remapEntityId(
+          entityType: 'links',
+          oldId: op.entityId,
+          newId: remote.id,
+          afterOutboxId: op.id,
         );
         await database.upsertLink(
           id: remote.id,
@@ -628,11 +813,42 @@ class SyncEngine {
     }
   }
 
+  Map<String, Object?> _decodePayload(String payloadJson) {
+    final decoded = jsonDecode(payloadJson);
+    return decoded is Map<String, Object?> ? decoded : <String, Object?>{};
+  }
+
+  Set<String> _extractReferencedIds(Map<String, Object?> payload) {
+    final refs = <String>{};
+    for (final key in const [
+      'project_id',
+      'target_project_id',
+      'parent_id',
+      'task_id',
+      'note_id',
+    ]) {
+      final value = payload[key];
+      if (value is String && value.isNotEmpty) {
+        refs.add(value);
+      }
+    }
+    final items = payload['items'];
+    if (items is List<Object?>) {
+      for (final item in items) {
+        if (item is Map<Object?, Object?> && item['id'] is String) {
+          refs.add(item['id'] as String);
+        }
+      }
+    }
+    return refs;
+  }
+
   Future<SyncStatus> _computeStatus({
     bool? isSyncing,
     bool? isOnline,
     DateTime? lastSyncedAt,
     String? lastError,
+    bool clearError = false,
   }) async {
     final rows = await database.listAllOutbox();
     final pendingCount = rows
@@ -651,7 +867,7 @@ class SyncEngine {
       conflictCount: conflictCount,
       failedCount: failedCount,
       lastSyncedAt: lastSyncedAt ?? _currentStatus.lastSyncedAt,
-      lastError: lastError,
+      lastError: clearError ? null : (lastError ?? _currentStatus.lastError),
     );
     return _currentStatus;
   }
@@ -661,12 +877,14 @@ class SyncEngine {
     bool? isOnline,
     DateTime? lastSyncedAt,
     String? lastError,
+    bool clearError = false,
   }) async {
     final status = await _computeStatus(
       isSyncing: isSyncing,
       isOnline: isOnline,
       lastSyncedAt: lastSyncedAt,
       lastError: lastError,
+      clearError: clearError,
     );
     if (!_statusController.isClosed) {
       _statusController.add(status);

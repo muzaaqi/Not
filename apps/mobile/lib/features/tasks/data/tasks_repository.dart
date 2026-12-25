@@ -61,30 +61,32 @@ class TasksRepository {
       throw StateError(AppStrings.projectArchivedReadOnlyError);
     }
 
-    final existingTasks = await database
-        .watchProjectTasks(projectId, status: status.name)
-        .first;
-    final matchingSiblings = existingTasks.where(
-      (task) => task.parentId == parentId,
-    );
-    final maxPosition = matchingSiblings.fold<int>(
-      0,
-      (current, task) => task.position > current ? task.position : current,
-    );
-    final nextPosition = maxPosition + positionStep;
-
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
-    final payload = <String, Object?>{
-      'project_id': projectId,
-      'title': trimmed,
-      'description': description,
-      'status': status.name,
-      'parent_id': ?parentId,
-      'position': nextPosition,
-    };
+    var nextPosition = positionStep;
 
     await database.transaction(() async {
+      final existingTasks = await database
+          .watchProjectTasks(projectId, status: status.name)
+          .first;
+      final matchingSiblings = existingTasks.where(
+        (task) => task.parentId == parentId,
+      );
+      final maxPosition = matchingSiblings.fold<int>(
+        0,
+        (current, task) => task.position > current ? task.position : current,
+      );
+      nextPosition = maxPosition + positionStep;
+
+      final payload = <String, Object?>{
+        'project_id': projectId,
+        'title': trimmed,
+        'description': description,
+        'status': status.name,
+        'parent_id': ?parentId,
+        'position': nextPosition,
+      };
+
       await database.upsertTask(
         id: id,
         projectId: projectId,
@@ -202,6 +204,13 @@ class TasksRepository {
     String? parentId,
     required List<Task> orderedTasks,
   }) async {
+    if (orderedTasks.isEmpty) {
+      return;
+    }
+    final project = await database.getProjectById(projectId);
+    if (project != null && project.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
+    }
     final now = DateTime.now().toUtc();
     final itemsPayload = <Map<String, Object?>>[];
 
@@ -252,6 +261,16 @@ class TasksRepository {
     final existing = await database.getTaskById(taskId);
     if (existing == null) {
       throw StateError(AppStrings.errorNotFound);
+    }
+    if (existing.parentId != null) {
+      throw StateError(AppStrings.errorConflict);
+    }
+    if (existing.projectId == targetProjectId) {
+      throw StateError(AppStrings.errorConflict);
+    }
+    final sourceProject = await database.getProjectById(existing.projectId);
+    if (sourceProject != null && sourceProject.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
     }
     final targetProject = await database.getProjectById(targetProjectId);
     if (targetProject == null) {
@@ -323,6 +342,10 @@ class TasksRepository {
     if (existing == null) {
       throw StateError(AppStrings.errorNotFound);
     }
+    final project = await database.getProjectById(existing.projectId);
+    if (project != null && project.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
+    }
     final now = DateTime.now().toUtc();
     await database.enqueueOutbox(
       entityType: 'tasks',
@@ -339,25 +362,13 @@ class TasksRepository {
     if (existing == null) {
       return;
     }
+    final project = await database.getProjectById(existing.projectId);
+    if (project != null && project.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
+    }
     final now = DateTime.now().toUtc();
     await database.transaction(() async {
-      await database.softDeleteLinksForEntity(taskId: taskId, deletedAt: now);
-      await database.upsertTask(
-        id: existing.id,
-        projectId: existing.projectId,
-        parentId: existing.parentId,
-        title: existing.title,
-        status: existing.status,
-        description: existing.description,
-        position: existing.position,
-        createdBy: existing.createdBy,
-        createdByLabel: existing.createdByLabel,
-        version: existing.version,
-        createdAt: existing.createdAt,
-        updatedAt: now,
-        deletedAt: now,
-        syncState: SyncState.pending,
-      );
+      await database.cascadeSoftDeleteTask(existing.id, now);
       await database.enqueueOutbox(
         entityType: 'tasks',
         entityId: existing.id,

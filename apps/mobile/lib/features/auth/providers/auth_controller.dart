@@ -30,6 +30,9 @@ AuthRepository authRepository(Ref ref) {
 class AuthController extends _$AuthController {
   @override
   Future<AuthState> build() {
+    ref
+        .watch(unauthorizedCallbackRegistryProvider)
+        .register(handleUnauthorized);
     return ref.watch(authRepositoryProvider).restoreSession();
   }
 

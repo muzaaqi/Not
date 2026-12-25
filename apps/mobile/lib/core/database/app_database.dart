@@ -453,6 +453,292 @@ class AppDatabase extends _$AppDatabase {
     )..where((table) => table.id.equals(id))).go();
   }
 
+  Future<bool> hasPendingOutboxAfter({
+    required String entityType,
+    required String entityId,
+    required int afterOutboxId,
+  }) async {
+    final rows =
+        await (select(outboxOperations)
+              ..where(
+                (table) =>
+                    table.entityType.equals(entityType) &
+                    table.entityId.equals(entityId) &
+                    table.id.isBiggerThanValue(afterOutboxId) &
+                    table.status.isIn([
+                      OutboxStatus.pending.name,
+                      OutboxStatus.conflict.name,
+                      OutboxStatus.failed.name,
+                    ]),
+              )
+              ..limit(1))
+            .get();
+    return rows.isNotEmpty;
+  }
+
+  Future<bool> hasPendingTaskReorderContaining(String taskId) async {
+    final rows =
+        await (select(outboxOperations)..where(
+              (table) =>
+                  table.entityType.equals('tasks') &
+                  table.operation.equals('reorder') &
+                  table.status.isIn([
+                    OutboxStatus.pending.name,
+                    OutboxStatus.conflict.name,
+                    OutboxStatus.failed.name,
+                  ]),
+            ))
+            .get();
+    for (final row in rows) {
+      if (row.payloadJson.contains('"$taskId"')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> updateQueuedExpectedVersion({
+    required String entityType,
+    required String entityId,
+    required int newVersion,
+    required int afterOutboxId,
+  }) async {
+    final rows =
+        await (select(outboxOperations)
+              ..where(
+                (table) =>
+                    table.entityType.equals(entityType) &
+                    table.entityId.equals(entityId) &
+                    table.id.isBiggerThanValue(afterOutboxId) &
+                    table.status.equals(OutboxStatus.pending.name),
+              )
+              ..orderBy([(table) => OrderingTerm.asc(table.id)]))
+            .get();
+    if (rows.isEmpty) {
+      return;
+    }
+    final nextOp = rows.first;
+    if (nextOp.expectedVersion != null) {
+      await (update(outboxOperations)
+            ..where((table) => table.id.equals(nextOp.id)))
+          .write(OutboxOperationsCompanion(expectedVersion: Value(newVersion)));
+    }
+  }
+
+  Future<void> remapEntityId({
+    required String entityType,
+    required String oldId,
+    required String newId,
+    required int afterOutboxId,
+  }) async {
+    if (oldId == newId) {
+      return;
+    }
+    await transaction(() async {
+      switch (entityType) {
+        case 'projects':
+          await (delete(
+            localProjects,
+          )..where((table) => table.id.equals(oldId))).go();
+          await (update(localTasks)
+                ..where((table) => table.projectId.equals(oldId)))
+              .write(LocalTasksCompanion(projectId: Value(newId)));
+          await (update(localNotes)
+                ..where((table) => table.projectId.equals(oldId)))
+              .write(LocalNotesCompanion(projectId: Value(newId)));
+          await (update(localTaskNoteLinks)
+                ..where((table) => table.projectId.equals(oldId)))
+              .write(LocalTaskNoteLinksCompanion(projectId: Value(newId)));
+        case 'tasks':
+          await (delete(
+            localTasks,
+          )..where((table) => table.id.equals(oldId))).go();
+          await (update(localTasks)
+                ..where((table) => table.parentId.equals(oldId)))
+              .write(LocalTasksCompanion(parentId: Value(newId)));
+          await (update(localTaskNoteLinks)
+                ..where((table) => table.taskId.equals(oldId)))
+              .write(LocalTaskNoteLinksCompanion(taskId: Value(newId)));
+        case 'notes':
+          await (delete(
+            localNotes,
+          )..where((table) => table.id.equals(oldId))).go();
+          await (update(localTaskNoteLinks)
+                ..where((table) => table.noteId.equals(oldId)))
+              .write(LocalTaskNoteLinksCompanion(noteId: Value(newId)));
+        case 'links':
+          await (delete(
+            localTaskNoteLinks,
+          )..where((table) => table.id.equals(oldId))).go();
+        default:
+          break;
+      }
+
+      final pendingRows = await (select(
+        outboxOperations,
+      )..where((table) => table.id.isBiggerThanValue(afterOutboxId))).get();
+      for (final row in pendingRows) {
+        final nextEntityId = row.entityId == oldId ? newId : row.entityId;
+        final nextPayload = row.payloadJson.replaceAll('"$oldId"', '"$newId"');
+        if (nextEntityId != row.entityId || nextPayload != row.payloadJson) {
+          await (update(
+            outboxOperations,
+          )..where((table) => table.id.equals(row.id))).write(
+            OutboxOperationsCompanion(
+              entityId: Value(nextEntityId),
+              payloadJson: Value(nextPayload),
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  Future<void> cascadeSoftDeleteProject(
+    String projectId,
+    DateTime deletedAt, {
+    bool markProjectPending = true,
+  }) async {
+    await (update(localTaskNoteLinks)..where(
+          (table) =>
+              table.projectId.equals(projectId) & table.deletedAt.isNull(),
+        ))
+        .write(
+          LocalTaskNoteLinksCompanion(
+            deletedAt: Value(deletedAt),
+            updatedAt: Value(deletedAt),
+            syncState: Value(SyncState.synced.name),
+          ),
+        );
+    await (update(localNotes)..where(
+          (table) =>
+              table.projectId.equals(projectId) & table.deletedAt.isNull(),
+        ))
+        .write(
+          LocalNotesCompanion(
+            deletedAt: Value(deletedAt),
+            updatedAt: Value(deletedAt),
+            syncState: Value(SyncState.synced.name),
+          ),
+        );
+    await (update(localTasks)..where(
+          (table) =>
+              table.projectId.equals(projectId) & table.deletedAt.isNull(),
+        ))
+        .write(
+          LocalTasksCompanion(
+            deletedAt: Value(deletedAt),
+            updatedAt: Value(deletedAt),
+            syncState: Value(SyncState.synced.name),
+          ),
+        );
+    await (update(
+      localProjects,
+    )..where((table) => table.id.equals(projectId))).write(
+      LocalProjectsCompanion(
+        deletedAt: Value(deletedAt),
+        updatedAt: Value(deletedAt),
+        syncState: Value(
+          markProjectPending ? SyncState.pending.name : SyncState.synced.name,
+        ),
+      ),
+    );
+  }
+
+  Future<void> cascadeSoftDeleteTask(String taskId, DateTime deletedAt) async {
+    await softDeleteLinksForEntity(taskId: taskId, deletedAt: deletedAt);
+    final subtasks = await listSubtasks(taskId);
+    for (final subtask in subtasks) {
+      await softDeleteLinksForEntity(taskId: subtask.id, deletedAt: deletedAt);
+      await (update(
+        localTasks,
+      )..where((table) => table.id.equals(subtask.id))).write(
+        LocalTasksCompanion(
+          deletedAt: Value(deletedAt),
+          updatedAt: Value(deletedAt),
+          syncState: Value(SyncState.synced.name),
+        ),
+      );
+    }
+    await (update(localTasks)..where((table) => table.id.equals(taskId))).write(
+      LocalTasksCompanion(
+        deletedAt: Value(deletedAt),
+        updatedAt: Value(deletedAt),
+        syncState: Value(SyncState.pending.name),
+      ),
+    );
+  }
+
+  Future<void> reconcileRemoteDeletions({
+    required Set<String> activeProjectIds,
+    required Map<String, Set<String>> activeTaskIdsByProject,
+    required Set<String> activeNoteIds,
+    required DateTime deletedAt,
+  }) async {
+    final allProjects = await (select(
+      localProjects,
+    )..where((table) => table.deletedAt.isNull())).get();
+    for (final project in allProjects) {
+      if (activeProjectIds.contains(project.id)) {
+        continue;
+      }
+      if (await hasPendingOutboxForEntity('projects', project.id)) {
+        continue;
+      }
+      await cascadeSoftDeleteProject(
+        project.id,
+        deletedAt,
+        markProjectPending: false,
+      );
+    }
+
+    final allTasks = await (select(
+      localTasks,
+    )..where((table) => table.deletedAt.isNull())).get();
+    for (final task in allTasks) {
+      final projectTasks = activeTaskIdsByProject[task.projectId];
+      if (projectTasks != null && projectTasks.contains(task.id)) {
+        continue;
+      }
+      if (await hasPendingOutboxForEntity('tasks', task.id) ||
+          await hasPendingTaskReorderContaining(task.id)) {
+        continue;
+      }
+      await softDeleteLinksForEntity(taskId: task.id, deletedAt: deletedAt);
+      await (update(
+        localTasks,
+      )..where((table) => table.id.equals(task.id))).write(
+        LocalTasksCompanion(
+          deletedAt: Value(deletedAt),
+          updatedAt: Value(deletedAt),
+          syncState: Value(SyncState.synced.name),
+        ),
+      );
+    }
+
+    final allNotes = await (select(
+      localNotes,
+    )..where((table) => table.deletedAt.isNull())).get();
+    for (final note in allNotes) {
+      if (activeNoteIds.contains(note.id)) {
+        continue;
+      }
+      if (await hasPendingOutboxForEntity('notes', note.id)) {
+        continue;
+      }
+      await softDeleteLinksForEntity(noteId: note.id, deletedAt: deletedAt);
+      await (update(
+        localNotes,
+      )..where((table) => table.id.equals(note.id))).write(
+        LocalNotesCompanion(
+          deletedAt: Value(deletedAt),
+          updatedAt: Value(deletedAt),
+          syncState: Value(SyncState.synced.name),
+        ),
+      );
+    }
+  }
+
   Future<void> clearAllUserData() {
     return transaction(() async {
       await delete(outboxOperations).go();

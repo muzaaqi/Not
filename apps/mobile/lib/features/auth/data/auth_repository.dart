@@ -71,9 +71,10 @@ class AuthRepository {
       final token =
           response.headers.value('set-auth-token')?.trim() ??
           (data['token'] is String ? (data['token'] as String).trim() : null);
-      if (token != null && token.isNotEmpty) {
-        await tokenStorage.writeToken(token);
+      if (token == null || token.isEmpty) {
+        throw StateError(AppStrings.signInFailed);
       }
+      await tokenStorage.writeToken(token);
       final userMap = data['user'];
       if (userMap is! Map<Object?, Object?>) {
         throw StateError(AppStrings.signInFailed);
@@ -113,10 +114,7 @@ class AuthRepository {
         await clearLocalSession();
         return const AuthState.unauthenticated();
       }
-      return const AuthState.authenticated(
-        AuthUser(id: 'offline', email: '', name: 'Offline user'),
-        isOfflineSession: true,
-      );
+      throw mapped;
     }
   }
 

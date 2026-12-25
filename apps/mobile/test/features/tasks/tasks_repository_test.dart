@@ -158,4 +158,41 @@ void main() {
       SyncState.pending.name,
     );
   });
+
+  test('moveTask rejects subtasks and same-project moves', () async {
+    await database.upsertTask(
+      id: 'p_root',
+      projectId: 'proj_a',
+      title: 'Root',
+      status: 'todo',
+      description: '',
+      position: 1024,
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await database.upsertTask(
+      id: 'p_sub',
+      projectId: 'proj_a',
+      parentId: 'p_root',
+      title: 'Sub',
+      status: 'todo',
+      description: '',
+      position: 1024,
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    await expectLater(
+      repository.moveTask(taskId: 'p_sub', targetProjectId: 'proj_b'),
+      throwsA(isA<StateError>()),
+    );
+    await expectLater(
+      repository.moveTask(taskId: 'p_root', targetProjectId: 'proj_a'),
+      throwsA(isA<StateError>()),
+    );
+  });
 }

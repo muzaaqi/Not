@@ -10,14 +10,35 @@ part 'api_providers.g.dart';
 
 typedef UnauthorizedHandler = Future<void> Function();
 
+class UnauthorizedCallbackRegistry {
+  UnauthorizedHandler? _handler;
+
+  void register(UnauthorizedHandler handler) {
+    _handler = handler;
+  }
+
+  Future<void> notifyUnauthorized() async {
+    final handler = _handler;
+    if (handler != null) {
+      await handler();
+    }
+  }
+}
+
 @Riverpod(keepAlive: true)
 ApiConfig apiConfig(Ref ref) {
   return ApiConfig.fromEnvironment();
 }
 
 @Riverpod(keepAlive: true)
+UnauthorizedCallbackRegistry unauthorizedCallbackRegistry(Ref ref) {
+  return UnauthorizedCallbackRegistry();
+}
+
+@Riverpod(keepAlive: true)
 UnauthorizedHandler unauthorizedHandler(Ref ref) {
-  return () async {};
+  final registry = ref.watch(unauthorizedCallbackRegistryProvider);
+  return registry.notifyUnauthorized;
 }
 
 @Riverpod(keepAlive: true)

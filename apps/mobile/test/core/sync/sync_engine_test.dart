@@ -411,6 +411,281 @@ void main() {
       final outbox = await database.listAllOutbox();
       expect(outbox.length, 1);
       expect(outbox.first.status, OutboxStatus.pending.name);
+      final status = await syncEngine.watchStatus().first;
+      expect(status.lastError, isNotNull);
     },
   );
+
+  test(
+    'remaps client UUID to server UUID across local rows and queued ops',
+    () async {
+      await database.upsertProject(
+        id: 'local_proj',
+        name: 'Offline Proj',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        syncState: SyncState.pending,
+      );
+      await database.upsertTask(
+        id: 'local_task',
+        projectId: 'local_proj',
+        title: 'Child task',
+        status: 'todo',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        syncState: SyncState.pending,
+      );
+      await database.enqueueOutbox(
+        entityType: 'projects',
+        entityId: 'local_proj',
+        operation: 'create',
+        payloadJson: jsonEncode({'name': 'Offline Proj'}),
+        createdAt: now,
+      );
+      await database.enqueueOutbox(
+        entityType: 'projects',
+        entityId: 'local_proj',
+        operation: 'update',
+        expectedVersion: 1,
+        payloadJson: jsonEncode({'name': 'Renamed Proj'}),
+        createdAt: now.add(const Duration(seconds: 1)),
+      );
+      await database.enqueueOutbox(
+        entityType: 'tasks',
+        entityId: 'local_task',
+        operation: 'create',
+        payloadJson: jsonEncode({
+          'project_id': 'local_proj',
+          'title': 'Child task',
+          'description': '',
+          'status': 'todo',
+          'position': 1024,
+        }),
+        createdAt: now.add(const Duration(seconds: 2)),
+      );
+
+      when(() => apiClient.postProjects(body: any(named: 'body'))).thenAnswer(
+        (_) async => PostProjectsResponse201(
+          id: 'srv_proj',
+          name: 'Offline Proj',
+          icon: null,
+          isInbox: false,
+          pinnedAt: null,
+          archivedAt: null,
+          createdBy: PostProjectsResponse201CreatedBy.human,
+          createdByLabel: null,
+          createdAt: now,
+          updatedAt: now,
+          version: 1,
+        ),
+      );
+      when(
+        () => apiClient.patchProjectsByProjectId(
+          projectId: 'srv_proj',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => PatchProjectsByProjectIdResponse200(
+          id: 'srv_proj',
+          name: 'Renamed Proj',
+          icon: null,
+          isInbox: false,
+          pinnedAt: null,
+          archivedAt: null,
+          createdBy: PatchProjectsByProjectIdResponse200CreatedBy.human,
+          createdByLabel: null,
+          createdAt: now,
+          updatedAt: now,
+          version: 2,
+        ),
+      );
+      when(
+        () => apiClient.postProjectsByProjectIdTasks(
+          projectId: 'srv_proj',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => PostProjectsByProjectIdTasksResponse201(
+          id: 'srv_task',
+          projectId: 'srv_proj',
+          parentId: null,
+          title: 'Child task',
+          status: PostProjectsByProjectIdTasksResponse201Status.todo,
+          description: '',
+          position: 1024,
+          createdBy: PostProjectsByProjectIdTasksResponse201CreatedBy.human,
+          createdByLabel: null,
+          createdAt: now,
+          updatedAt: now,
+          version: 1,
+        ),
+      );
+
+      await syncEngine.pushOutbox();
+
+      expect(await database.getProjectById('local_proj'), isNull);
+      expect((await database.getProjectById('srv_proj'))?.name, 'Renamed Proj');
+      expect(await database.getTaskById('local_task'), isNull);
+      expect((await database.getTaskById('srv_task'))?.projectId, 'srv_proj');
+      expect(await database.listAllOutbox(), isEmpty);
+    },
+  );
+
+  test(
+    'chains returned server version to subsequent offline updates',
+    () async {
+      await database.upsertTask(
+        id: 'task_chain',
+        projectId: 'proj_1',
+        title: 'Initial',
+        status: 'todo',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        syncState: SyncState.pending,
+      );
+      await database.enqueueOutbox(
+        entityType: 'tasks',
+        entityId: 'task_chain',
+        operation: 'update',
+        expectedVersion: 1,
+        payloadJson: jsonEncode({'status': 'doing'}),
+        createdAt: now,
+      );
+      await database.enqueueOutbox(
+        entityType: 'tasks',
+        entityId: 'task_chain',
+        operation: 'update',
+        expectedVersion: 1,
+        payloadJson: jsonEncode({'status': 'done'}),
+        createdAt: now.add(const Duration(seconds: 1)),
+      );
+
+      final seenVersions = <int>[];
+      when(
+        () => apiClient.patchTasksByTaskId(
+          taskId: 'task_chain',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((invocation) async {
+        final body =
+            invocation.namedArguments[#body] as PatchTasksByTaskIdRequest;
+        seenVersions.add(body.expectedVersion);
+        final nextVersion = body.expectedVersion + 1;
+        return PatchTasksByTaskIdResponse200(
+          id: 'task_chain',
+          projectId: 'proj_1',
+          parentId: null,
+          title: 'Initial',
+          status: nextVersion == 2
+              ? PatchTasksByTaskIdResponse200Status.doing
+              : PatchTasksByTaskIdResponse200Status.done,
+          description: '',
+          position: 1024,
+          createdBy: PatchTasksByTaskIdResponse200CreatedBy.human,
+          createdByLabel: null,
+          createdAt: now,
+          updatedAt: now,
+          version: nextVersion,
+        );
+      });
+
+      await syncEngine.pushOutbox();
+
+      expect(seenVersions, [1, 2]);
+      expect(await database.listAllOutbox(), isEmpty);
+      expect((await database.getTaskById('task_chain'))?.version, 3);
+    },
+  );
+
+  test('blocks dependent child ops when parent create fails', () async {
+    await database.enqueueOutbox(
+      entityType: 'projects',
+      entityId: 'local_p',
+      operation: 'create',
+      payloadJson: jsonEncode({'name': 'Broken'}),
+      createdAt: now,
+    );
+    await database.enqueueOutbox(
+      entityType: 'tasks',
+      entityId: 'local_t',
+      operation: 'create',
+      payloadJson: jsonEncode({
+        'project_id': 'local_p',
+        'title': 'Blocked child',
+      }),
+      createdAt: now.add(const Duration(seconds: 1)),
+    );
+
+    when(() => apiClient.postProjects(body: any(named: 'body')))
+        .thenThrow(_httpError(422, 'Invalid project'));
+
+    await syncEngine.pushOutbox();
+
+    verifyNever(
+      () => apiClient.postProjectsByProjectIdTasks(
+        projectId: any(named: 'projectId'),
+        body: any(named: 'body'),
+      ),
+    );
+  });
+
+  test('pullAll soft-deletes synced local rows removed on server', () async {
+    await database.upsertProject(
+      id: 'proj_gone',
+      name: 'Removed on Web',
+      isInbox: false,
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      syncState: SyncState.synced,
+    );
+    await database.upsertTask(
+      id: 'task_gone',
+      projectId: 'proj_gone',
+      title: 'Orphaned task',
+      status: 'todo',
+      description: '',
+      position: 1024,
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      syncState: SyncState.synced,
+    );
+    when(
+      () => apiClient.getProjects(
+        includeArchived: GetProjectsIncludeArchived.true2,
+        limit: 100,
+        cursor: null,
+      ),
+    ).thenAnswer(
+      (_) async => const GetProjectsResponse200(items: [], nextCursor: null),
+    );
+    when(
+      () => apiClient.getNotes(
+        includeArchivedProjects: GetNotesIncludeArchivedProjects.true2,
+        limit: 100,
+        cursor: null,
+      ),
+    ).thenAnswer(
+      (_) async => const GetNotesResponse200(items: [], nextCursor: null),
+    );
+
+    await syncEngine.pullAll();
+
+    expect(await database.getProjectById('proj_gone'), isNull);
+    expect(await database.getTaskById('task_gone'), isNull);
+  });
 }

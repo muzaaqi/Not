@@ -35,6 +35,15 @@ class ConflictResolver {
     OutboxOperation operation,
     String conflictMessage,
   ) async {
+    if (operation.entityType == 'tasks' && operation.operation == 'reorder') {
+      await database.markOutboxStatus(
+        id: operation.id,
+        status: OutboxStatus.conflict,
+        retryCount: operation.retryCount + 1,
+        lastError: conflictMessage,
+      );
+      return MarkedForManualResolution(conflictMessage);
+    }
     try {
       await _refreshEntityFromServer(operation.entityType, operation.entityId);
       await database.markOutboxStatus(
@@ -46,7 +55,16 @@ class ConflictResolver {
       return MarkedForManualResolution(conflictMessage);
     } on DioException catch (error) {
       final mapped = ApiError.fromDioException(error);
-      if (mapped is NotFoundError) {
+      if (mapped is NetworkError) {
+        await database.markOutboxStatus(
+          id: operation.id,
+          status: OutboxStatus.pending,
+          retryCount: operation.retryCount + 1,
+          lastError: mapped.message,
+        );
+        return ConflictRetryDeferred(mapped.message);
+      }
+      if (mapped is NotFoundError && operation.operation != 'create') {
         await _markLocalDeleted(operation.entityType, operation.entityId);
         await database.deleteOutboxOperation(operation.id);
         return const DroppedDeletedOnServer();

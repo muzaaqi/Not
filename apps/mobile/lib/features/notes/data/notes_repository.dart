@@ -53,6 +53,27 @@ class NotesRepository {
     try {
       final remote = await apiClient.getNotesByNoteId(noteId: noteId);
       final preview = _previewFromMarkdown(remote.bodyMarkdown);
+      final hasPending = await database.hasPendingOutboxForEntity(
+        'notes',
+        noteId,
+      );
+      if (hasPending && local != null) {
+        await database.upsertNote(
+          id: local.id,
+          projectId: local.projectId,
+          title: local.title,
+          bodyPreview: local.bodyPreview,
+          bodyMarkdown: remote.bodyMarkdown,
+          pinnedAt: local.pinnedAt,
+          createdBy: local.createdBy,
+          createdByLabel: local.createdByLabel,
+          version: local.version,
+          createdAt: local.createdAt,
+          updatedAt: local.updatedAt,
+          syncState: SyncState.pending,
+        );
+        return _toDetail(local, remote.bodyMarkdown);
+      }
       await database.upsertNote(
         id: remote.id,
         projectId: remote.projectId,
@@ -165,6 +186,10 @@ class NotesRepository {
     if (task == null) {
       throw StateError(AppStrings.errorNotFound);
     }
+    final project = await database.getProjectById(task.projectId);
+    if (project != null && project.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
+    }
     final trimmed = title.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError.value(title, 'title', 'Note title cannot be empty');
@@ -206,6 +231,8 @@ class NotesRepository {
         operation: 'create_note',
         payloadJson: jsonEncode({
           'task_id': task.id,
+          'local_note_id': noteId,
+          'local_link_id': linkId,
           'title': trimmed,
           'body_markdown': bodyMarkdown,
           'pinned': pinned,
@@ -250,6 +277,10 @@ class NotesRepository {
     final existing = await database.getNoteById(noteId);
     if (existing == null) {
       throw StateError(AppStrings.errorNotFound);
+    }
+    final project = await database.getProjectById(existing.projectId);
+    if (project != null && project.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
     }
     final trimmedTitle = title?.trim();
     if (title != null && (trimmedTitle == null || trimmedTitle.isEmpty)) {
@@ -305,6 +336,13 @@ class NotesRepository {
     if (existing == null) {
       throw StateError(AppStrings.errorNotFound);
     }
+    if (existing.projectId == targetProjectId) {
+      throw StateError(AppStrings.errorConflict);
+    }
+    final sourceProject = await database.getProjectById(existing.projectId);
+    if (sourceProject != null && sourceProject.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
+    }
     final targetProject = await database.getProjectById(targetProjectId);
     if (targetProject == null) {
       throw StateError(AppStrings.errorNotFound);
@@ -355,6 +393,10 @@ class NotesRepository {
     if (task.projectId != note.projectId) {
       throw StateError(AppStrings.errorConflict);
     }
+    final project = await database.getProjectById(task.projectId);
+    if (project != null && project.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
+    }
     final now = DateTime.now().toUtc();
     final linkId = _uuid.v4();
     await database.transaction(() async {
@@ -385,6 +427,10 @@ class NotesRepository {
     final existing = await database.getLinkById(linkId);
     if (existing == null) {
       return;
+    }
+    final project = await database.getProjectById(existing.projectId);
+    if (project != null && project.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
     }
     final now = DateTime.now().toUtc();
     await database.transaction(() async {
@@ -418,6 +464,10 @@ class NotesRepository {
     final existing = await database.getNoteById(noteId);
     if (existing == null) {
       return;
+    }
+    final project = await database.getProjectById(existing.projectId);
+    if (project != null && project.archivedAt != null) {
+      throw StateError(AppStrings.projectArchivedReadOnlyError);
     }
     final now = DateTime.now().toUtc();
     await database.transaction(() async {
