@@ -1,24 +1,19 @@
 import { cors } from '@elysia/cors'
 import { openapi } from '@elysia/openapi'
 import { Elysia } from 'elysia'
-import type { Db, DbProvider } from './db/client'
+import type { DbProvider } from './db/client'
 import { withDb } from './db/with-db'
-import type { ActorContext } from './middleware/auth'
+import type { AuthProviderOptions } from './middleware/auth'
 import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
 import { createAuth } from './utils/auth'
-import { type AuthConfig, isOriginAllowed } from './utils/env'
+import { isOriginAllowed } from './utils/env'
 import { toOpenApiSchema } from './utils/openapi-schema'
-import { SECURITY_HEADERS } from './utils/security-headers'
+import { applySecurityHeaders } from './utils/security-headers'
 
-export type CreateAppOptions = {
-	corsOrigins?: string[]
-	authConfig?: AuthConfig
-	getAuthConfig?: () => Promise<AuthConfig | undefined>
-	resolveActorOverride?: (db: Db, headers: Headers) => Promise<ActorContext | null>
-}
+export type CreateAppOptions = AuthProviderOptions
 
-const DEFAULT_CORS_ORIGINS = ['http://localhost:3000']
+const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
 
 function resolveErrorStatus(error: unknown): number | undefined {
 	if (typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number') {
@@ -28,23 +23,26 @@ function resolveErrorStatus(error: unknown): number | undefined {
 }
 
 export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {}) {
-	const allowedOrigins = options.corsOrigins ?? DEFAULT_CORS_ORIGINS
+	const getAllowedOrigins = (): string[] => options.getCorsOrigins?.() ?? options.corsOrigins ?? []
 
 	return new Elysia()
+		.onRequest(({ set }) => {
+			applySecurityHeaders(set.headers)
+		})
 		.use(
 			cors({
-				origin: (request: Request) => isOriginAllowed(request.headers.get('origin'), allowedOrigins),
+				origin: (request: Request) => isOriginAllowed(request.headers.get('origin'), getAllowedOrigins()),
 				methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
 				allowedHeaders: ['Content-Type', 'Authorization'],
+				exposeHeaders: ['set-auth-token'],
 				credentials: true,
 			}),
 		)
 		.onBeforeHandle('global', ({ set }) => {
-			for (const [headerName, headerValue] of Object.entries(SECURITY_HEADERS)) {
-				set.headers[headerName] = headerValue
-			}
+			applySecurityHeaders(set.headers)
 		})
 		.onError('global', ({ error, set }) => {
+			applySecurityHeaders(set.headers)
 			const errorName = error instanceof Error ? error.name : undefined
 			const errorStatus = resolveErrorStatus(error)
 
@@ -74,6 +72,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		.use(
 			openapi({
 				documentation: { info: { title: 'Not API', version: '0.1.0' } },
+				exclude: { paths: [AUTH_OPENAPI_EXCLUDE_PATTERN] },
 				mapJsonSchema: { zod: toOpenApiSchema },
 			}),
 		)
@@ -83,16 +82,10 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 				set.status = 503
 				return { error: 'Authentication is not configured' }
 			}
-			return withDb(acquireDb, (db) => createAuth(db, authConfig, allowedOrigins).handler(request))
+			return withDb(acquireDb, (db) => createAuth(db, authConfig, getAllowedOrigins()).handler(request))
 		})
 		.use(publicModule())
-		.use(
-			projectsModule(acquireDb, {
-				authConfig: options.authConfig,
-				getAuthConfig: options.getAuthConfig,
-				resolveActorOverride: options.resolveActorOverride,
-			}),
-		)
+		.use(projectsModule(acquireDb, options))
 }
 
 export type App = ReturnType<typeof createApp>

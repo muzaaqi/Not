@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { bigint, boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
 	id: text('id').primaryKey(),
@@ -104,3 +104,10 @@ export const apikeys = pgTable(
 		index('apikeys_key_idx').on(table.key),
 	],
 )
+
+export const rateLimits = pgTable('rate_limits', {
+	id: text('id').primaryKey(),
+	key: text('key').notNull().unique(),
+	count: integer('count').notNull(),
+	lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+})

@@ -1,6 +1,15 @@
 import { createApp } from './app'
 import { perRequestProvider } from './db/client'
-import { readAuthConfig } from './utils/env'
+import { parseCorsOrigins, readAuthConfig } from './utils/env'
+import { SECURITY_HEADERS } from './utils/security-headers'
+
+let cachedCorsOrigins: string[] = []
+
+async function loadWorkerCorsOrigins(): Promise<string[]> {
+	const { env } = await import('cloudflare:workers')
+	cachedCorsOrigins = parseCorsOrigins(env.API_CORS_ORIGINS, { allowDefaultLocalhost: false })
+	return cachedCorsOrigins
+}
 
 export const app = createApp(
 	perRequestProvider(async () => {
@@ -8,6 +17,7 @@ export const app = createApp(
 		return env.HYPERDRIVE.connectionString
 	}),
 	{
+		getCorsOrigins: () => cachedCorsOrigins,
 		getAuthConfig: async () => {
 			const { env } = await import('cloudflare:workers')
 			return readAuthConfig({
@@ -21,5 +31,19 @@ export const app = createApp(
 )
 
 export default {
-	fetch: (request: Request) => app.handle(request),
+	fetch: async (request: Request) => {
+		try {
+			await loadWorkerCorsOrigins()
+		} catch (error) {
+			console.error('[Worker Config Error]:', error instanceof Error ? error.stack || error.message : error)
+			return new Response(JSON.stringify({ error: 'Internal server error' }), {
+				status: 500,
+				headers: {
+					'content-type': 'application/json',
+					...SECURITY_HEADERS,
+				},
+			})
+		}
+		return app.handle(request)
+	},
 }

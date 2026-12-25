@@ -3,9 +3,11 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
 import { betterAuth } from 'better-auth'
 import { bearer } from 'better-auth/plugins'
 import type { Db } from '../db/client'
-import { accounts, apikeys, sessions, users, verifications } from '../db/schema/auth'
+import { accounts, apikeys, rateLimits, sessions, users, verifications } from '../db/schema/auth'
 import { ensureInboxProject } from '../modules/projects/inbox'
 import type { AuthConfig } from './env'
+
+const DEFAULT_API_KEY_EXPIRATION_SECONDS = 60 * 60 * 24 * 90
 
 const authSchema = {
 	users,
@@ -13,6 +15,7 @@ const authSchema = {
 	accounts,
 	verifications,
 	apikeys,
+	rateLimits,
 }
 
 export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] = []) {
@@ -25,13 +28,45 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 			usePlural: true,
 			schema: authSchema,
 		}),
+		advanced: {
+			ipAddress: {
+				ipAddressHeaders: ['cf-connecting-ip'],
+			},
+		},
+		rateLimit: {
+			storage: 'database',
+			modelName: 'rateLimit',
+			customRules: {
+				'/api-key/create': {
+					window: 60,
+					max: 5,
+				},
+			},
+		},
 		socialProviders: {
 			google: {
 				clientId: config.googleClientId,
 				clientSecret: config.googleClientSecret,
 			},
 		},
-		plugins: [bearer(), apiKey()],
+		plugins: [
+			bearer(),
+			apiKey({
+				defaultPrefix: 'not_',
+				requireName: true,
+				keyExpiration: {
+					defaultExpiresIn: DEFAULT_API_KEY_EXPIRATION_SECONDS,
+					maxExpiresIn: 365,
+				},
+				permissions: {
+					defaultPermissions: {
+						projects: ['read'],
+						tasks: ['read'],
+						notes: ['read'],
+					},
+				},
+			}),
+		],
 		databaseHooks: {
 			user: {
 				create: {

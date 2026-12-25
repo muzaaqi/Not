@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { ConfigError, isOriginAllowed, readAuthConfig, validateApiConfig } from '../../src/utils/env'
+import {
+	ConfigError,
+	isOriginAllowed,
+	parseCorsOrigins,
+	readAuthConfig,
+	validateApiConfig,
+} from '../../src/utils/env'
 
 const validAuthEnv = {
 	API_BETTER_AUTH_SECRET: 'test-secret-value-at-least-32-chars',
@@ -72,5 +78,43 @@ describe('validateApiConfig', () => {
 
 	it('readAuthConfig throws when auth env vars are partially configured', () => {
 		expect(() => readAuthConfig({ API_BETTER_AUTH_SECRET: 'only-one' })).toThrow(ConfigError)
+	})
+
+	it('rejects secrets shorter than 32 characters', () => {
+		expect(() =>
+			validateApiConfig({
+				API_DATABASE_URL: 'postgres://example',
+				...validAuthEnv,
+				API_BETTER_AUTH_SECRET: 'too-short-secret',
+			}),
+		).toThrow('API_BETTER_AUTH_SECRET')
+		expect(() =>
+			readAuthConfig({
+				...validAuthEnv,
+				API_BETTER_AUTH_SECRET: 'too-short-secret',
+			}),
+		).toThrow('API_BETTER_AUTH_SECRET')
+	})
+
+	it('omits default localhost CORS origin in production', () => {
+		const config = validateApiConfig({
+			API_DATABASE_URL: 'postgres://example',
+			NODE_ENV: 'production',
+			...validAuthEnv,
+		})
+		expect(config.corsOrigins).toEqual([])
+		expect(parseCorsOrigins(undefined, { allowDefaultLocalhost: false })).toEqual([])
+	})
+
+	it('rejects wildcard, non-http, path, and trailing-slash CORS origins', () => {
+		for (const invalidOrigin of [
+			'https://*.muzone.my.id',
+			'https://app.example.com/path',
+			'https://app.example.com/',
+			'ftp://app.example.com',
+			'not-a-url',
+		]) {
+			expect(() => parseCorsOrigins(invalidOrigin)).toThrow(ConfigError)
+		}
 	})
 })

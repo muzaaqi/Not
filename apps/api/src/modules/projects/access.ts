@@ -1,6 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
+import { HttpError } from '../../middleware/auth'
 
 export type ProjectMemberRow = {
 	projectId: string
@@ -8,12 +9,9 @@ export type ProjectMemberRow = {
 	role: 'owner' | 'editor' | 'viewer'
 }
 
-export class ProjectNotFoundError extends Error {
-	readonly status = 404
-
+export class ProjectNotFoundError extends HttpError {
 	constructor(message = 'Project not found') {
-		super(message)
-		this.name = 'ProjectNotFoundError'
+		super(404, message, 'ProjectNotFoundError')
 	}
 }
 

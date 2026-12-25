@@ -1,9 +1,13 @@
+import type { SQL } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import type { Db, DbProvider } from '../src/db/client'
 import type { ActorContext } from '../src/middleware/auth'
 
+const pgDialect = new PgDialect()
+
 export const baseActor: ActorContext = {
 	userId: 'user-1',
-	actor: 'human',
+	kind: 'human',
 	apiKeyId: null,
 	label: null,
 }
@@ -31,6 +35,16 @@ export type FakeMember = {
 	role: 'owner' | 'editor' | 'viewer'
 }
 
+function matchesMemberWhere(member: FakeMember, rowId: string, params: unknown[]): boolean {
+	if (member.projectId !== rowId) return false
+	if (params.length === 0) return true
+	if (!params.includes(member.userId)) return false
+	if (params.length >= 2 && params.every((param) => typeof param === 'string') && !params.includes(rowId)) {
+		return false
+	}
+	return true
+}
+
 export function fakeProvider(
 	rows: Array<typeof baseRow> = [baseRow],
 	members: Array<FakeMember> = [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }],
@@ -43,15 +57,15 @@ export function fakeProvider(
 		select: () => ({
 			from: () => ({
 				innerJoin: () => ({
-					where: () => {
-						const result = rows.filter((row) => members.some((member) => member.projectId === row.id))
+					where: (condition: SQL) => {
+						const { params } = pgDialect.sqlToQuery(condition)
+						const result = rows.filter(
+							(row) =>
+								row.deletedAt === null &&
+								members.some((member) => matchesMemberWhere(member, row.id, params)),
+						)
 						return Object.assign(Promise.resolve(result), {
-							limit: async () =>
-								result.map((row) => ({
-									projectId: row.id,
-									userId: members[0]?.userId ?? 'user-1',
-									role: members[0]?.role ?? 'owner',
-								})),
+							limit: async () => result,
 						})
 					},
 				}),
@@ -62,22 +76,22 @@ export function fakeProvider(
 		}),
 		insert: () => ({
 			values: (value: Record<string, unknown>) => {
-				if ('name' in value) {
-					insertedProjects.push(value)
-					const created = {
-						...baseRow,
-						name: String(value.name),
-						icon: (value.icon as string | null | undefined) ?? null,
-						createdBy: (value.createdBy as 'human' | 'agent' | undefined) ?? 'human',
-						createdByUserId: String(value.createdByUserId ?? 'user-1'),
-						createdByApiKeyId: (value.createdByApiKeyId as string | null | undefined) ?? null,
-						createdByLabel: (value.createdByLabel as string | null | undefined) ?? null,
-						version: 1,
-					}
-					return { returning: async () => [created] }
+				if ('projectId' in value) {
+					insertedMembers.push(value)
+					return { returning: async () => [value] }
 				}
-				insertedMembers.push(value)
-				return { returning: async () => [value] }
+				insertedProjects.push(value)
+				const created = {
+					...baseRow,
+					name: String(value.name),
+					icon: (value.icon as string | null | undefined) ?? null,
+					createdBy: (value.createdBy as 'human' | 'agent' | undefined) ?? 'human',
+					createdByUserId: String(value.createdByUserId ?? 'user-1'),
+					createdByApiKeyId: (value.createdByApiKeyId as string | null | undefined) ?? null,
+					createdByLabel: (value.createdByLabel as string | null | undefined) ?? null,
+					version: 1,
+				}
+				return { returning: async () => [created] }
 			},
 		}),
 	}

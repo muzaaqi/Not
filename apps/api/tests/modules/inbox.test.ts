@@ -67,4 +67,39 @@ describe('ensureInboxProject', () => {
 
 		expect(fake.inserted).toHaveLength(0)
 	})
+
+	it('ignores unique violation (23505) on concurrent creation outside the aborted transaction', async () => {
+		let transactionRolledBack = false
+		const queryBuilder = {
+			select: () => ({
+				from: () => ({
+					where: () => ({
+						limit: async () => [],
+					}),
+				}),
+			}),
+			insert: () => ({
+				values: () => ({
+					returning: async () => {
+						throw { cause: { code: '23505' } }
+					},
+				}),
+			}),
+		}
+
+		const db = {
+			...queryBuilder,
+			transaction: async (callback: (transaction: unknown) => Promise<unknown>) => {
+				try {
+					return await callback(queryBuilder)
+				} catch (error) {
+					transactionRolledBack = true
+					throw error
+				}
+			},
+		} as unknown as Db
+
+		await expect(ensureInboxProject(db, 'user-1')).resolves.toBeUndefined()
+		expect(transactionRolledBack).toBe(true)
+	})
 })

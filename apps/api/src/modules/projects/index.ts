@@ -1,52 +1,90 @@
 import { Elysia } from 'elysia'
 import { z } from 'zod'
-import type { Db, DbProvider } from '../../db/client'
+import type { DbProvider } from '../../db/client'
 import { withDb } from '../../db/with-db'
-import { type ActorContext, resolveActor, UnauthorizedError } from '../../middleware/auth'
+import {
+	type ActorContext,
+	type AuthProviderOptions,
+	resolveActor,
+	UnauthorizedError,
+} from '../../middleware/auth'
 import type { AuthConfig } from '../../utils/env'
-import { CreateProjectBodySchema, ProjectSchema } from './model'
+import { CreateProjectBodySchema, ErrorResponseSchema, ProjectParamsSchema, ProjectSchema } from './model'
 import { ProjectsService } from './service'
 
-export type ProjectsModuleOptions = {
-	authConfig?: AuthConfig
-	getAuthConfig?: () => Promise<AuthConfig | undefined>
-	resolveActorOverride?: (db: Db, headers: Headers) => Promise<ActorContext | null>
+async function resolveConfiguredAuth(options: AuthProviderOptions): Promise<AuthConfig | undefined> {
+	return options.authConfig ?? (await options.getAuthConfig?.())
 }
 
-const ProjectParamsSchema = z.object({
-	projectId: z.uuid(),
-})
-
-async function requireActor(db: Db, headers: Headers, options: ProjectsModuleOptions): Promise<ActorContext> {
-	if (options.resolveActorOverride) {
-		const actor = await options.resolveActorOverride(db, headers)
-		if (!actor) throw new UnauthorizedError()
-		return actor
+async function withAuthenticatedDb<Result>(
+	acquireDb: DbProvider,
+	headers: Headers,
+	options: AuthProviderOptions,
+	work: (db: Parameters<typeof ProjectsService.list>[0], actor: ActorContext) => Promise<Result>,
+): Promise<Result> {
+	const resolveActorOverride = options.resolveActorOverride
+	if (resolveActorOverride) {
+		return withDb(acquireDb, async (db) => {
+			const actor = await resolveActorOverride(db, headers)
+			if (!actor) throw new UnauthorizedError()
+			return work(db, actor)
+		})
 	}
-	const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
+	const authConfig = await resolveConfiguredAuth(options)
 	if (!authConfig) throw new UnauthorizedError()
-	const actor = await resolveActor(db, headers, authConfig)
-	if (!actor) throw new UnauthorizedError()
-	return actor
+	const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
+	return withDb(acquireDb, async (db) => {
+		const actor = await resolveActor(db, headers, authConfig, trustedOrigins)
+		if (!actor) throw new UnauthorizedError()
+		return work(db, actor)
+	})
 }
 
-export const projectsModule = (acquireDb: DbProvider, options: ProjectsModuleOptions = {}) =>
+export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptions = {}) =>
 	new Elysia({ prefix: '/projects' })
-		.get('', { response: z.array(ProjectSchema) }, ({ request }) =>
-			withDb(acquireDb, async (db) => {
-				const actor = await requireActor(db, request.headers, options)
-				return ProjectsService.list(db, actor.userId)
-			}),
+		.get(
+			'',
+			{
+				response: {
+					200: z.array(ProjectSchema),
+					401: ErrorResponseSchema,
+				},
+			},
+			({ request }) =>
+				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
+					ProjectsService.list(db, actor.userId),
+				),
 		)
-		.get('/:projectId', { params: ProjectParamsSchema, response: ProjectSchema }, ({ params, request }) =>
-			withDb(acquireDb, async (db) => {
-				const actor = await requireActor(db, request.headers, options)
-				return ProjectsService.getById(db, actor.userId, params.projectId)
-			}),
+		.get(
+			'/:projectId',
+			{
+				params: ProjectParamsSchema,
+				response: {
+					200: ProjectSchema,
+					401: ErrorResponseSchema,
+					404: ErrorResponseSchema,
+					422: ErrorResponseSchema,
+				},
+			},
+			({ params, request }) =>
+				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
+					ProjectsService.getById(db, actor.userId, params.projectId),
+				),
 		)
-		.post('', { body: CreateProjectBodySchema, response: ProjectSchema }, ({ body, request }) =>
-			withDb(acquireDb, async (db) => {
-				const actor = await requireActor(db, request.headers, options)
-				return ProjectsService.create(db, body, actor)
-			}),
+		.post(
+			'',
+			{
+				body: CreateProjectBodySchema,
+				response: {
+					201: ProjectSchema,
+					401: ErrorResponseSchema,
+					422: ErrorResponseSchema,
+				},
+			},
+			({ body, request, set }) =>
+				withAuthenticatedDb(acquireDb, request.headers, options, async (db, actor) => {
+					const project = await ProjectsService.create(db, body, actor)
+					set.status = 201
+					return project
+				}),
 		)

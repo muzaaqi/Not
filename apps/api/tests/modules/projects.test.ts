@@ -59,8 +59,17 @@ describe('projects routes', () => {
 		expect(counters).toEqual({ acquired: 1, released: 1 })
 	})
 
+	it('returns 401 without acquiring a database handle when auth is unconfigured', async () => {
+		const { provider, counters } = fakeProvider()
+		const response = await createApp(provider).handle(new Request('http://localhost/projects'))
+
+		expect(response.status).toBe(401)
+		expect(await response.json()).toEqual({ error: 'Unauthorized' })
+		expect(counters).toEqual({ acquired: 0, released: 0 })
+	})
+
 	it('returns 404 (not 403) when requesting a project owned by another user', async () => {
-		const { provider } = fakeProvider([baseRow], [])
+		const { provider } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
 		const response = await createApp(provider, {
 			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
 		}).handle(new Request(`http://localhost/projects/${baseRow.id}`))
@@ -85,7 +94,7 @@ describe('projects routes', () => {
 		const response = await createApp(provider, {
 			resolveActorOverride: async () => ({
 				userId: 'user-1',
-				actor: 'agent',
+				kind: 'agent',
 				apiKeyId: 'key-1',
 				label: 'claude-code',
 			}),
@@ -98,7 +107,7 @@ describe('projects routes', () => {
 		)
 		const body = await response.json()
 
-		expect(response.status).toBe(200)
+		expect(response.status).toBe(201)
 		expect(body.name).toBe('Tugas Akhir')
 		expect(body.created_by).toBe('agent')
 		expect(body.created_by_label).toBe('claude-code')
@@ -113,17 +122,20 @@ describe('projects routes', () => {
 		})
 	})
 
-	it('rejects an empty name with 422', async () => {
+	it('rejects an empty or whitespace-only name with 422', async () => {
 		const { provider } = fakeProvider()
-		const response = await createApp(provider, {
+		const app = createApp(provider, {
 			resolveActorOverride: async () => baseActor,
-		}).handle(
-			new Request('http://localhost/projects', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ name: '' }),
-			}),
-		)
-		expect(response.status).toBe(422)
+		})
+		for (const name of ['', '   ']) {
+			const response = await app.handle(
+				new Request('http://localhost/projects', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ name }),
+				}),
+			)
+			expect(response.status).toBe(422)
+		}
 	})
 })

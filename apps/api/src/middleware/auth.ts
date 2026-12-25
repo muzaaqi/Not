@@ -4,17 +4,32 @@ import type { AuthConfig } from '../utils/env'
 
 export type ActorContext = {
 	userId: string
-	actor: 'human' | 'agent'
+	kind: 'human' | 'agent'
 	apiKeyId: string | null
 	label: string | null
 }
 
-export class UnauthorizedError extends Error {
-	readonly status = 401
+export type AuthProviderOptions = {
+	authConfig?: AuthConfig
+	getAuthConfig?: () => Promise<AuthConfig | undefined>
+	corsOrigins?: string[]
+	getCorsOrigins?: () => string[]
+	resolveActorOverride?: (db: Db, headers: Headers) => Promise<ActorContext | null>
+}
 
-	constructor(message = 'Unauthorized') {
+export class HttpError extends Error {
+	readonly status: number
+
+	constructor(status: number, message: string, name: string) {
 		super(message)
-		this.name = 'UnauthorizedError'
+		this.status = status
+		this.name = name
+	}
+}
+
+export class UnauthorizedError extends HttpError {
+	constructor(message = 'Unauthorized') {
+		super(401, message, 'UnauthorizedError')
 	}
 }
 
@@ -22,14 +37,15 @@ export async function resolveActor(
 	db: Db,
 	headers: Headers,
 	authConfig: AuthConfig,
+	trustedOrigins: string[] = [],
 ): Promise<ActorContext | null> {
-	const auth = createAuth(db, authConfig)
+	const auth = createAuth(db, authConfig, trustedOrigins)
 	const session = await auth.api.getSession({ headers })
 	if (!session) return null
 
 	return {
 		userId: session.user.id,
-		actor: 'human',
+		kind: 'human',
 		apiKeyId: null,
 		label: null,
 	}

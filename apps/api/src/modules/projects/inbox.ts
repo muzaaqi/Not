@@ -2,26 +2,28 @@ import { and, eq, isNull } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
 
+const UNIQUE_VIOLATION_CODE = '23505'
+
 function isUniqueViolation(error: unknown): boolean {
 	if (typeof error !== 'object' || error === null) return false
-	if ('code' in error && error.code === '23505') return true
+	if ('code' in error && error.code === UNIQUE_VIOLATION_CODE) return true
 	if ('cause' in error) return isUniqueViolation(error.cause)
 	return false
 }
 
 export async function ensureInboxProject(db: Db, userId: string): Promise<void> {
-	await db.transaction(async (transaction) => {
-		const existing = await transaction
-			.select({ id: projects.id })
-			.from(projects)
-			.where(
-				and(eq(projects.createdByUserId, userId), eq(projects.isInbox, true), isNull(projects.deletedAt)),
-			)
-			.limit(1)
+	try {
+		await db.transaction(async (transaction) => {
+			const existing = await transaction
+				.select({ id: projects.id })
+				.from(projects)
+				.where(
+					and(eq(projects.createdByUserId, userId), eq(projects.isInbox, true), isNull(projects.deletedAt)),
+				)
+				.limit(1)
 
-		if (existing.length > 0) return
+			if (existing.length > 0) return
 
-		try {
 			const [inbox] = await transaction
 				.insert(projects)
 				.values({
@@ -32,6 +34,8 @@ export async function ensureInboxProject(db: Db, userId: string): Promise<void> 
 				})
 				.returning({ id: projects.id })
 
+			if (!inbox) throw new Error('Failed to create General project')
+
 			await transaction.insert(projectMembers).values({
 				projectId: inbox.id,
 				userId,
@@ -39,9 +43,9 @@ export async function ensureInboxProject(db: Db, userId: string): Promise<void> 
 				createdBy: 'human',
 				createdByUserId: userId,
 			})
-		} catch (error) {
-			if (isUniqueViolation(error)) return
-			throw error
-		}
-	})
+		})
+	} catch (error) {
+		if (isUniqueViolation(error)) return
+		throw error
+	}
 }

@@ -6,32 +6,6 @@
   },
   "openapi": "3.1.2",
   "paths": {
-    "/api/auth/*": {
-      "get": {
-        "operationId": "*ApiAuth*"
-      },
-      "post": {
-        "operationId": "*ApiAuth*"
-      },
-      "put": {
-        "operationId": "*ApiAuth*"
-      },
-      "delete": {
-        "operationId": "*ApiAuth*"
-      },
-      "patch": {
-        "operationId": "*ApiAuth*"
-      },
-      "head": {
-        "operationId": "*ApiAuth*"
-      },
-      "options": {
-        "operationId": "*ApiAuth*"
-      },
-      "trace": {
-        "operationId": "*ApiAuth*"
-      }
-    },
     "/health": {
       "get": {
         "responses": {
@@ -143,6 +117,25 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         },
         "operationId": "getProjects"
@@ -226,8 +219,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Response for status 200",
+          "201": {
+            "description": "Response for status 201",
             "content": {
               "application/json": {
                 "schema": {
@@ -300,6 +293,44 @@
                     "created_at",
                     "updated_at",
                     "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
@@ -398,6 +429,63 @@
                     "created_at",
                     "updated_at",
                     "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
