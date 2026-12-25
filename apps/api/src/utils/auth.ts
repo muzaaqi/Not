@@ -54,6 +54,11 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 			apiKey({
 				defaultPrefix: 'not_',
 				requireName: true,
+				rateLimit: {
+					enabled: true,
+					timeWindow: 60_000,
+					maxRequests: 120,
+				},
 				keyExpiration: {
 					defaultExpiresIn: DEFAULT_API_KEY_EXPIRATION_SECONDS,
 					maxExpiresIn: 365,

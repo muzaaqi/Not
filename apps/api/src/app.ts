@@ -54,6 +54,14 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 				set.status = 401
 				return { error: 'Unauthorized' }
 			}
+			if (errorStatus === 403 || errorName === 'ForbiddenError') {
+				set.status = 403
+				return { error: 'Forbidden' }
+			}
+			if (errorStatus === 429 || errorName === 'TooManyRequestsError') {
+				set.status = 429
+				return { error: 'Rate limit exceeded' }
+			}
 			if (errorName === 'ValidationError' || errorStatus === 422) {
 				set.status = 422
 				return { error: error instanceof UnprocessableError ? error.message : 'Validation failed' }
