@@ -108,11 +108,7 @@ function buildTaskPositionCursorCondition(rawCursor: string): SQL {
 	return or(
 		gt(tasks.position, cursor.position),
 		and(eq(tasks.position, cursor.position), gt(tasks.createdAt, createdAtValue)),
-		and(
-			eq(tasks.position, cursor.position),
-			eq(tasks.createdAt, createdAtValue),
-			gt(tasks.id, cursor.id),
-		),
+		and(eq(tasks.position, cursor.position), eq(tasks.createdAt, createdAtValue), gt(tasks.id, cursor.id)),
 	) as SQL
 }
 

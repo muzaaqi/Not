@@ -22,9 +22,9 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **Confirm diagram baseline** - `[decision]` `mermaid_flutter` baseline, WebView + mermaid.js as contingency
 - [ ] **Visual design** - `[decision]` no final design exists yet; the HTML mockup uses temporary styling
 - [ ] **Social providers beyond Google** - `[decision]` not needed for Android v1
-- [ ] **Note list response shape** - `[decision]` switch list endpoints (`GET /notes`, `/projects/:id/notes`, `/tasks/:id/notes`) to `NoteSummarySchema` with SQL-truncated `body_preview` (~240 chars) and keep full `body_markdown` on detail/mutation endpoints
-- [ ] **List pagination envelope** - `[decision]` wrap list endpoints with `{ items, next_cursor }` (`?cursor=&limit=`) before generating `packages/api-client-dart` to avoid breaking changes later
-- [ ] **Archived project mutation policy** - `[decision]` decide whether projects with `archived_at IS NOT NULL` remain mutable or become read-only (`409 Conflict` except unarchive/delete) (R2)
+- [x] ~~Note list response shape~~ (2026-12-25) - `NoteSummarySchema` with SQL-truncated `body_preview` (240 chars) on list endpoints; full `body_markdown` on detail/mutation endpoints
+- [x] ~~List pagination envelope~~ (2026-12-25) - keyset cursor pagination (`{ items, next_cursor }`, default `limit=30`, max `100`) for infinite scroll across all 7 list endpoints
+- [x] ~~Archived project mutation policy~~ (2026-12-25) - read-only (`409 Conflict`) when `archived_at IS NOT NULL`, except unarchive (`archived: false`) and delete (R2)
 
 ## Phase 1: Walking skeleton (auth, projects, tasks, board, deployed)
 
@@ -45,11 +45,11 @@ Phase 0 and Phase 1 are the current focus.
 - [x] ~~Optimistic concurrency~~ (2026-12-25) - Shared `ConflictError` (`409`) and `ErrorResponseSchema` in `utils/errors.ts`; `PATCH`/`DELETE` require `expected_version` (`>= 1`) and enforce atomic `WHERE version = $expectedVersion` after membership check so foreign resources still return `404`
 - [x] ~~Projects API~~ (2026-12-25) - `GET /projects` (`include_archived`, ordered `General` -> pinned -> recent), `GET /projects/:projectId` (includes archived direct link), `POST /projects` (`201`), `PATCH /projects/:projectId` (rename, icon, pin, archive), `DELETE /projects/:projectId?expected_version=` (soft delete project + active memberships); `General` protected from archive and delete (`409`) (R2)
 - [x] ~~Tasks API~~ (2026-12-25) - `GET/POST /projects/:projectId/tasks`, `POST /projects/:projectId/tasks/reorder`, `GET/PATCH/DELETE /tasks/:taskId`, `POST /tasks/:taskId/move` (soft-deletes active links before moving and cascades subtasks via DB FK; guarded by `enforce_no_active_links_on_move` trigger), `POST /tasks/:taskId/duplicate`; 2-level subtasks, gap-based `position` step `1024`, atomic `expected_version` (`409`)
-- [ ] **API contract finalization** - `[MVP]` lock `NoteSummarySchema` (`body_preview` via DB `left(body_markdown, 240)`), `{ items, next_cursor }` pagination envelope, and archived-project mutation policy before generating clients
-- [ ] **Active tasks endpoint (`GET /tasks/active`)** - `[MVP]` cross-project list of `doing` tasks across active projects (R7; `tasks_active_idx` already in DB)
-- [ ] **Harden remaining write TOCTOU** - `[MVP]` apply in-transaction `FOR SHARE`/`FOR UPDATE` membership and active-project checks in `TasksService` (and `ProjectsService` update/remove) to match `NotesService` and `LinksService`
-- [ ] **Verify live PG trigger races and Worker memory** - `[MVP]` add rollback-safe integration check for concurrent `23505`/`P0001` races and test list payload peak memory under local Wrangler
-- [ ] **OpenAPI export and Dart client** - `[MVP]` spec committed and CI drift check active (R8); generate `packages/api-client-dart` after API contract finalization
+- [x] ~~API contract finalization~~ (2026-12-25) - locked `NoteSummarySchema` (`body_preview` via DB `left(body_markdown, 240)`), `{ items, next_cursor }` keyset cursor pagination, and archived-project read-only guard (`409` except unarchive/delete); OpenAPI spec exported
+- [x] ~~Active tasks endpoint (`GET /tasks/active`)~~ (2026-12-25) - cross-project paginated list of `doing` tasks across active non-archived projects with `project_name` and `project_icon` (R7; `tasks_active_idx` already in DB)
+- [x] ~~Harden remaining write TOCTOU~~ (2026-12-25) - applied in-transaction `FOR SHARE`/`FOR UPDATE` membership and active/unarchived-project checks across `ProjectsService` and `TasksService` to match `NotesService` and `LinksService`
+- [ ] **Verify live PG trigger races and Worker memory** - `[MVP]` live rollback-safe checks passed for keyset pagination (`NULLS LAST`), `left(body_markdown, 240)`, row-locking SQL, and `P0001` wrapping on Neon `dev`; still pending: concurrent multi-connection race test and local Wrangler peak memory check
+- [ ] **OpenAPI export and Dart client** - `[MVP]` finalized spec committed and CI drift check active (R8); generate `packages/api-client-dart`
 
 ### Mobile (Flutter, Android)
 

@@ -78,9 +78,9 @@ describe('NotesService', () => {
 		expect(pageTwo.items.map((note) => note.id)).toEqual([archivedProjectNote.id, baseNoteRow.id])
 		expect(pageTwo.next_cursor).toBeNull()
 
-		await expect(
-			NotesService.listGlobal(fake.db, 'user-1', { cursor: 'bad-cursor' }),
-		).rejects.toBeInstanceOf(UnprocessableError)
+		await expect(NotesService.listGlobal(fake.db, 'user-1', { cursor: 'bad-cursor' })).rejects.toBeInstanceOf(
+			UnprocessableError,
+		)
 
 		expect(await NotesService.listGlobal(fake.db, 'user-2')).toEqual({ items: [], next_cursor: null })
 	})
@@ -147,7 +147,12 @@ describe('NotesService', () => {
 		).rejects.toBeInstanceOf(ProjectArchivedError)
 
 		await expect(
-			NotesService.create(fake.db, ARCHIVED_PROJECT_ID, { title: 'Foreign' }, { ...baseActor, userId: 'user-2' }),
+			NotesService.create(
+				fake.db,
+				ARCHIVED_PROJECT_ID,
+				{ title: 'Foreign' },
+				{ ...baseActor, userId: 'user-2' },
+			),
 		).rejects.toBeInstanceOf(ProjectNotFoundError)
 		await expect(
 			NotesService.update(fake.db, 'user-2', archivedNote.id, { expected_version: 99, title: 'Foreign' }),

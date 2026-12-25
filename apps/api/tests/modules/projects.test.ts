@@ -422,9 +422,9 @@ describe('ProjectsService', () => {
 		expect(pageTwo.items.map((project) => project.id)).toEqual([archivedRow.id, baseRow.id])
 		expect(pageTwo.next_cursor).toBeNull()
 
-		await expect(
-			ProjectsService.list(db, 'user-1', { cursor: 'not-a-valid-cursor' }),
-		).rejects.toBeInstanceOf(UnprocessableError)
+		await expect(ProjectsService.list(db, 'user-1', { cursor: 'not-a-valid-cursor' })).rejects.toBeInstanceOf(
+			UnprocessableError,
+		)
 
 		const directArchived = await ProjectsService.getById(db, 'user-1', archivedRow.id)
 		expect(directArchived.id).toBe(archivedRow.id)
@@ -558,9 +558,9 @@ describe('ProjectsService', () => {
 			if (raceFake.rows[0]) raceFake.rows[0].deletedAt = new Date('2026-12-23T00:00:00.000Z')
 			return originalTransaction(callback)
 		}) as typeof raceFake.db.transaction
-		await expect(ProjectsService.remove(raceFake.db, 'user-1', baseRow.id, baseRow.version)).rejects.toBeInstanceOf(
-			ProjectNotFoundError,
-		)
+		await expect(
+			ProjectsService.remove(raceFake.db, 'user-1', baseRow.id, baseRow.version),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
 	})
 
 	it('executes fakeProvider update with returning exactly once', async () => {

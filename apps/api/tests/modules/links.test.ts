@@ -318,12 +318,12 @@ describe('LinksService', () => {
 			links: [baseLinkRow],
 		})
 
-		expect((await LinksService.listNotesForTask(archivedFake.db, 'user-1', baseTaskRow.id)).items).toHaveLength(
-			1,
-		)
-		expect((await LinksService.listTasksForNote(archivedFake.db, 'user-1', baseNoteRow.id)).items).toHaveLength(
-			1,
-		)
+		expect(
+			(await LinksService.listNotesForTask(archivedFake.db, 'user-1', baseTaskRow.id)).items,
+		).toHaveLength(1)
+		expect(
+			(await LinksService.listTasksForNote(archivedFake.db, 'user-1', baseNoteRow.id)).items,
+		).toHaveLength(1)
 
 		await expect(
 			LinksService.create(archivedFake.db, { task_id: baseTaskRow.id, note_id: baseNoteRow.id }, baseActor),

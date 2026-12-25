@@ -203,45 +203,45 @@ export function createNotesLinksFakeProvider(options: {
 		)
 	}
 
-function matchesNoteCursor(note: FakeNoteRow, sqlText: string, params: unknown[]): boolean {
-	const idMatch = sqlText.match(/"notes"\."id"\s*<\s*\$(\d+)/)
-	if (!idMatch) return true
-	const cursorId = String(params[Number(idMatch[1]) - 1])
-	const updatedMatch = sqlText.match(/"notes"\."updated_at"\s*<\s*\$(\d+)/)
-	const updatedAtMs = updatedMatch ? Date.parse(String(params[Number(updatedMatch[1]) - 1])) : 0
-	const pinnedMatch = sqlText.match(/"notes"\."pinned_at"\s*<\s*\$(\d+)/)
-	const pinnedAtMs = pinnedMatch ? Date.parse(String(params[Number(pinnedMatch[1]) - 1])) : null
+	function matchesNoteCursor(note: FakeNoteRow, sqlText: string, params: unknown[]): boolean {
+		const idMatch = sqlText.match(/"notes"\."id"\s*<\s*\$(\d+)/)
+		if (!idMatch) return true
+		const cursorId = String(params[Number(idMatch[1]) - 1])
+		const updatedMatch = sqlText.match(/"notes"\."updated_at"\s*<\s*\$(\d+)/)
+		const updatedAtMs = updatedMatch ? Date.parse(String(params[Number(updatedMatch[1]) - 1])) : 0
+		const pinnedMatch = sqlText.match(/"notes"\."pinned_at"\s*<\s*\$(\d+)/)
+		const pinnedAtMs = pinnedMatch ? Date.parse(String(params[Number(pinnedMatch[1]) - 1])) : null
 
-	if (pinnedAtMs !== null) {
-		if (note.pinnedAt === null) return true
-		const notePinMs = note.pinnedAt.getTime()
-		if (notePinMs < pinnedAtMs) return true
-		if (notePinMs > pinnedAtMs) return false
-	} else if (note.pinnedAt !== null) {
-		return false
+		if (pinnedAtMs !== null) {
+			if (note.pinnedAt === null) return true
+			const notePinMs = note.pinnedAt.getTime()
+			if (notePinMs < pinnedAtMs) return true
+			if (notePinMs > pinnedAtMs) return false
+		} else if (note.pinnedAt !== null) {
+			return false
+		}
+
+		const noteUpdatedMs = note.updatedAt.getTime()
+		if (noteUpdatedMs < updatedAtMs) return true
+		if (noteUpdatedMs > updatedAtMs) return false
+		return note.id.localeCompare(cursorId) < 0
 	}
 
-	const noteUpdatedMs = note.updatedAt.getTime()
-	if (noteUpdatedMs < updatedAtMs) return true
-	if (noteUpdatedMs > updatedAtMs) return false
-	return note.id.localeCompare(cursorId) < 0
-}
-
-function matchesTaskCursor(task: FakeTaskRow, sqlText: string, params: unknown[]): boolean {
-	const posMatch = sqlText.match(/"tasks"\."position"\s*>\s*\$(\d+)/)
-	if (!posMatch) return true
-	const cursorPos = Number(params[Number(posMatch[1]) - 1])
-	const createdMatch = sqlText.match(/"tasks"\."created_at"\s*>\s*\$(\d+)/)
-	const cursorCreatedMs = createdMatch ? Date.parse(String(params[Number(createdMatch[1]) - 1])) : 0
-	const idMatch = sqlText.match(/"tasks"\."id"\s*>\s*\$(\d+)/)
-	const cursorId = idMatch ? String(params[Number(idMatch[1]) - 1]) : ''
-	if (task.position > cursorPos) return true
-	if (task.position < cursorPos) return false
-	const taskCreatedMs = task.createdAt.getTime()
-	if (taskCreatedMs > cursorCreatedMs) return true
-	if (taskCreatedMs < cursorCreatedMs) return false
-	return task.id.localeCompare(cursorId) > 0
-}
+	function matchesTaskCursor(task: FakeTaskRow, sqlText: string, params: unknown[]): boolean {
+		const posMatch = sqlText.match(/"tasks"\."position"\s*>\s*\$(\d+)/)
+		if (!posMatch) return true
+		const cursorPos = Number(params[Number(posMatch[1]) - 1])
+		const createdMatch = sqlText.match(/"tasks"\."created_at"\s*>\s*\$(\d+)/)
+		const cursorCreatedMs = createdMatch ? Date.parse(String(params[Number(createdMatch[1]) - 1])) : 0
+		const idMatch = sqlText.match(/"tasks"\."id"\s*>\s*\$(\d+)/)
+		const cursorId = idMatch ? String(params[Number(idMatch[1]) - 1]) : ''
+		if (task.position > cursorPos) return true
+		if (task.position < cursorPos) return false
+		const taskCreatedMs = task.createdAt.getTime()
+		if (taskCreatedMs > cursorCreatedMs) return true
+		if (taskCreatedMs < cursorCreatedMs) return false
+		return task.id.localeCompare(cursorId) > 0
+	}
 
 	const selectRows = (
 		table: unknown,

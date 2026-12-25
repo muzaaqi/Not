@@ -46,6 +46,26 @@
                 "false"
               ]
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
           }
         ],
         "responses": {
@@ -54,80 +74,96 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "icon": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "is_inbox": {
-                        "type": "boolean"
-                      },
-                      "pinned_at": {
-                        "type": [
-                          "string",
-                          "null"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "is_inbox": {
+                            "type": "boolean"
+                          },
+                          "pinned_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "archived_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "created_by": {
+                            "type": "string",
+                            "enum": [
+                              "human",
+                              "agent"
+                            ]
+                          },
+                          "created_by_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "version": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "icon",
+                          "is_inbox",
+                          "pinned_at",
+                          "archived_at",
+                          "created_by",
+                          "created_by_label",
+                          "created_at",
+                          "updated_at",
+                          "version"
                         ],
-                        "format": "date-time"
-                      },
-                      "archived_at": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "format": "date-time"
-                      },
-                      "created_by": {
-                        "type": "string",
-                        "enum": [
-                          "human",
-                          "agent"
-                        ]
-                      },
-                      "created_by_label": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "created_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "version": {
-                        "type": "integer"
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "id",
-                      "name",
-                      "icon",
-                      "is_inbox",
-                      "pinned_at",
-                      "archived_at",
-                      "created_by",
-                      "created_by_label",
-                      "created_at",
-                      "updated_at",
-                      "version"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -987,6 +1023,26 @@
                 "false"
               ]
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
           }
         ],
         "responses": {
@@ -995,83 +1051,99 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "project_id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "parent_id": {
-                        "type": [
-                          "string",
-                          "null"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "project_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "parent_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "todo",
+                              "doing",
+                              "done"
+                            ]
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer"
+                          },
+                          "created_by": {
+                            "type": "string",
+                            "enum": [
+                              "human",
+                              "agent"
+                            ]
+                          },
+                          "created_by_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "version": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "project_id",
+                          "parent_id",
+                          "title",
+                          "status",
+                          "description",
+                          "position",
+                          "created_by",
+                          "created_by_label",
+                          "created_at",
+                          "updated_at",
+                          "version"
                         ],
-                        "format": "uuid"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "status": {
-                        "type": "string",
-                        "enum": [
-                          "todo",
-                          "doing",
-                          "done"
-                        ]
-                      },
-                      "description": {
-                        "type": "string"
-                      },
-                      "position": {
-                        "type": "integer"
-                      },
-                      "created_by": {
-                        "type": "string",
-                        "enum": [
-                          "human",
-                          "agent"
-                        ]
-                      },
-                      "created_by_label": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "created_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "version": {
-                        "type": "integer"
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "id",
-                      "project_id",
-                      "parent_id",
-                      "title",
-                      "status",
-                      "description",
-                      "position",
-                      "created_by",
-                      "created_by_label",
-                      "created_at",
-                      "updated_at",
-                      "version"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -1435,6 +1507,186 @@
           }
         },
         "operationId": "postProjectsByProjectIdTasks"
+      }
+    },
+    "/tasks/active": {
+      "get": {
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "project_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "parent_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "todo",
+                              "doing",
+                              "done"
+                            ]
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer"
+                          },
+                          "created_by": {
+                            "type": "string",
+                            "enum": [
+                              "human",
+                              "agent"
+                            ]
+                          },
+                          "created_by_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "project_name": {
+                            "type": "string"
+                          },
+                          "project_icon": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "project_id",
+                          "parent_id",
+                          "title",
+                          "status",
+                          "description",
+                          "position",
+                          "created_by",
+                          "created_by_label",
+                          "created_at",
+                          "updated_at",
+                          "version",
+                          "project_name",
+                          "project_icon"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getTasksActive"
       }
     },
     "/projects/{projectId}/tasks/reorder": {
@@ -2833,6 +3085,26 @@
                 "false"
               ]
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
           }
         ],
         "responses": {
@@ -2841,70 +3113,86 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "project_id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "body_markdown": {
-                        "type": "string"
-                      },
-                      "pinned_at": {
-                        "type": [
-                          "string",
-                          "null"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "project_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body_preview": {
+                            "type": "string"
+                          },
+                          "pinned_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "created_by": {
+                            "type": "string",
+                            "enum": [
+                              "human",
+                              "agent"
+                            ]
+                          },
+                          "created_by_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "version": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "project_id",
+                          "title",
+                          "body_preview",
+                          "pinned_at",
+                          "created_by",
+                          "created_by_label",
+                          "created_at",
+                          "updated_at",
+                          "version"
                         ],
-                        "format": "date-time"
-                      },
-                      "created_by": {
-                        "type": "string",
-                        "enum": [
-                          "human",
-                          "agent"
-                        ]
-                      },
-                      "created_by_label": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "created_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "version": {
-                        "type": "integer"
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "id",
-                      "project_id",
-                      "title",
-                      "body_markdown",
-                      "pinned_at",
-                      "created_by",
-                      "created_by_label",
-                      "created_at",
-                      "updated_at",
-                      "version"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -2962,6 +3250,26 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
           }
         ],
         "responses": {
@@ -2970,70 +3278,86 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "project_id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "body_markdown": {
-                        "type": "string"
-                      },
-                      "pinned_at": {
-                        "type": [
-                          "string",
-                          "null"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "project_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body_preview": {
+                            "type": "string"
+                          },
+                          "pinned_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "created_by": {
+                            "type": "string",
+                            "enum": [
+                              "human",
+                              "agent"
+                            ]
+                          },
+                          "created_by_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "version": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "project_id",
+                          "title",
+                          "body_preview",
+                          "pinned_at",
+                          "created_by",
+                          "created_by_label",
+                          "created_at",
+                          "updated_at",
+                          "version"
                         ],
-                        "format": "date-time"
-                      },
-                      "created_by": {
-                        "type": "string",
-                        "enum": [
-                          "human",
-                          "agent"
-                        ]
-                      },
-                      "created_by_label": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "created_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "version": {
-                        "type": "integer"
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "id",
-                      "project_id",
-                      "title",
-                      "body_markdown",
-                      "pinned_at",
-                      "created_by",
-                      "created_by_label",
-                      "created_at",
-                      "updated_at",
-                      "version"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -3276,6 +3600,25 @@
           },
           "404": {
             "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
             "content": {
               "application/json": {
                 "schema": {
@@ -4086,6 +4429,26 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
           }
         ],
         "responses": {
@@ -4094,70 +4457,86 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "project_id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "body_markdown": {
-                        "type": "string"
-                      },
-                      "pinned_at": {
-                        "type": [
-                          "string",
-                          "null"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "project_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body_preview": {
+                            "type": "string"
+                          },
+                          "pinned_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "created_by": {
+                            "type": "string",
+                            "enum": [
+                              "human",
+                              "agent"
+                            ]
+                          },
+                          "created_by_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "version": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "project_id",
+                          "title",
+                          "body_preview",
+                          "pinned_at",
+                          "created_by",
+                          "created_by_label",
+                          "created_at",
+                          "updated_at",
+                          "version"
                         ],
-                        "format": "date-time"
-                      },
-                      "created_by": {
-                        "type": "string",
-                        "enum": [
-                          "human",
-                          "agent"
-                        ]
-                      },
-                      "created_by_label": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "created_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "version": {
-                        "type": "integer"
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "id",
-                      "project_id",
-                      "title",
-                      "body_markdown",
-                      "pinned_at",
-                      "created_by",
-                      "created_by_label",
-                      "created_at",
-                      "updated_at",
-                      "version"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -4484,6 +4863,25 @@
               }
             }
           },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "422": {
             "description": "Response for status 422",
             "content": {
@@ -4518,6 +4916,26 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
           }
         ],
         "responses": {
@@ -4526,83 +4944,99 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "project_id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "parent_id": {
-                        "type": [
-                          "string",
-                          "null"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "project_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "parent_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "todo",
+                              "doing",
+                              "done"
+                            ]
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer"
+                          },
+                          "created_by": {
+                            "type": "string",
+                            "enum": [
+                              "human",
+                              "agent"
+                            ]
+                          },
+                          "created_by_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "version": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "project_id",
+                          "parent_id",
+                          "title",
+                          "status",
+                          "description",
+                          "position",
+                          "created_by",
+                          "created_by_label",
+                          "created_at",
+                          "updated_at",
+                          "version"
                         ],
-                        "format": "uuid"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "status": {
-                        "type": "string",
-                        "enum": [
-                          "todo",
-                          "doing",
-                          "done"
-                        ]
-                      },
-                      "description": {
-                        "type": "string"
-                      },
-                      "position": {
-                        "type": "integer"
-                      },
-                      "created_by": {
-                        "type": "string",
-                        "enum": [
-                          "human",
-                          "agent"
-                        ]
-                      },
-                      "created_by_label": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "created_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "version": {
-                        "type": "integer"
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "id",
-                      "project_id",
-                      "parent_id",
-                      "title",
-                      "status",
-                      "description",
-                      "position",
-                      "created_by",
-                      "created_by_label",
-                      "created_at",
-                      "updated_at",
-                      "version"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

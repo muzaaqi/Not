@@ -13,7 +13,13 @@ import {
 	slicePage,
 } from '../../utils/pagination'
 import { assertProjectMember, ProjectArchivedError, ProjectNotFoundError } from './access'
-import type { CreateProjectBody, DeletedProject, PaginatedProjects, Project, UpdateProjectBody } from './model'
+import type {
+	CreateProjectBody,
+	DeletedProject,
+	PaginatedProjects,
+	Project,
+	UpdateProjectBody,
+} from './model'
 
 type ProjectWireRow = Pick<
 	typeof projects.$inferSelect,

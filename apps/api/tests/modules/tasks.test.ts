@@ -74,9 +74,9 @@ describe('TasksService CRUD', () => {
 		expect(pageTwo.items.map((task) => task.id)).toEqual([TASK_ID_2])
 		expect(pageTwo.next_cursor).toBeNull()
 
-		await expect(TasksService.list(db, 'user-1', baseRow.id, { cursor: 'bad-cursor' })).rejects.toBeInstanceOf(
-			UnprocessableError,
-		)
+		await expect(
+			TasksService.list(db, 'user-1', baseRow.id, { cursor: 'bad-cursor' }),
+		).rejects.toBeInstanceOf(UnprocessableError)
 
 		const withSubtasks = await TasksService.list(db, 'user-1', baseRow.id, { includeSubtasks: true })
 		expect(withSubtasks.items).toHaveLength(3)

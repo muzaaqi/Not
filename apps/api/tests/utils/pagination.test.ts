@@ -61,9 +61,7 @@ describe('pagination utility', () => {
 		expect(PaginationQuerySchema.safeParse({ limit: '0' }).success).toBe(false)
 		expect(PaginationQuerySchema.safeParse({ limit: String(MAX_PAGE_LIMIT + 1) }).success).toBe(false)
 		expect(PaginationQuerySchema.safeParse({ cursor: '' }).success).toBe(false)
-		expect(PaginationQuerySchema.safeParse({ cursor: 'a'.repeat(MAX_CURSOR_LENGTH + 1) }).success).toBe(
-			false,
-		)
+		expect(PaginationQuerySchema.safeParse({ cursor: 'a'.repeat(MAX_CURSOR_LENGTH + 1) }).success).toBe(false)
 		expect(resolvePageLimit(undefined)).toBe(DEFAULT_PAGE_LIMIT)
 		expect(resolvePageLimit(15)).toBe(15)
 	})

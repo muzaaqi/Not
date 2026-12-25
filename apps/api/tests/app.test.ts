@@ -168,6 +168,7 @@ describe('app', () => {
 		expect(paths).toContain('/projects/{projectId}')
 		expect(paths).toContain('/projects/{projectId}/tasks')
 		expect(paths).toContain('/projects/{projectId}/tasks/reorder')
+		expect(paths).toContain('/tasks/active')
 		expect(paths).toContain('/tasks/{taskId}')
 		expect(paths).toContain('/tasks/{taskId}/move')
 		expect(paths).toContain('/tasks/{taskId}/duplicate')
@@ -179,8 +180,46 @@ describe('app', () => {
 		expect(paths).toContain('/notes/{noteId}/tasks')
 		expect(paths).toContain('/links')
 		expect(paths).toContain('/links/{linkId}')
+		const paginatedListPaths = [
+			'/projects',
+			'/projects/{projectId}/tasks',
+			'/tasks/active',
+			'/notes',
+			'/projects/{projectId}/notes',
+			'/tasks/{taskId}/notes',
+			'/notes/{noteId}/tasks',
+		]
+		for (const listPath of paginatedListPaths) {
+			const operation = spec.paths[listPath].get
+			expect(operation.parameters).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ name: 'limit', in: 'query' }),
+					expect.objectContaining({ name: 'cursor', in: 'query' }),
+				]),
+			)
+			const okSchema = operation.responses['200'].content['application/json'].schema
+			expect(okSchema.properties).toHaveProperty('items')
+			expect(okSchema.properties).toHaveProperty('next_cursor')
+		}
+		for (const noteListPath of ['/notes', '/projects/{projectId}/notes', '/tasks/{taskId}/notes']) {
+			const itemProps =
+				spec.paths[noteListPath].get.responses['200'].content['application/json'].schema.properties.items
+					.items.properties
+			expect(itemProps).toHaveProperty('body_preview')
+			expect(itemProps).not.toHaveProperty('body_markdown')
+		}
+		const noteDetailProps =
+			spec.paths['/notes/{noteId}'].get.responses['200'].content['application/json'].schema.properties
+		expect(noteDetailProps).toHaveProperty('body_markdown')
+		const activeTaskItemProps =
+			spec.paths['/tasks/active'].get.responses['200'].content['application/json'].schema.properties.items
+				.items.properties
+		expect(activeTaskItemProps).toHaveProperty('project_name')
+		expect(activeTaskItemProps).toHaveProperty('project_icon')
 		expect(spec.paths['/projects/{projectId}/tasks'].post.responses).toHaveProperty('409')
 		expect(spec.paths['/tasks/{taskId}/duplicate'].post.responses).toHaveProperty('409')
+		expect(spec.paths['/projects/{projectId}/notes'].post.responses).toHaveProperty('409')
+		expect(spec.paths['/tasks/{taskId}/notes'].post.responses).toHaveProperty('409')
 		expect(spec.paths['/notes/{noteId}'].patch.responses).toHaveProperty('409')
 		expect(spec.paths['/notes/{noteId}'].delete.responses).toHaveProperty('409')
 		expect(spec.paths['/notes/{noteId}/move'].post.responses).toHaveProperty('409')
