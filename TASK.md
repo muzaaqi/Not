@@ -60,8 +60,8 @@ Phase 0 and Phase 1 are the current focus.
 
 ## Phase 2: Notes and links
 
-- [ ] **Notes API** - `[MVP]` CRUD, pin (`pinned_at`), move between projects, version check (R4)
-- [ ] **Link table API** - `[MVP]` task-note links and backlinks in both directions (R5; same-project active trigger `enforce_task_note_link_same_project` already in DB)
+- [x] ~~Notes API~~ (2026-12-25) - `GET /notes` (global recent list, hides archived/deleted projects by default), `GET/POST /projects/:projectId/notes`, `GET/PATCH/DELETE /notes/:noteId`, `POST /notes/:noteId/move` (locks note `FOR UPDATE` and soft-deletes active links before moving); preserves `body_markdown` verbatim and `pinned_at` on repeat pin, atomic `expected_version` (`409`) (R4)
+- [x] ~~Link table API~~ (2026-12-25) - `GET /tasks/:taskId/notes`, `POST /tasks/:taskId/notes` (atomic create-note-from-task with task `FOR SHARE` lock), `GET /notes/:noteId/tasks`, `POST /links` (`409` cross-project and `23505` duplicate), `DELETE /links/:linkId?expected_version=` (R5)
 - [ ] **Markdown renderer with `mermaid` block builder** - `[MVP]` `flutter_markdown_plus`; unknown blocks fall back to code
 - [ ] **`DiagramView` with fallback** - `[MVP]` pinned `mermaid_flutter` `0.8.0`; show the code block and error on failure
 - [ ] **Editor: Read, Edit, Source modes** - `[MVP]` plain `TextField`; switching modes never changes content

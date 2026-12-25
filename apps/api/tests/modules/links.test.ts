@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { createApp } from '../../src/app'
 import { LinkNotFoundError, LinksService, toTaskNoteLink } from '../../src/modules/links/service'
 import { NoteNotFoundError } from '../../src/modules/notes/service'
 import { TaskNotFoundError } from '../../src/modules/tasks/service'
@@ -61,7 +62,11 @@ describe('LinksService', () => {
 
 	it('creates a link in the same project and rejects foreign, cross-project, and duplicate links', async () => {
 		const otherProjectNote = { ...baseNoteRow, id: OTHER_NOTE_ID, projectId: OTHER_PROJECT_ID }
-		const otherUserTask = { ...baseTaskRow, id: OTHER_TASK_ID, projectId: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0099' }
+		const otherUserTask = {
+			...baseTaskRow,
+			id: OTHER_TASK_ID,
+			projectId: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0099',
+		}
 		const fake = createNotesLinksFakeProvider({
 			projects: [
 				baseRow,
@@ -101,7 +106,11 @@ describe('LinksService', () => {
 		).rejects.toBeInstanceOf(TaskNotFoundError)
 
 		await expect(
-			LinksService.create(fake.db, { task_id: baseTaskRow.id, note_id: baseNoteRow.id }, { ...baseActor, userId: 'user-2' }),
+			LinksService.create(
+				fake.db,
+				{ task_id: baseTaskRow.id, note_id: baseNoteRow.id },
+				{ ...baseActor, userId: 'user-2' },
+			),
 		).rejects.toBeInstanceOf(TaskNotFoundError)
 	})
 
@@ -155,5 +164,120 @@ describe('LinksService', () => {
 		expect(deleted.id).toBe(baseLinkRow.id)
 		expect(deleted.version).toBe(2)
 		expect(fake.links[0]?.deletedAt).not.toBeNull()
+	})
+})
+
+describe('links routes', () => {
+	it('enforces 200/201, 401, 404, 409, 422, snake_case keys, and handle release across all 5 link routes', async () => {
+		const otherProjectNote = { ...baseNoteRow, id: OTHER_NOTE_ID, projectId: OTHER_PROJECT_ID }
+		const fake = createNotesLinksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Second' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow],
+			notes: [baseNoteRow, otherProjectNote],
+			links: [],
+		})
+		const ownerApp = createApp(fake.provider, { resolveActorOverride: async () => baseActor })
+		const foreignApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const anonymousApp = createApp(fake.provider, { resolveActorOverride: async () => null })
+
+		const routeRequests = [
+			() => new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`),
+			() =>
+				new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ title: 'From task' }),
+				}),
+			() => new Request(`http://localhost/notes/${baseNoteRow.id}/tasks`),
+			() =>
+				new Request('http://localhost/links', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ task_id: baseTaskRow.id, note_id: baseNoteRow.id }),
+				}),
+			() => new Request(`http://localhost/links/${baseLinkRow.id}?expected_version=1`, { method: 'DELETE' }),
+		]
+
+		for (const makeRequest of routeRequests) {
+			expect((await anonymousApp.handle(makeRequest())).status).toBe(401)
+			expect((await foreignApp.handle(makeRequest())).status).toBe(404)
+		}
+
+		expect((await ownerApp.handle(new Request('http://localhost/tasks/not-a-uuid/notes'))).status).toBe(422)
+		const createLinkResponse = await ownerApp.handle(
+			new Request('http://localhost/links', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ task_id: baseTaskRow.id, note_id: baseNoteRow.id }),
+			}),
+		)
+		const createdLink = await createLinkResponse.json()
+		expect(createLinkResponse.status).toBe(201)
+		for (const forbiddenKey of ['projectId', 'taskId', 'noteId', 'createdBy', 'createdAt', 'updatedAt']) {
+			expect(Object.keys(createdLink)).not.toContain(forbiddenKey)
+		}
+		expect(
+			(
+				await ownerApp.handle(
+					new Request('http://localhost/links', {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ task_id: baseTaskRow.id, note_id: baseNoteRow.id }),
+					}),
+				)
+			).status,
+		).toBe(409)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request('http://localhost/links', {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ task_id: baseTaskRow.id, note_id: otherProjectNote.id }),
+					}),
+				)
+			).status,
+		).toBe(409)
+
+		expect(
+			(await ownerApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`))).status,
+		).toBe(200)
+		expect(
+			(await ownerApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}/tasks`))).status,
+		).toBe(200)
+
+		const noteFromTaskResponse = await ownerApp.handle(
+			new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ title: 'Attached note', body_markdown: '  keep\n' }),
+			}),
+		)
+		expect(noteFromTaskResponse.status).toBe(201)
+		const noteFromTask = await noteFromTaskResponse.json()
+		expect(noteFromTask.note.body_markdown).toBe('  keep\n')
+		expect(noteFromTask.link.note_id).toBe(noteFromTask.note.id)
+
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/links/${createdLink.id}?expected_version=99`, { method: 'DELETE' }),
+				)
+			).status,
+		).toBe(409)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/links/${createdLink.id}?expected_version=1`, { method: 'DELETE' }),
+				)
+			).status,
+		).toBe(200)
+		expect(fake.counters.acquired).toBe(fake.counters.released)
 	})
 })

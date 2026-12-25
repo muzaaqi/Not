@@ -1,7 +1,7 @@
 import type { SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import type { Db, DbProvider } from '../src/db/client'
-import { notes, projectMembers, projects, taskNoteLinks, tasks } from '../src/db/schema'
+import { notes, projectMembers, taskNoteLinks, tasks } from '../src/db/schema'
 import {
 	baseRow,
 	baseTaskRow,
@@ -175,9 +175,7 @@ export function createNotesLinksFakeProvider(options: {
 			if (!hasActiveMember(projectIdParam, userIdParam, true)) return []
 			return storeMembers.filter(
 				(member) =>
-					member.projectId === projectIdParam &&
-					member.userId === userIdParam &&
-					member.deletedAt === null,
+					member.projectId === projectIdParam && member.userId === userIdParam && member.deletedAt === null,
 			)
 		}
 

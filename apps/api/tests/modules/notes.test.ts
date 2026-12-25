@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { createApp } from '../../src/app'
 import { NoteNotFoundError, NotesService, toNote } from '../../src/modules/notes/service'
 import { ProjectNotFoundError } from '../../src/modules/projects/access'
 import { ConflictError } from '../../src/utils/errors'
@@ -64,7 +65,11 @@ describe('NotesService', () => {
 		const withArchived = await NotesService.listGlobal(fake.db, 'user-1', {
 			includeArchivedProjects: true,
 		})
-		expect(withArchived.map((note) => note.id)).toEqual([pinnedNote.id, archivedProjectNote.id, baseNoteRow.id])
+		expect(withArchived.map((note) => note.id)).toEqual([
+			pinnedNote.id,
+			archivedProjectNote.id,
+			baseNoteRow.id,
+		])
 
 		expect(await NotesService.listGlobal(fake.db, 'user-2')).toEqual([])
 	})
@@ -186,5 +191,153 @@ describe('NotesService', () => {
 		expect(deleted.version).toBe(2)
 		expect(fake.notes[0]?.deletedAt).not.toBeNull()
 		expect(fake.links[0]?.deletedAt).not.toBeNull()
+	})
+})
+
+describe('notes routes', () => {
+	it('enforces 200/201, 401, 404, 409, 422, snake_case keys, and handle release across all 7 note routes', async () => {
+		const fake = createNotesLinksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			notes: [baseNoteRow],
+			links: [baseLinkRow],
+		})
+		const ownerApp = createApp(fake.provider, { resolveActorOverride: async () => baseActor })
+		const foreignApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const anonymousApp = createApp(fake.provider, { resolveActorOverride: async () => null })
+
+		const routeRequests = [
+			() => new Request('http://localhost/notes'),
+			() => new Request(`http://localhost/projects/${baseRow.id}/notes`),
+			() =>
+				new Request(`http://localhost/projects/${baseRow.id}/notes`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ title: 'Note' }),
+				}),
+			() => new Request(`http://localhost/notes/${baseNoteRow.id}`),
+			() =>
+				new Request(`http://localhost/notes/${baseNoteRow.id}`, {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ expected_version: 99, title: 'Foreign' }),
+				}),
+			() => new Request(`http://localhost/notes/${baseNoteRow.id}?expected_version=99`, { method: 'DELETE' }),
+			() =>
+				new Request(`http://localhost/notes/${baseNoteRow.id}/move`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ expected_version: 99, target_project_id: OTHER_PROJECT_ID }),
+				}),
+		]
+
+		for (const makeRequest of routeRequests) {
+			expect((await anonymousApp.handle(makeRequest())).status).toBe(401)
+		}
+		for (const makeRequest of routeRequests.slice(1)) {
+			expect((await foreignApp.handle(makeRequest())).status).toBe(404)
+		}
+
+		expect((await ownerApp.handle(new Request('http://localhost/notes'))).status).toBe(200)
+		expect((await ownerApp.handle(new Request(`http://localhost/projects/${baseRow.id}/notes`))).status).toBe(
+			200,
+		)
+		const createResponse = await ownerApp.handle(
+			new Request(`http://localhost/projects/${baseRow.id}/notes`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ title: 'Created', body_markdown: '  keep\n' }),
+			}),
+		)
+		const created = await createResponse.json()
+		expect(createResponse.status).toBe(201)
+		expect(created.body_markdown).toBe('  keep\n')
+		for (const forbiddenKey of [
+			'projectId',
+			'pinnedAt',
+			'createdBy',
+			'createdByLabel',
+			'createdAt',
+			'updatedAt',
+		]) {
+			expect(Object.keys(created)).not.toContain(forbiddenKey)
+		}
+
+		expect((await ownerApp.handle(new Request(`http://localhost/notes/${created.id}`))).status).toBe(200)
+		expect((await ownerApp.handle(new Request('http://localhost/notes/not-a-uuid'))).status).toBe(422)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/notes/${created.id}`, {
+						method: 'PATCH',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 1 }),
+					}),
+				)
+			).status,
+		).toBe(422)
+
+		const patchResponse = await ownerApp.handle(
+			new Request(`http://localhost/notes/${created.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 1, title: 'Updated' }),
+			}),
+		)
+		expect(patchResponse.status).toBe(200)
+		expect((await patchResponse.json()).version).toBe(2)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/notes/${created.id}`, {
+						method: 'PATCH',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 1, title: 'Stale' }),
+					}),
+				)
+			).status,
+		).toBe(409)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/notes/${created.id}?expected_version=99`, { method: 'DELETE' }),
+				)
+			).status,
+		).toBe(409)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/notes/${created.id}/move`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 99, target_project_id: OTHER_PROJECT_ID }),
+					}),
+				)
+			).status,
+		).toBe(409)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/notes/${baseNoteRow.id}/move`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 1, target_project_id: OTHER_PROJECT_ID }),
+					}),
+				)
+			).status,
+		).toBe(200)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/notes/${created.id}?expected_version=2`, { method: 'DELETE' }),
+				)
+			).status,
+		).toBe(200)
+		expect(fake.counters.acquired).toBe(fake.counters.released)
 	})
 })
