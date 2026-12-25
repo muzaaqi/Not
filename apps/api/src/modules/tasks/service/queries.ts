@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, type SQL } from 'drizzle-orm'
 import type { Db } from '../../../db/client'
 import { projectMembers, projects, tasks } from '../../../db/schema'
 import { formatPgTimestampCursorSql, paginateRows, resolvePageLimit } from '../../../utils/pagination'
@@ -63,8 +63,10 @@ export const taskQueries = {
 		projectId: string,
 		filters: {
 			status?: TaskStatus
+			excludeStatus?: TaskStatus
 			parentId?: string
 			includeSubtasks?: boolean
+			onlySubtasks?: boolean
 			cursor?: string
 			limit?: number
 		} = {},
@@ -74,9 +76,13 @@ export const taskQueries = {
 		const conditions: SQL[] = [eq(tasks.projectId, projectId), isNull(tasks.deletedAt)]
 		if (filters.status !== undefined) {
 			conditions.push(eq(tasks.status, filters.status))
+		} else if (filters.excludeStatus !== undefined) {
+			conditions.push(ne(tasks.status, filters.excludeStatus))
 		}
 		if (filters.parentId !== undefined) {
 			conditions.push(eq(tasks.parentId, filters.parentId))
+		} else if (filters.onlySubtasks) {
+			conditions.push(isNotNull(tasks.parentId))
 		} else if (!filters.includeSubtasks) {
 			conditions.push(isNull(tasks.parentId))
 		}
@@ -93,6 +99,40 @@ export const taskQueries = {
 			.orderBy(asc(tasks.position), asc(tasks.createdAt), asc(tasks.id))
 			.limit(limit + 1)
 		return paginateRows(rows, limit, toTask, encodeTaskPositionCursor)
+	},
+
+	countByStatus: async (
+		db: Db,
+		userId: string,
+		projectId: string,
+	): Promise<{ todo: number; doing: number; done: number; open_subtasks: number }> => {
+		await assertProjectMember(db, userId, projectId)
+		const statusRows = await db
+			.select({ status: tasks.status, total: count() })
+			.from(tasks)
+			.where(and(eq(tasks.projectId, projectId), isNull(tasks.deletedAt), isNull(tasks.parentId)))
+			.groupBy(tasks.status)
+		const [subtaskRow] = await db
+			.select({ total: count() })
+			.from(tasks)
+			.where(
+				and(
+					eq(tasks.projectId, projectId),
+					isNull(tasks.deletedAt),
+					isNotNull(tasks.parentId),
+					ne(tasks.status, 'done'),
+				),
+			)
+		const counts = {
+			todo: 0,
+			doing: 0,
+			done: 0,
+			open_subtasks: Number(subtaskRow?.total ?? 0),
+		}
+		for (const row of statusRows) {
+			counts[row.status] = Number(row.total)
+		}
+		return counts
 	},
 
 	listActive: async (
