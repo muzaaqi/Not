@@ -140,12 +140,7 @@ export const ProjectsService = {
 		})
 	},
 
-	update: async (
-		db: Db,
-		userId: string,
-		projectId: string,
-		body: UpdateProjectBody,
-	): Promise<Project> => {
+	update: async (db: Db, userId: string, projectId: string, body: UpdateProjectBody): Promise<Project> => {
 		const existing = await requireMemberProject(db, userId, projectId)
 		if (existing.isInbox && body.archived === true) {
 			throw new ConflictError('Cannot archive the General project')
@@ -213,7 +208,7 @@ export const ProjectsService = {
 					version: projects.version,
 				})
 
-			if (!deleted || !deleted.deletedAt) throw new ConflictError('Version conflict')
+			if (!deleted?.deletedAt) throw new ConflictError('Version conflict')
 
 			await transaction
 				.update(projectMembers)

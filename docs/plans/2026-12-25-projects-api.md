@@ -13,6 +13,7 @@
 ## Scope Note
 
 The quoted Phase 1 backlog covers three independent backend deliverables plus parallel mobile/infra work. Per `writing-plans` scope rules, this plan focuses on **Plan 1 (`feat/projects-api`): Optimistic Concurrency + Complete Projects API**. Follow-up plans will cover:
+
 1. **Plan 2 (`feat/tasks-api`):** Tasks CRUD, status transitions, 2-level subtasks, move project, duplicate, and gap-based reorder (`position` step 1024).
 2. **Plan 3 (`feat/api-client-dart`):** Generated Dart client in `packages/api-client-dart` once `projects` and `tasks` contracts are committed.
 
@@ -42,6 +43,7 @@ The quoted Phase 1 backlog covers three independent backend deliverables plus pa
 ### Task 1: Shared HTTP Errors and `withAuthenticatedDb` Helper
 
 **Files:**
+
 - Create: `apps/api/src/utils/errors.ts`
 - Modify: `apps/api/src/middleware/auth.ts`
 - Modify: `apps/api/src/modules/projects/access.ts`
@@ -50,6 +52,7 @@ The quoted Phase 1 backlog covers three independent backend deliverables plus pa
 - Test: `apps/api/tests/app.test.ts`
 
 **Interfaces:**
+
 - Produces (`apps/api/src/utils/errors.ts`):
   - `export class HttpError extends Error { readonly status: number; constructor(status: number, message: string, name: string) }`
   - `export class ConflictError extends HttpError { constructor(message?: string) }` (status `409`, default `'Conflict'`)
@@ -91,10 +94,12 @@ git commit -m "refactor(api): extract shared HTTP errors and authenticated DB he
 ### Task 2: Projects Request and Response Schemas
 
 **Files:**
+
 - Modify: `apps/api/src/modules/projects/model.ts`
 - Create: `apps/api/tests/modules/projects-model.test.ts`
 
 **Interfaces:**
+
 - Produces (`apps/api/src/modules/projects/model.ts`):
   - `ListProjectsQuerySchema`: `{ include_archived: z.enum(['true', 'false']).transform((v) => v === 'true').optional() }` (with OpenAPI-safe input type)
   - `UpdateProjectBodySchema`: `{ expected_version: z.number().int().min(1), name?: trimmed 1..120, icon?: trimmed 1..32 | null, pinned?: boolean, archived?: boolean }` with `.refine(...)` requiring at least one of `name`, `icon`, `pinned`, or `archived` to be defined
@@ -105,6 +110,7 @@ git commit -m "refactor(api): extract shared HTTP errors and authenticated DB he
 - [ ] **Step 1: Write the failing schema tests in `apps/api/tests/modules/projects-model.test.ts`**
 
 Test cases:
+
 - `UpdateProjectBodySchema` accepts valid `rename`, `icon` (string or `null`), `pinned`, and `archived` payloads with `expected_version >= 1`.
 - `UpdateProjectBodySchema` rejects missing `expected_version`, `expected_version: 0`, empty object with only `expected_version`, and whitespace-only `name` or `icon`.
 - `DeleteProjectQuerySchema` coerces `'3'` -> `3` and rejects `'0'`, `'-1'`, `'abc'`.
@@ -136,11 +142,13 @@ git commit -m "feat(projects): add update, delete, and list query Zod schemas"
 ### Task 3: Projects Service (`list` Archive Filter & Ordering, `update`, `remove`)
 
 **Files:**
+
 - Modify: `apps/api/src/modules/projects/service.ts`
 - Modify: `apps/api/tests/helpers.ts`
 - Modify: `apps/api/tests/modules/projects.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ConflictError`, `ProjectNotFoundError`, `UpdateProjectBody`, `DeletedProject`
 - Produces (`apps/api/src/modules/projects/service.ts`):
   - `ProjectsService.list(db: Db, userId: string, options?: { includeArchived?: boolean }): Promise<Project[]>`
@@ -152,10 +160,12 @@ git commit -m "feat(projects): add update, delete, and list query Zod schemas"
 - [ ] **Step 1: Extend `fakeProvider` in `apps/api/tests/helpers.ts` and write failing service tests**
 
 Update `fakeProvider` so its in-memory rows support:
+
 - `archivedAt` filtering when `includeArchived` is false vs true, and ordering (`isInbox DESC`, `pinnedAt DESC NULLS LAST`, `updatedAt DESC`).
 - `db.update(table).set(values).where(condition).returning(...)` honoring `id`, `deletedAt IS NULL`, `isInbox`, and `version = expectedVersion` checks so concurrent/stale updates return `[]` while valid updates mutate and return the updated row.
 
 Add unit tests in `apps/api/tests/modules/projects.test.ts` for:
+
 - `list` hides archived projects by default, includes them when `includeArchived: true`, and orders `General` first, then pinned, then most recently updated.
 - `getById` still returns an archived project for a member.
 - `update` renames, updates `icon` (including clearing to `null`), pins (`pinned_at` ISO string), unpins (`pinned_at: null`), archives (`archived_at` ISO string), unarchives (`archived_at: null`), and increments `version`.
@@ -172,6 +182,7 @@ Expected: FAIL (`ProjectsService.update` / `ProjectsService.remove` undefined).
 - [ ] **Step 3: Implement `list` options, `update`, and `remove` in `apps/api/src/modules/projects/service.ts`**
 
 Implementation rules:
+
 - `list`: add `isNull(projects.archivedAt)` when `!options?.includeArchived`, and `.orderBy(desc(projects.isInbox), sql`${projects.pinnedAt} DESC NULLS LAST`, desc(projects.updatedAt))`.
 - `update`:
   1. Check membership and `isInbox` in one query (`innerJoin(projectMembers, ...)` where `userId`, `projectId`, `projectMembers.deletedAt IS NULL`, `projects.deletedAt IS NULL`); throw `ProjectNotFoundError` if missing.
@@ -205,12 +216,14 @@ git commit -m "feat(projects): implement optimistic concurrency, update, and sof
 ### Task 4: Projects Routes, OpenAPI Export, Quality Gates, and `TASK.md`
 
 **Files:**
+
 - Modify: `apps/api/src/modules/projects/index.ts`
 - Modify: `apps/api/tests/modules/projects.test.ts`
 - Modify: `packages/api-spec/openapi.json` (generated via `mise run api:spec`)
 - Modify: `TASK.md`
 
 **Interfaces:**
+
 - HTTP routes in `apps/api/src/modules/projects/index.ts`:
   - `GET /projects` (`query: ListProjectsQuerySchema`, responses `200`, `401`, `422`)
   - `GET /projects/:projectId` (`params: ProjectParamsSchema`, responses `200`, `401`, `404`, `422`)
@@ -221,6 +234,7 @@ git commit -m "feat(projects): implement optimistic concurrency, update, and sof
 - [ ] **Step 1: Write failing route integration tests in `apps/api/tests/modules/projects.test.ts`**
 
 Test HTTP status codes, JSON shapes, and DB handle release for:
+
 - `GET /projects` (default hides archived) and `GET /projects?include_archived=true` (returns archived).
 - `PATCH /projects/:projectId` -> `200` on valid update, `422` on empty patch or whitespace name (Review Focus #3), `404` on foreign project even with stale `expected_version` (Review Focus #1), `409` on stale `expected_version` (Review Focus #5) and archiving `General` (Review Focus #2).
 - `DELETE /projects/:projectId?expected_version=...` -> `200` with `{ id, deleted_at, version }`, `422` when `expected_version` missing/invalid, `404` on foreign project, `409` on `General` or stale `expected_version`.
@@ -242,6 +256,7 @@ Update `TASK.md`: mark `Optimistic concurrency` and `Projects API` as done with 
 - [ ] **Step 5: Run all quality gates**
 
 Run:
+
 1. `bun run lint`
 2. `bun run --cwd apps/api typecheck && bun run --cwd apps/web typecheck && bun run --cwd apps/desktop typecheck && bun run --cwd packages/ui typecheck`
 3. `bun run --cwd apps/api test`

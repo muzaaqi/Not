@@ -167,6 +167,14 @@ describe('app', () => {
 		expect(paths).toContain('/projects')
 		expect(paths).toContain('/projects/{projectId}')
 		expect(paths.some((path) => path.startsWith('/api/auth'))).toBe(false)
+		expect(spec.paths['/projects'].get.parameters).toEqual(
+			expect.arrayContaining([expect.objectContaining({ name: 'include_archived', in: 'query' })]),
+		)
+		expect(spec.paths['/projects/{projectId}'].patch.responses).toHaveProperty('409')
+		expect(spec.paths['/projects/{projectId}'].delete.responses).toHaveProperty('409')
+		expect(spec.paths['/projects/{projectId}'].delete.parameters).toEqual(
+			expect.arrayContaining([expect.objectContaining({ name: 'expected_version', in: 'query' })]),
+		)
 		expect(serialized).toContain('created_at')
 		expect(serialized).not.toContain('createdAt')
 		expect(serialized).not.toContain('*ApiAuth*')

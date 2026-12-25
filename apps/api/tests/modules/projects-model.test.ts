@@ -43,8 +43,10 @@ describe('projects schemas', () => {
 
 	it('parses ListProjectsQuerySchema include_archived flag strictly', () => {
 		expect(ListProjectsQuerySchema.parse({})).toEqual({})
-		expect(ListProjectsQuerySchema.parse({ include_archived: 'true' })).toEqual({ include_archived: true })
-		expect(ListProjectsQuerySchema.parse({ include_archived: 'false' })).toEqual({ include_archived: false })
+		expect(ListProjectsQuerySchema.parse({ include_archived: 'true' })).toEqual({ include_archived: 'true' })
+		expect(ListProjectsQuerySchema.parse({ include_archived: 'false' })).toEqual({
+			include_archived: 'false',
+		})
 		expect(ListProjectsQuerySchema.safeParse({ include_archived: 'invalid' }).success).toBe(false)
 	})
 })

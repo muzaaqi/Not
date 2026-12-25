@@ -1,4 +1,5 @@
 import { z } from 'zod'
+
 export { ErrorResponseSchema } from '../../utils/errors'
 
 export const ProjectSchema = z.object({
@@ -20,10 +21,7 @@ export const ProjectParamsSchema = z.object({
 })
 
 export const ListProjectsQuerySchema = z.object({
-	include_archived: z
-		.enum(['true', 'false'])
-		.transform((value) => value === 'true')
-		.optional(),
+	include_archived: z.enum(['true', 'false']).optional(),
 })
 
 export const CreateProjectBodySchema = z.object({

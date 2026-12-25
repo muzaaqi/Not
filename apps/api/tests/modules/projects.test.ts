@@ -140,6 +140,154 @@ describe('projects routes', () => {
 			expect(response.status).toBe(422)
 		}
 	})
+
+	it('filters archived projects on GET /projects unless include_archived=true', async () => {
+		const archivedRow = {
+			...baseRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0099',
+			name: 'Archived',
+			archivedAt: new Date('2026-12-22T10:00:00.000Z'),
+		}
+		const { provider } = fakeProvider(
+			[baseRow, archivedRow],
+			[
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: archivedRow.id, userId: 'user-1', role: 'owner' },
+			],
+		)
+		const app = createApp(provider, { resolveActorOverride: async () => baseActor })
+
+		const defaultResponse = await app.handle(new Request('http://localhost/projects'))
+		expect(defaultResponse.status).toBe(200)
+		expect((await defaultResponse.json()).map((project: { id: string }) => project.id)).toEqual([baseRow.id])
+
+		const allResponse = await app.handle(new Request('http://localhost/projects?include_archived=true'))
+		expect(allResponse.status).toBe(200)
+		expect((await allResponse.json()).map((project: { id: string }) => project.id)).toHaveLength(2)
+
+		const invalidResponse = await app.handle(new Request('http://localhost/projects?include_archived=maybe'))
+		expect(invalidResponse.status).toBe(422)
+	})
+
+	it('updates a project on PATCH /projects/:projectId and enforces 422, 404, and 409', async () => {
+		const inboxRow = {
+			...baseRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0088',
+			name: 'General',
+			isInbox: true,
+		}
+		const { provider, counters } = fakeProvider(
+			[baseRow, inboxRow],
+			[
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: inboxRow.id, userId: 'user-1', role: 'owner' },
+			],
+		)
+		const app = createApp(provider, { resolveActorOverride: async () => baseActor })
+
+		const updatedResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 3, name: 'Jaringan Komputer', pinned: true }),
+			}),
+		)
+		const updatedBody = await updatedResponse.json()
+		expect(updatedResponse.status).toBe(200)
+		expect(updatedBody.name).toBe('Jaringan Komputer')
+		expect(updatedBody.pinned_at).not.toBeNull()
+		expect(updatedBody.version).toBe(4)
+
+		const emptyPatchResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 4 }),
+			}),
+		)
+		expect(emptyPatchResponse.status).toBe(422)
+
+		const staleResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 3, name: 'Stale' }),
+			}),
+		)
+		expect(staleResponse.status).toBe(409)
+
+		const archiveGeneralResponse = await app.handle(
+			new Request(`http://localhost/projects/${inboxRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 3, archived: true }),
+			}),
+		)
+		expect(archiveGeneralResponse.status).toBe(409)
+
+		const foreignApp = createApp(provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const foreignResponse = await foreignApp.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 99, name: 'Foreign' }),
+			}),
+		)
+		expect(foreignResponse.status).toBe(404)
+		expect(counters.acquired).toBe(counters.released)
+	})
+
+	it('soft-deletes a project on DELETE /projects/:projectId and enforces 422, 404, and 409', async () => {
+		const inboxRow = {
+			...baseRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0077',
+			name: 'General',
+			isInbox: true,
+		}
+		const { provider, counters } = fakeProvider(
+			[baseRow, inboxRow],
+			[
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: inboxRow.id, userId: 'user-1', role: 'owner' },
+			],
+		)
+		const app = createApp(provider, { resolveActorOverride: async () => baseActor })
+
+		const missingVersion = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, { method: 'DELETE' }),
+		)
+		expect(missingVersion.status).toBe(422)
+
+		const deleteGeneral = await app.handle(
+			new Request(`http://localhost/projects/${inboxRow.id}?expected_version=3`, { method: 'DELETE' }),
+		)
+		expect(deleteGeneral.status).toBe(409)
+
+		const staleDelete = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}?expected_version=2`, { method: 'DELETE' }),
+		)
+		expect(staleDelete.status).toBe(409)
+
+		const foreignApp = createApp(provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const foreignDelete = await foreignApp.handle(
+			new Request(`http://localhost/projects/${baseRow.id}?expected_version=99`, { method: 'DELETE' }),
+		)
+		expect(foreignDelete.status).toBe(404)
+
+		const deletedResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}?expected_version=3`, { method: 'DELETE' }),
+		)
+		const deletedBody = await deletedResponse.json()
+		expect(deletedResponse.status).toBe(200)
+		expect(deletedBody.id).toBe(baseRow.id)
+		expect(deletedBody.version).toBe(4)
+		expect(Number.isNaN(Date.parse(deletedBody.deleted_at))).toBe(false)
+		expect(counters.acquired).toBe(counters.released)
+	})
 })
 
 describe('ProjectsService', () => {
