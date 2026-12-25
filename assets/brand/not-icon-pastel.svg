@@ -1,0 +1,7 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <title>Not</title>
+  <rect width="1024" height="1024" rx="224" fill="#C8D3EA"/>
+  <rect x="256" y="248" width="126" height="528" rx="63" fill="#162235"/>
+  <rect x="642" y="248" width="126" height="528" rx="63" fill="#162235"/>
+  <path d="M319 250 C348 250 374 264 391 288 L748 706 C766 729 750 776 705 776 C676 776 650 762 633 738 L276 320 C258 297 274 250 319 250 Z" fill="#3A5A8C" fill-opacity="0.88"/>
+</svg>
