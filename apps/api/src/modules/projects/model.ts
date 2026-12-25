@@ -19,10 +19,48 @@ export const ProjectParamsSchema = z.object({
 	projectId: z.uuid(),
 })
 
+export const ListProjectsQuerySchema = z.object({
+	include_archived: z
+		.enum(['true', 'false'])
+		.transform((value) => value === 'true')
+		.optional(),
+})
+
 export const CreateProjectBodySchema = z.object({
 	name: z.string().trim().min(1).max(120),
 	icon: z.string().trim().min(1).max(32).nullable().optional(),
 })
 
+export const UpdateProjectBodySchema = z
+	.object({
+		expected_version: z.number().int().min(1),
+		name: z.string().trim().min(1).max(120).optional(),
+		icon: z.string().trim().min(1).max(32).nullable().optional(),
+		pinned: z.boolean().optional(),
+		archived: z.boolean().optional(),
+	})
+	.refine(
+		(value) =>
+			value.name !== undefined ||
+			value.icon !== undefined ||
+			value.pinned !== undefined ||
+			value.archived !== undefined,
+		{ message: 'At least one field must be provided for update' },
+	)
+
+export const DeleteProjectQuerySchema = z.object({
+	expected_version: z.coerce.number().int().min(1),
+})
+
+export const DeletedProjectSchema = z.object({
+	id: z.uuid(),
+	deleted_at: z.iso.datetime(),
+	version: z.number().int(),
+})
+
 export type Project = z.infer<typeof ProjectSchema>
+export type ListProjectsQuery = z.infer<typeof ListProjectsQuerySchema>
 export type CreateProjectBody = z.infer<typeof CreateProjectBodySchema>
+export type UpdateProjectBody = z.infer<typeof UpdateProjectBodySchema>
+export type DeleteProjectQuery = z.infer<typeof DeleteProjectQuerySchema>
+export type DeletedProject = z.infer<typeof DeletedProjectSchema>
