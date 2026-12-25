@@ -1,0 +1,147 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f8b9d082-3037-433d-9350-c4437c3a8a31",
+  "prevIds": [
+    "75996cf1-27a9-438f-a455-2f29cd2da08a"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_note_links"
+      ],
+      "writes": [
+        "s|fk|public.task_note_links.task_note_links_task_same_project_fkey",
+        "n|fk|public.task_note_links.task_note_links_task_same_project_fkey",
+        "e|fk|public.task_note_links.task_note_links_task_same_project_fkey",
+        "n|con|public.task_note_links.task_note_links_task_same_project_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_note_links",
+        "n|sch|public",
+        "e|col|public.task_note_links.task_id",
+        "e|col|public.task_note_links.project_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_note_links"
+      ],
+      "writes": [
+        "s|fk|public.task_note_links.task_note_links_note_same_project_fkey",
+        "n|fk|public.task_note_links.task_note_links_note_same_project_fkey",
+        "e|fk|public.task_note_links.task_note_links_note_same_project_fkey",
+        "n|con|public.task_note_links.task_note_links_note_same_project_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_note_links",
+        "n|sch|public",
+        "e|col|public.task_note_links.note_id",
+        "e|col|public.task_note_links.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_note_links"
+      ],
+      "writes": [
+        "s|fk|public.task_note_links.task_note_links_task_id_tasks_id_fkey",
+        "n|fk|public.task_note_links.task_note_links_task_id_tasks_id_fkey",
+        "e|fk|public.task_note_links.task_note_links_task_id_tasks_id_fkey",
+        "n|con|public.task_note_links.task_note_links_task_id_tasks_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_note_links",
+        "n|sch|public",
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|col|public.task_note_links.task_id",
+        "n|col|public.tasks.id",
+        "e|uniqueness|public.tasks.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_note_links"
+      ],
+      "writes": [
+        "s|fk|public.task_note_links.task_note_links_note_id_notes_id_fkey",
+        "n|fk|public.task_note_links.task_note_links_note_id_notes_id_fkey",
+        "e|fk|public.task_note_links.task_note_links_note_id_notes_id_fkey",
+        "n|con|public.task_note_links.task_note_links_note_id_notes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_note_links",
+        "n|sch|public",
+        "n|tbl|public.notes",
+        "n|sch|public",
+        "n|col|public.task_note_links.note_id",
+        "n|col|public.notes.id",
+        "e|uniqueness|public.notes.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_note_links",
+        "name": "task_note_links_task_id_tasks_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "task_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tasks",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_note_links",
+        "name": "task_note_links_note_id_notes_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "note_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "notes",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"task_note_links\",\"task_note_links_task_same_project_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"task_note_links\",\"task_note_links_note_same_project_fkey\"]"
+    }
+  ]
+}

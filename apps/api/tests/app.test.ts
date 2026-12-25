@@ -166,6 +166,13 @@ describe('app', () => {
 
 		expect(paths).toContain('/projects')
 		expect(paths).toContain('/projects/{projectId}')
+		expect(paths).toContain('/projects/{projectId}/tasks')
+		expect(paths).toContain('/projects/{projectId}/tasks/reorder')
+		expect(paths).toContain('/tasks/{taskId}')
+		expect(paths).toContain('/tasks/{taskId}/move')
+		expect(paths).toContain('/tasks/{taskId}/duplicate')
+		expect(spec.paths['/projects/{projectId}/tasks'].post.responses).toHaveProperty('409')
+		expect(spec.paths['/tasks/{taskId}/duplicate'].post.responses).toHaveProperty('409')
 		expect(paths.some((path) => path.startsWith('/api/auth'))).toBe(false)
 		expect(spec.paths['/projects'].get.parameters).toEqual(
 			expect.arrayContaining([expect.objectContaining({ name: 'include_archived', in: 'query' })]),

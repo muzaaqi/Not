@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, foreignKey, index, snakeCase, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { check, index, snakeCase, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { baseColumns } from './base'
 import { notes } from './notes'
 import { projects } from './projects'
@@ -12,20 +12,14 @@ export const taskNoteLinks = snakeCase.table(
 		projectId: uuid()
 			.notNull()
 			.references(() => projects.id),
-		taskId: uuid().notNull(),
-		noteId: uuid().notNull(),
+		taskId: uuid()
+			.notNull()
+			.references(() => tasks.id),
+		noteId: uuid()
+			.notNull()
+			.references(() => notes.id),
 	},
 	(table) => [
-		foreignKey({
-			name: 'task_note_links_task_same_project_fkey',
-			columns: [table.taskId, table.projectId],
-			foreignColumns: [tasks.id, tasks.projectId],
-		}),
-		foreignKey({
-			name: 'task_note_links_note_same_project_fkey',
-			columns: [table.noteId, table.projectId],
-			foreignColumns: [notes.id, notes.projectId],
-		}),
 		uniqueIndex('task_note_links_active_unique')
 			.on(table.taskId, table.noteId)
 			.where(sql`${table.deletedAt} IS NULL`),
