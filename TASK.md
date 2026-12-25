@@ -49,7 +49,7 @@ Phase 0 and Phase 1 are the current focus.
 - [x] ~~Active tasks endpoint (`GET /tasks/active`)~~ (2026-12-25) - cross-project paginated list of `doing` tasks across active non-archived projects with `project_name` and `project_icon` (R7; `tasks_active_idx` already in DB)
 - [x] ~~Harden remaining write TOCTOU~~ (2026-12-25) - applied in-transaction `FOR SHARE`/`FOR UPDATE` membership and active/unarchived-project checks across `ProjectsService` and `TasksService` to match `NotesService` and `LinksService`
 - [ ] **Verify live PG trigger races and Worker memory** - `[MVP]` live rollback-safe checks passed for keyset pagination (`NULLS LAST`), `left(body_markdown, 240)`, row-locking SQL, and `P0001` wrapping on Neon `dev`; still pending: concurrent multi-connection race test and local Wrangler peak memory check
-- [ ] **OpenAPI export and Dart client** - `[MVP]` finalized spec committed and CI drift check active (R8); generate `packages/api-client-dart`
+- [x] ~~OpenAPI export and Dart client~~ (2026-12-25) - finalized spec committed and CI drift check active (R8); generated standalone Dio + plain-DTO Dart client in `packages/api-client-dart` via `swagger_parser` (wired into `apps/mobile` and `mise run gen`)
 
 ### Mobile (Flutter, Android)
 
