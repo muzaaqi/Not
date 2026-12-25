@@ -1,0 +1,85 @@
+import { z } from 'zod'
+import { UnprocessableError } from './errors'
+
+export const DEFAULT_PAGE_LIMIT = 30
+export const MAX_PAGE_LIMIT = 100
+export const MAX_CURSOR_LENGTH = 512
+
+const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/
+const textEncoder = new TextEncoder()
+const textDecoder = new TextDecoder('utf-8', { fatal: true })
+
+export const PaginationQuerySchema = z.object({
+	limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).optional(),
+	cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
+})
+
+export function paginatedResponseSchema<ItemSchema extends z.ZodTypeAny>(itemSchema: ItemSchema) {
+	return z.object({
+		items: z.array(itemSchema),
+		next_cursor: z.string().nullable(),
+	})
+}
+
+export function resolvePageLimit(limit?: number): number {
+	return limit ?? DEFAULT_PAGE_LIMIT
+}
+
+export function encodeCursor(payload: Record<string, string | number | boolean | null>): string {
+	const bytes = textEncoder.encode(JSON.stringify(payload))
+	let binary = ''
+	for (const byte of bytes) {
+		binary += String.fromCharCode(byte)
+	}
+	return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+
+export function decodeCursor<CursorSchema extends z.ZodTypeAny>(
+	raw: string,
+	schema: CursorSchema,
+): z.infer<CursorSchema> {
+	if (raw.length === 0 || raw.length > MAX_CURSOR_LENGTH || !BASE64URL_PATTERN.test(raw)) {
+		throw new UnprocessableError('Invalid cursor')
+	}
+	const remainder = raw.length % 4
+	if (remainder === 1) {
+		throw new UnprocessableError('Invalid cursor')
+	}
+	const padding = remainder === 0 ? '' : '='.repeat(4 - remainder)
+	const base64 = raw.replaceAll('-', '+').replaceAll('_', '/') + padding
+
+	let parsed: unknown
+	try {
+		const binary = atob(base64)
+		const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
+		parsed = JSON.parse(textDecoder.decode(bytes))
+	} catch {
+		throw new UnprocessableError('Invalid cursor')
+	}
+
+	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+		throw new UnprocessableError('Invalid cursor')
+	}
+
+	const result = schema.safeParse(parsed)
+	if (!result.success) {
+		throw new UnprocessableError('Invalid cursor')
+	}
+	return result.data
+}
+
+export function slicePage<Item>(
+	rows: Item[],
+	limit: number,
+	buildCursor: (lastItem: Item) => string,
+): { items: Item[]; next_cursor: string | null } {
+	if (rows.length <= limit) {
+		return { items: rows, next_cursor: null }
+	}
+	const items = rows.slice(0, limit)
+	const lastItem = items[items.length - 1]
+	return {
+		items,
+		next_cursor: lastItem === undefined ? null : buildCursor(lastItem),
+	}
+}

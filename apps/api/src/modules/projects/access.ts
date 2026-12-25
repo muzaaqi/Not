@@ -1,12 +1,13 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
-import { HttpError } from '../../utils/errors'
+import { ConflictError, HttpError } from '../../utils/errors'
 
 export type ProjectMemberRow = {
 	projectId: string
 	userId: string
 	role: 'owner' | 'editor' | 'viewer'
+	archivedAt: Date | null
 }
 
 export class ProjectNotFoundError extends HttpError {
@@ -15,17 +16,25 @@ export class ProjectNotFoundError extends HttpError {
 	}
 }
 
+export class ProjectArchivedError extends ConflictError {
+	constructor(message = 'Archived project is read-only; unarchive it first') {
+		super(message)
+		this.name = 'ProjectArchivedError'
+	}
+}
+
 export async function assertProjectMember(
 	db: Db,
 	userId: string,
 	projectId: string,
-	options: { lock?: 'share' | 'update' } = {},
+	options: { lock?: 'share' | 'update'; requireUnarchived?: boolean } = {},
 ): Promise<ProjectMemberRow> {
 	const baseQuery = db
 		.select({
 			projectId: projectMembers.projectId,
 			userId: projectMembers.userId,
 			role: projectMembers.role,
+			archivedAt: projects.archivedAt,
 		})
 		.from(projectMembers)
 		.innerJoin(projects, eq(projectMembers.projectId, projects.id))
@@ -45,5 +54,8 @@ export async function assertProjectMember(
 
 	const membership = rows[0]
 	if (!membership) throw new ProjectNotFoundError()
+	if (options.requireUnarchived && membership.archivedAt !== null) {
+		throw new ProjectArchivedError()
+	}
 	return membership
 }
