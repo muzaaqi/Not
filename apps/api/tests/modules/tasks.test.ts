@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { createApp } from '../../src/app'
 import { ProjectNotFoundError } from '../../src/modules/projects/access'
 import { POSITION_STEP, TaskNotFoundError, TasksService, toTask } from '../../src/modules/tasks/service'
 import { ConflictError, UnprocessableError } from '../../src/utils/errors'
@@ -100,13 +101,7 @@ describe('TasksService CRUD', () => {
 		})
 
 		const agentActor = { userId: 'user-1', kind: 'agent' as const, apiKeyId: 'key-1', label: 'claude' }
-		const created = await TasksService.create(
-			db,
-			'user-1',
-			baseRow.id,
-			{ title: 'Next task' },
-			agentActor,
-		)
+		const created = await TasksService.create(db, 'user-1', baseRow.id, { title: 'Next task' }, agentActor)
 		expect(created.position).toBe(baseTaskRow.position + POSITION_STEP)
 		expect(created.created_by).toBe('agent')
 		expect(created.created_by_label).toBe('claude')
@@ -272,7 +267,13 @@ describe('TasksService move, duplicate, and reorder', () => {
 	})
 
 	it('duplicates a task and its active subtasks without copying links', async () => {
-		const subtask = { ...baseTaskRow, id: SUBTASK_ID, parentId: baseTaskRow.id, title: 'Step 1', position: 1024 }
+		const subtask = {
+			...baseTaskRow,
+			id: SUBTASK_ID,
+			parentId: baseTaskRow.id,
+			title: 'Step 1',
+			position: 1024,
+		}
 		const fake = createTasksFakeProvider({
 			tasks: [baseTaskRow, subtask],
 			links: [makeLink(baseTaskRow.id)],
@@ -343,5 +344,106 @@ describe('TasksService move, duplicate, and reorder', () => {
 				items: [{ id: baseTaskRow.id, expected_version: 2 }],
 			}),
 		).rejects.toBeInstanceOf(ProjectNotFoundError)
+	})
+})
+
+describe('tasks routes', () => {
+	it('serves CRUD, move, duplicate, and reorder routes with proper status codes and handle release', async () => {
+		const fake = createTasksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow],
+			links: [makeLink(baseTaskRow.id)],
+		})
+		const app = createApp(fake.provider, { resolveActorOverride: async () => baseActor })
+
+		const unauthApp = createApp(fake.provider, { resolveActorOverride: async () => null })
+		const unauthResponse = await unauthApp.handle(
+			new Request(`http://localhost/projects/${baseRow.id}/tasks`),
+		)
+		expect(unauthResponse.status).toBe(401)
+
+		const listResponse = await app.handle(new Request(`http://localhost/projects/${baseRow.id}/tasks`))
+		expect(listResponse.status).toBe(200)
+		expect((await listResponse.json()).map((task: { id: string }) => task.id)).toEqual([baseTaskRow.id])
+
+		const createResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}/tasks`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ title: 'Second task' }),
+			}),
+		)
+		const createdTask = await createResponse.json()
+		expect(createResponse.status).toBe(201)
+		expect(createdTask.position).toBe(2048)
+
+		const getResponse = await app.handle(new Request(`http://localhost/tasks/${createdTask.id}`))
+		expect(getResponse.status).toBe(200)
+
+		const patchResponse = await app.handle(
+			new Request(`http://localhost/tasks/${createdTask.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 1, title: 'Renamed task' }),
+			}),
+		)
+		expect(patchResponse.status).toBe(200)
+		expect((await patchResponse.json()).version).toBe(2)
+
+		const stalePatch = await app.handle(
+			new Request(`http://localhost/tasks/${createdTask.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 1, title: 'Stale' }),
+			}),
+		)
+		expect(stalePatch.status).toBe(409)
+
+		const reorderResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}/tasks/reorder`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					status: 'todo',
+					items: [
+						{ id: createdTask.id, expected_version: 2 },
+						{ id: baseTaskRow.id, expected_version: 1 },
+					],
+				}),
+			}),
+		)
+		expect(reorderResponse.status).toBe(200)
+		const reordered = await reorderResponse.json()
+		expect(reordered[0].id).toBe(createdTask.id)
+		expect(reordered[0].position).toBe(1024)
+
+		const duplicateResponse = await app.handle(
+			new Request(`http://localhost/tasks/${baseTaskRow.id}/duplicate`, { method: 'POST' }),
+		)
+		const duplicated = await duplicateResponse.json()
+		expect(duplicateResponse.status).toBe(201)
+		expect(duplicated.id).not.toBe(baseTaskRow.id)
+
+		const moveResponse = await app.handle(
+			new Request(`http://localhost/tasks/${baseTaskRow.id}/move`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 2, target_project_id: OTHER_PROJECT_ID }),
+			}),
+		)
+		expect(moveResponse.status).toBe(200)
+		expect((await moveResponse.json()).project_id).toBe(OTHER_PROJECT_ID)
+
+		const deleteResponse = await app.handle(
+			new Request(`http://localhost/tasks/${duplicated.id}?expected_version=1`, { method: 'DELETE' }),
+		)
+		expect(deleteResponse.status).toBe(200)
+		expect((await deleteResponse.json()).version).toBe(2)
+
+		expect(fake.counters.acquired).toBe(fake.counters.released)
 	})
 })

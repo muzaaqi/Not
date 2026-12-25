@@ -209,12 +209,7 @@ export const TasksService = {
 		return toTask(updated)
 	},
 
-	remove: async (
-		db: Db,
-		userId: string,
-		taskId: string,
-		expectedVersion: number,
-	): Promise<DeletedTask> => {
+	remove: async (db: Db, userId: string, taskId: string, expectedVersion: number): Promise<DeletedTask> => {
 		await requireMemberTask(db, userId, taskId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
@@ -373,12 +368,7 @@ export const TasksService = {
 		})
 	},
 
-	reorder: async (
-		db: Db,
-		userId: string,
-		projectId: string,
-		body: ReorderTasksBody,
-	): Promise<Task[]> => {
+	reorder: async (db: Db, userId: string, projectId: string, body: ReorderTasksBody): Promise<Task[]> => {
 		await assertProjectMember(db, userId, projectId)
 		const parentId = body.parent_id ?? null
 		const itemIds = body.items.map((item) => item.id)

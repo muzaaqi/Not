@@ -6,6 +6,7 @@ import { withDb } from './db/with-db'
 import type { AuthProviderOptions } from './middleware/auth'
 import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
+import { tasksModule } from './modules/tasks'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
 import { ConflictError, UnprocessableError } from './utils/errors'
@@ -87,6 +88,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		})
 		.use(publicModule())
 		.use(projectsModule(acquireDb, options))
+		.use(tasksModule(acquireDb, options))
 }
 
 export type App = ReturnType<typeof createApp>

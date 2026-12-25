@@ -353,7 +353,12 @@ export function createTasksFakeProvider(options: {
 	let idCounter = 1
 	const counters = { acquired: 0, released: 0 }
 
-	const selectRows = (table: unknown, fields: Record<string, unknown> | undefined, query: { sql: string; params: unknown[] }, joined: boolean) => {
+	const selectRows = (
+		table: unknown,
+		fields: Record<string, unknown> | undefined,
+		query: { sql: string; params: unknown[] },
+		joined: boolean,
+	) => {
 		const sqlText = query.sql.toLowerCase()
 		if (table === projectMembers || (table === projects && joined)) {
 			const userIdParam = getEqParam(sqlText, query.params, '"project_members"."user_id"')
@@ -362,9 +367,7 @@ export function createTasksFakeProvider(options: {
 			if (!hasActiveMember(storeMembers, storeProjects, projectIdParam, userIdParam)) return []
 			return storeMembers.filter(
 				(member) =>
-					member.projectId === projectIdParam &&
-					member.userId === userIdParam &&
-					member.deletedAt === null,
+					member.projectId === projectIdParam && member.userId === userIdParam && member.deletedAt === null,
 			)
 		}
 		if (table === tasks) {
@@ -378,7 +381,7 @@ export function createTasksFakeProvider(options: {
 				}
 			}
 			if (fields && 'maxPosition' in fields) {
-				const maxPosition = matched.reduce((max, row) => (row.position > max ? row.position : max), 0)
+				const maxPosition = matched.reduce((max, row) => Math.max(row.position, max), 0)
 				return [{ maxPosition: matched.length > 0 ? maxPosition : null }]
 			}
 			return matched.map((row) => ({ ...row }))
