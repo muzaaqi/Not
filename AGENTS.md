@@ -79,25 +79,25 @@ not/
 │   │   │   ├── app.ts            (exists) runtime-agnostic app factory (CORS, security headers, onError, OpenAPI)
 │   │   │   ├── worker.ts         (exists) Cloudflare Workers entry point (Hyperdrive)
 │   │   │   ├── db/               (exists) client.ts, with-db.ts, schema/{base,projects,tasks,notes,links,index}.ts
-│   │   │   ├── middleware/       (planned) auth, project access
-│   │   │   ├── modules/          (exists: public, projects) one folder per domain: index.ts, service.ts, model.ts
-│   │   │   ├── utils/            (exists) env.ts, openapi-schema.ts, security-headers.ts
-│   │   │   └── mcp/              (planned) tools that call services
+│   │   │   ├── middleware/       (exists) auth, project access
+│   │   │   ├── modules/          (exists: public, projects, tasks, notes, links) one folder per domain: index.ts, service.ts, model.ts
+│   │   │   ├── utils/            (exists) env.ts, auth.ts, errors.ts, openapi-schema.ts, pagination.ts, pg-errors.ts, security-headers.ts
+│   │   │   └── mcp/              (exists) stateless MCP v2 read server and bounded tools
 │   │   ├── scripts/              (exists) build-worker.ts, export-spec.ts
-│   │   ├── drizzle/              (planned) generated migrations, never edited by hand
+│   │   ├── drizzle/              (exists) generated migrations, never edited by hand
 │   │   ├── tests/                (exists) bun test, mirrors src/
 │   │   ├── wrangler.jsonc, Dockerfile, drizzle.config.ts   (exist)
 │   │   └── AGENTS.md             (planned)
-│   ├── mobile/                   (exists) Flutter Android (Riverpod 3, Freezed 3, go_router, Dio, riverpod_lint)
-│   │   ├── lib/core/             (planned) api client wiring, theme, router, storage
-│   │   ├── lib/features/<name>/  (planned) data, providers, ui (feature-first)
-│   │   └── test/                 (planned)
+│   ├── mobile/                   (exists) Flutter Android (offline-first, Riverpod 3, Freezed 3, go_router, Dio, riverpod_lint)
+│   │   ├── lib/core/             (planned) api, database, sync, router, storage, theme, strings, widgets
+│   │   ├── lib/features/<name>/  (planned) auth, projects, tasks, notes (data, providers, ui; feature-first)
+│   │   └── test/                 (planned) mirrors lib/
 │   ├── web/                      (exists) TanStack Start (React 19, Vite, default SSR, Cloudflare, port 3000)
 │   └── desktop/                  (exists) Tauri 2 + Vite + React 19 SPA (port 3002), shares @not/ui
 ├── packages/
 │   ├── api-spec/                 (exists) openapi.json, generated and committed
 │   ├── ui/                       (exists) @not/ui shared shadcn base-luma primitives, Noto Sans, Tailwind v4 theme
-│   ├── api-client-dart/          (planned) generated from the spec, committed
+│   ├── api-client-dart/          (exists) generated standalone Dio Dart client from OpenAPI spec, committed
 │   └── design-tokens/            (planned) tokens.json -> web CSS and Dart theme
 ├── docs/standards/               (planned) split this file when it outgrows one page
 ├── .agents/skills/               (planned) project skills
@@ -112,23 +112,25 @@ not/
 
 Run from the repository root. Prefer `mise run <task>`; it pins the toolchain.
 
-| Command                                                      | Purpose                                                          | Status                 |
-| ------------------------------------------------------------ | ---------------------------------------------------------------- | ---------------------- |
-| `mise run api:dev`                                           | API on Bun with watch mode (needs the database URL)              | exists                 |
-| `mise run api:dev:worker`                                    | API in the Workers runtime (`wrangler dev`)                      | exists                 |
-| `mise run api:typecheck`                                     | TypeScript check                                                 | exists                 |
-| `mise run api:build:worker`                                  | Build the Worker bundle                                          | exists                 |
-| `mise run api:spec`                                          | Export `packages/api-spec/openapi.json`                          | exists                 |
-| `mise run db:generate`                                       | Generate a migration from the schema                             | exists                 |
-| `mise run db:migrate`                                        | Apply migrations (manual, never on startup)                      | exists                 |
-| `mise run gen`                                               | Regenerate the spec (and the Dart client once it exists)         | exists, extended later |
-| `mise run check`                                             | What CI checks: typecheck, Worker build, spec is up to date      | exists                 |
-| `mise run web:dev`, `web:build`, `web:typecheck`             | Web app dev (port 3000), SSR build, typecheck                    | exists                 |
-| `mise run desktop:dev`, `desktop:build`, `desktop:typecheck` | Tauri desktop dev (port 3002), Vite build, typecheck             | exists                 |
-| `mise run ui:typecheck`, `mise run typecheck`                | Typecheck `@not/ui`; typecheck all TypeScript workspaces         | exists                 |
-| `mise run mobile:analyze`, `mobile:test`                     | Flutter analyzer (`riverpod_lint`) and tests                     | exists                 |
-| `mise run lint`                                              | Biome check plus `@shadcn/lint` on `apps/web` and `apps/desktop` | exists                 |
-| `mise run api:test`, `mise run test`                         | API tests; all tests that exist                                  | exists                 |
+| Command                                                      | Purpose                                                          | Status |
+| ------------------------------------------------------------ | ---------------------------------------------------------------- | ------ |
+| `mise run api:dev`                                           | API on Bun with watch mode (needs the database URL)              | exists |
+| `mise run api:dev:worker`                                    | API in the Workers runtime (`wrangler dev`)                      | exists |
+| `mise run api:typecheck`                                     | TypeScript check                                                 | exists |
+| `mise run api:build:worker`                                  | Build the Worker bundle                                          | exists |
+| `mise run api:spec`                                          | Export `packages/api-spec/openapi.json`                          | exists |
+| `mise run db:generate`                                       | Generate a migration from the schema                             | exists |
+| `mise run db:migrate`                                        | Apply migrations (manual, never on startup)                      | exists |
+| `mise run gen`                                               | Regenerate the OpenAPI spec and Dart API client                  | exists |
+| `mise run mobile:api-gen`                                    | Regenerate `packages/api-client-dart` from `openapi.json`        | exists |
+| `mise run dart-client:analyze`, `dart-client:test`           | Analyze and smoke-test `packages/api-client-dart`                | exists |
+| `mise run check`                                             | What CI checks: typecheck, Worker build, spec is up to date      | exists |
+| `mise run web:dev`, `web:build`, `web:typecheck`             | Web app dev (port 3000), SSR build, typecheck                    | exists |
+| `mise run desktop:dev`, `desktop:build`, `desktop:typecheck` | Tauri desktop dev (port 3002), Vite build, typecheck             | exists |
+| `mise run ui:typecheck`, `mise run typecheck`                | Typecheck `@not/ui`; typecheck all TypeScript workspaces         | exists |
+| `mise run mobile:analyze`, `mobile:test`                     | Flutter analyzer (`riverpod_lint`) and tests                     | exists |
+| `mise run lint`                                              | Biome check plus `@shadcn/lint` on `apps/web` and `apps/desktop` | exists |
+| `mise run api:test`, `mise run test`                         | API tests; all tests that exist                                  | exists |
 
 ---
 

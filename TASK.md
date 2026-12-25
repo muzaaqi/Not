@@ -10,16 +10,15 @@ ordered list of work. References like `R3` point to requirement ids in PRODUCT.m
 
 Phase 0 and Phase 1 are the current focus.
 
-- [ ] **Diagram acceptance test** - `[MVP]` render 8-10 real diagrams (2+ each: flowchart, ER, class, sequence) with `mermaid_flutter`; compare with official mermaid.js (PRODUCT.md section 9)
-  - Done when: all criteria in section 9 pass, or the WebView contingency is chosen and recorded in the decision log
+- [ ] **Diagram acceptance test** - `[MVP]` `mermaid_flutter` `0.8.0` confirmed as baseline; verify 8-10 real diagrams (2+ each: flowchart, ER, class, sequence) once `DiagramView` is built (PRODUCT.md section 9)
 - [ ] **Confirm Google sign-in on Android** - `[MVP]` OAuth client with the debug and release SHA-1 fingerprints; confirm the ID token reaches Better Auth
 - [ ] **Refresh the mockups** - `[P1]` rebuild them in en-US copy with the Slate blue bento design and the General project name (they still use Indonesian placeholder text and the old indigo style)
 
 ## Waiting On
 
-- [ ] **Offline answer for mobile v1** - `[decision]` is Android v1 online-only while Desktop targets offline-first? Blocks the Flutter data layer design
+- [x] ~~Offline answer for mobile v1~~ (2026-12-25) - Android v1 is **offline-first** (local DB + outbox sync queue + `version`/`expected_version` conflict handling)
 - [ ] **Confirm Active view** - `[decision]` replaces the old Today view now that there are no due dates (R7)
-- [ ] **Confirm diagram baseline** - `[decision]` `mermaid_flutter` baseline, WebView + mermaid.js as contingency
+- [x] ~~Confirm diagram baseline~~ (2026-12-25) - confirmed `mermaid_flutter` `0.8.0` wrapped in `DiagramView` with code-block fallback
 - [ ] **Visual design** - `[decision]` no final design exists yet; the HTML mockup uses temporary styling
 - [ ] **Social providers beyond Google** - `[decision]` not needed for Android v1
 - [x] ~~Note list response shape~~ (2026-12-25) - `NoteSummarySchema` with SQL-truncated `body_preview` (240 chars) on list endpoints; full `body_markdown` on detail/mutation endpoints
@@ -53,7 +52,7 @@ Phase 0 and Phase 1 are the current focus.
 
 ### Mobile (Flutter, Android)
 
-- [ ] **Flutter feature folders and core wiring** - `[MVP]` scaffold and deps already installed (`riverpod_lint` active, `ProviderScope` wired); add `lib/core/` and `lib/features/<name>/` and pin Flutter version in `mise.toml` when CI builds mobile
+- [ ] **Flutter feature folders and core wiring** - `[MVP]` scaffold and deps installed (`riverpod_lint`, `not_api_client`); add `lib/core/{api,database,sync,router,storage,theme,strings,widgets}` and `lib/features/{auth,projects,tasks,notes}/{data,providers,ui}` plus `test/`; pin Flutter version in `mise.toml` when CI builds mobile
 - [ ] **Sign-in screen and session handling** - `[MVP]` secure token storage (`flutter_secure_storage`), sign out
 - [ ] **Home: project list** - `[MVP]` General first, then pinned and active projects; pin and archive
 - [ ] **Board screen** - `[MVP]` R3: status bar with counts, one column at a time, full-width cards, floating + button
@@ -62,7 +61,7 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **Card long-press menu** - `[MVP]` move, duplicate, archive, delete
 - [ ] **Undo toast** - `[MVP]` after delete, move and archive
 - [ ] **Empty states, sample project on first run** - `[MVP]`
-- [ ] **Offline banner and retry** - `[MVP]` v1 is online-only; fail gracefully
+- [ ] **Offline banner and retry** - `[MVP]` shows offline status, pending outbox sync count, and retry for failed sync operations (v1 is offline-first)
 - [ ] **Dark mode, edge-to-edge, back gesture, TalkBack labels, system font scale** - `[MVP]` baseline Android quality
 
 ## Phase 2: Notes and links
