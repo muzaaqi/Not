@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'bun:test'
+import { ProjectNotFoundError } from '../../src/modules/projects/access'
+import { POSITION_STEP, TaskNotFoundError, TasksService, toTask } from '../../src/modules/tasks/service'
+import { ConflictError, UnprocessableError } from '../../src/utils/errors'
+import {
+	baseActor,
+	baseRow,
+	baseTaskRow,
+	createTasksFakeProvider,
+	type FakeTaskNoteLinkRow,
+} from '../helpers'
+
+const OTHER_PROJECT_ID = '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0002'
+const SUBTASK_ID = '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0102'
+const TASK_ID_2 = '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0103'
+const NOTE_ID = '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0301'
+
+function makeLink(taskId: string, deletedAt: Date | null = null): FakeTaskNoteLinkRow {
+	return {
+		id: `3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a04${taskId.slice(-2)}`,
+		projectId: baseRow.id,
+		taskId,
+		noteId: NOTE_ID,
+		createdBy: 'human',
+		createdByUserId: 'user-1',
+		createdByApiKeyId: null,
+		createdByLabel: null,
+		createdAt: new Date('2026-12-20T10:00:00.000Z'),
+		updatedAt: new Date('2026-12-20T10:00:00.000Z'),
+		deletedAt,
+		version: 1,
+	}
+}
+
+describe('toTask', () => {
+	it('maps a task row to snake_case with ISO timestamps', () => {
+		expect(toTask(baseTaskRow)).toEqual({
+			id: baseTaskRow.id,
+			project_id: baseRow.id,
+			parent_id: null,
+			title: 'Read chapter 3',
+			status: 'todo',
+			description: 'Focus on normalization',
+			position: 1024,
+			created_by: 'human',
+			created_by_label: null,
+			created_at: '2026-12-20T10:00:00.000Z',
+			updated_at: '2026-12-21T11:30:00.000Z',
+			version: 1,
+		})
+	})
+})
+
+describe('TasksService CRUD', () => {
+	it('lists top-level tasks by default, supports filters, orders by position, and returns 404 for foreign project', async () => {
+		const subtask = { ...baseTaskRow, id: SUBTASK_ID, parentId: baseTaskRow.id, position: 1024 }
+		const secondTask = { ...baseTaskRow, id: TASK_ID_2, status: 'doing' as const, position: 2048 }
+		const { db } = createTasksFakeProvider({
+			tasks: [secondTask, subtask, baseTaskRow],
+		})
+
+		const topLevel = await TasksService.list(db, 'user-1', baseRow.id)
+		expect(topLevel.map((task) => task.id)).toEqual([baseTaskRow.id, TASK_ID_2])
+
+		const withSubtasks = await TasksService.list(db, 'user-1', baseRow.id, { includeSubtasks: true })
+		expect(withSubtasks).toHaveLength(3)
+
+		const doingOnly = await TasksService.list(db, 'user-1', baseRow.id, { status: 'doing' })
+		expect(doingOnly.map((task) => task.id)).toEqual([TASK_ID_2])
+
+		const childrenOnly = await TasksService.list(db, 'user-1', baseRow.id, { parentId: baseTaskRow.id })
+		expect(childrenOnly.map((task) => task.id)).toEqual([SUBTASK_ID])
+
+		await expect(TasksService.list(db, 'user-2', baseRow.id)).rejects.toBeInstanceOf(ProjectNotFoundError)
+	})
+
+	it('returns 404 when getting a task for a foreign user or soft-deleted project', async () => {
+		const deletedProject = { ...baseRow, deletedAt: new Date('2026-12-22T00:00:00.000Z') }
+		const foreignFake = createTasksFakeProvider({ tasks: [baseTaskRow] })
+		await expect(TasksService.getById(foreignFake.db, 'user-2', baseTaskRow.id)).rejects.toBeInstanceOf(
+			TaskNotFoundError,
+		)
+
+		const deletedFake = createTasksFakeProvider({ projects: [deletedProject], tasks: [baseTaskRow] })
+		await expect(TasksService.getById(deletedFake.db, 'user-1', baseTaskRow.id)).rejects.toBeInstanceOf(
+			TaskNotFoundError,
+		)
+	})
+
+	it('creates tasks with gap position, actor attribution, 1-level subtasks, and enforces depth and project rules', async () => {
+		const otherTask = { ...baseTaskRow, id: TASK_ID_2, projectId: OTHER_PROJECT_ID }
+		const subtask = { ...baseTaskRow, id: SUBTASK_ID, parentId: baseTaskRow.id, position: 1024 }
+		const { db } = createTasksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Other' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow, subtask, otherTask],
+		})
+
+		const agentActor = { userId: 'user-1', kind: 'agent' as const, apiKeyId: 'key-1', label: 'claude' }
+		const created = await TasksService.create(
+			db,
+			'user-1',
+			baseRow.id,
+			{ title: 'Next task' },
+			agentActor,
+		)
+		expect(created.position).toBe(baseTaskRow.position + POSITION_STEP)
+		expect(created.created_by).toBe('agent')
+		expect(created.created_by_label).toBe('claude')
+
+		const createdSub = await TasksService.create(
+			db,
+			'user-1',
+			baseRow.id,
+			{ title: 'Second subtask', parent_id: baseTaskRow.id },
+			baseActor,
+		)
+		expect(createdSub.parent_id).toBe(baseTaskRow.id)
+		expect(createdSub.position).toBe(subtask.position + POSITION_STEP)
+
+		await expect(
+			TasksService.create(db, 'user-1', baseRow.id, { title: 'Too deep', parent_id: SUBTASK_ID }, baseActor),
+		).rejects.toBeInstanceOf(UnprocessableError)
+
+		await expect(
+			TasksService.create(
+				db,
+				'user-1',
+				baseRow.id,
+				{ title: 'Cross project', parent_id: TASK_ID_2 },
+				baseActor,
+			),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
+	})
+
+	it('updates task with optimistic concurrency and returns 404 for foreign task even with stale version', async () => {
+		const { db } = createTasksFakeProvider({ tasks: [baseTaskRow] })
+
+		const updated = await TasksService.update(db, 'user-1', baseTaskRow.id, {
+			expected_version: 1,
+			status: 'doing',
+			title: 'Updated title',
+		})
+		expect(updated.status).toBe('doing')
+		expect(updated.title).toBe('Updated title')
+		expect(updated.version).toBe(2)
+
+		await expect(
+			TasksService.update(db, 'user-1', baseTaskRow.id, { expected_version: 1, status: 'done' }),
+		).rejects.toBeInstanceOf(ConflictError)
+
+		await expect(
+			TasksService.update(db, 'user-2', baseTaskRow.id, { expected_version: 99, status: 'done' }),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
+	})
+
+	it('soft-deletes task, active subtasks, and active links inside a transaction', async () => {
+		const subtask = { ...baseTaskRow, id: SUBTASK_ID, parentId: baseTaskRow.id }
+		const parentLink = makeLink(baseTaskRow.id)
+		const subLink = makeLink(SUBTASK_ID)
+		const fake = createTasksFakeProvider({
+			tasks: [baseTaskRow, subtask],
+			links: [parentLink, subLink],
+		})
+
+		await expect(TasksService.remove(fake.db, 'user-2', baseTaskRow.id, 99)).rejects.toBeInstanceOf(
+			TaskNotFoundError,
+		)
+		await expect(TasksService.remove(fake.db, 'user-1', baseTaskRow.id, 99)).rejects.toBeInstanceOf(
+			ConflictError,
+		)
+
+		const deleted = await TasksService.remove(fake.db, 'user-1', baseTaskRow.id, 1)
+		expect(deleted.id).toBe(baseTaskRow.id)
+		expect(deleted.version).toBe(2)
+		expect(fake.tasks.every((task) => task.deletedAt !== null)).toBe(true)
+		expect(fake.links.every((link) => link.deletedAt !== null)).toBe(true)
+	})
+})
