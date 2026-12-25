@@ -1,0 +1,47 @@
+import 'package:dio/dio.dart';
+import 'package:not_api_client/not_api_client.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../storage/storage_providers.dart';
+import 'api_config.dart';
+import 'auth_interceptor.dart';
+
+part 'api_providers.g.dart';
+
+typedef UnauthorizedHandler = Future<void> Function();
+
+@Riverpod(keepAlive: true)
+ApiConfig apiConfig(Ref ref) {
+  return ApiConfig.fromEnvironment();
+}
+
+@Riverpod(keepAlive: true)
+UnauthorizedHandler unauthorizedHandler(Ref ref) {
+  return () async {};
+}
+
+@Riverpod(keepAlive: true)
+Dio dio(Ref ref) {
+  final config = ref.watch(apiConfigProvider);
+  final tokenStorage = ref.watch(tokenStorageProvider);
+  final onUnauthorized = ref.watch(unauthorizedHandlerProvider);
+
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: config.baseUrl,
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 20),
+      headers: const {'Accept': 'application/json'},
+    ),
+  );
+  dio.interceptors.add(
+    AuthInterceptor(tokenStorage: tokenStorage, onUnauthorized: onUnauthorized),
+  );
+  ref.onDispose(dio.close);
+  return dio;
+}
+
+@Riverpod(keepAlive: true)
+ApiClient apiClient(Ref ref) {
+  return ApiClient(ref.watch(dioProvider));
+}
