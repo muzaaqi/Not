@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { createApp } from '../../src/app'
 import { ProjectNotFoundError } from '../../src/modules/projects/access'
 import { POSITION_STEP, TaskNotFoundError, TasksService, toTask } from '../../src/modules/tasks/service'
-import { ConflictError, UnprocessableError } from '../../src/utils/errors'
+import { ConflictError, MAX_PG_INT, UnprocessableError } from '../../src/utils/errors'
 import {
 	baseActor,
 	baseRow,
@@ -205,7 +205,46 @@ describe('TasksService move, duplicate, and reorder', () => {
 		expect(moved.position).toBe(existingTargetTask.position + POSITION_STEP)
 		expect(moved.version).toBe(2)
 		expect(fake.tasks.find((task) => task.id === SUBTASK_ID)?.projectId).toBe(OTHER_PROJECT_ID)
+		expect(fake.tasks.find((task) => task.id === SUBTASK_ID)?.version).toBe(2)
 		expect(fake.links.every((link) => link.deletedAt !== null)).toBe(true)
+	})
+
+	it('cleans active links on soft-deleted subtasks before moving parent', async () => {
+		const deletedSubtask = {
+			...baseTaskRow,
+			id: SUBTASK_ID,
+			parentId: baseTaskRow.id,
+			deletedAt: new Date('2026-12-21T00:00:00.000Z'),
+			version: 2,
+		}
+		const staleActiveLinkOnDeletedSub = makeLink(SUBTASK_ID)
+		const fake = createTasksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow, deletedSubtask],
+			links: [staleActiveLinkOnDeletedSub],
+		})
+
+		const moved = await TasksService.move(fake.db, 'user-1', baseTaskRow.id, {
+			expected_version: 1,
+			target_project_id: OTHER_PROJECT_ID,
+		})
+		expect(moved.project_id).toBe(OTHER_PROJECT_ID)
+		expect(fake.links[0]?.deletedAt).not.toBeNull()
+		expect(fake.tasks.find((task) => task.id === SUBTASK_ID)?.projectId).toBe(OTHER_PROJECT_ID)
+		expect(fake.tasks.find((task) => task.id === SUBTASK_ID)?.version).toBe(2)
+	})
+
+	it('returns ConflictError instead of overflowing int4 when auto-computing position near MAX_PG_INT', async () => {
+		const nearMaxTask = { ...baseTaskRow, position: MAX_PG_INT }
+		const fake = createTasksFakeProvider({ tasks: [nearMaxTask] })
+
+		await expect(
+			TasksService.create(fake.db, 'user-1', baseRow.id, { title: 'Overflow task' }, baseActor),
+		).rejects.toBeInstanceOf(ConflictError)
 	})
 
 	it('enforces 404 for foreign task/target and 409 for subtask move, same project, or stale version without losing links', async () => {

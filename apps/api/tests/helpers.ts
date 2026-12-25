@@ -398,11 +398,23 @@ export function createTasksFakeProvider(options: {
 			const rightTime = right.createdAt instanceof Date ? right.createdAt.getTime() : 0
 			return leftTime - rightTime
 		})
+		const withLock = (items: Array<Record<string, unknown>>) =>
+			Object.assign(Promise.resolve(items), {
+				limit: async (count: number) => items.slice(0, count),
+				for: () =>
+					Object.assign(Promise.resolve(items), {
+						limit: async (count: number) => items.slice(0, count),
+					}),
+			})
+		const makeLimit = (items: Array<Record<string, unknown>>) => (count: number) =>
+			withLock(items.slice(0, count))
 		return Object.assign(Promise.resolve(rows), {
-			limit: async (count: number) => rows.slice(0, count),
+			limit: makeLimit(rows),
+			for: () => withLock(rows),
 			orderBy: () =>
 				Object.assign(Promise.resolve(sorted), {
-					limit: async (count: number) => sorted.slice(0, count),
+					limit: makeLimit(sorted),
+					for: () => withLock(sorted),
 				}),
 		})
 	}
@@ -518,7 +530,14 @@ export function createTasksFakeProvider(options: {
 							}
 							for (const row of storeTasks) {
 								if (row.parentId && movedParents.has(row.parentId)) {
-									row.projectId = movedParents.get(row.parentId) as string
+									const hasActiveChildLink = storeLinks.some(
+										(link) => link.taskId === row.id && link.deletedAt === null,
+									)
+									const nextProjectId = movedParents.get(row.parentId) as string
+									if (hasActiveChildLink && row.projectId !== nextProjectId) {
+										throw new Error('cannot move task while active task_note_links exist')
+									}
+									row.projectId = nextProjectId
 								}
 							}
 							return updated

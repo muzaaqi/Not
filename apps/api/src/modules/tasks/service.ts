@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { projectMembers, projects, taskNoteLinks, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
-import { ConflictError, HttpError, UnprocessableError } from '../../utils/errors'
+import { ConflictError, HttpError, MAX_PG_INT, UnprocessableError } from '../../utils/errors'
 import { assertProjectMember } from '../projects/access'
 import type {
 	CreateTaskBody,
@@ -108,7 +108,11 @@ async function computeNextPosition(
 		.from(tasks)
 		.where(and(...conditions))
 	const currentMax = row?.maxPosition ?? 0
-	return currentMax + POSITION_STEP
+	const nextPosition = currentMax + POSITION_STEP
+	if (nextPosition > MAX_PG_INT) {
+		throw new ConflictError('Column position limit reached; reorder tasks to rebalance positions')
+	}
+	return nextPosition
 }
 
 export const TasksService = {
@@ -151,38 +155,42 @@ export const TasksService = {
 	): Promise<Task> => {
 		await assertProjectMember(db, userId, projectId)
 		const parentId = body.parent_id ?? null
-		if (parentId !== null) {
-			const [parent] = await db
-				.select({ id: tasks.id, parentId: tasks.parentId })
-				.from(tasks)
-				.where(and(eq(tasks.id, parentId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
-				.limit(1)
-			if (!parent) throw new TaskNotFoundError('Parent task not found')
-			if (parent.parentId !== null) {
-				throw new UnprocessableError('Subtasks cannot have nested subtasks')
-			}
-		}
-
 		const status = body.status ?? 'todo'
-		const position = body.position ?? (await computeNextPosition(db, projectId, status, parentId))
-		const [created] = await db
-			.insert(tasks)
-			.values({
-				projectId,
-				parentId,
-				title: body.title,
-				status,
-				description: body.description ?? '',
-				position,
-				createdBy: actor.kind,
-				createdByUserId: actor.userId,
-				createdByApiKeyId: actor.apiKeyId,
-				createdByLabel: actor.label,
-			})
-			.returning(taskSelect)
 
-		if (!created) throw new Error('Failed to create task')
-		return toTask(created)
+		return db.transaction(async (transaction) => {
+			if (parentId !== null) {
+				const [parent] = await transaction
+					.select({ id: tasks.id, parentId: tasks.parentId })
+					.from(tasks)
+					.where(and(eq(tasks.id, parentId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+					.limit(1)
+					.for('share')
+				if (!parent) throw new TaskNotFoundError('Parent task not found')
+				if (parent.parentId !== null) {
+					throw new UnprocessableError('Subtasks cannot have nested subtasks')
+				}
+			}
+
+			const position = body.position ?? (await computeNextPosition(transaction, projectId, status, parentId))
+			const [created] = await transaction
+				.insert(tasks)
+				.values({
+					projectId,
+					parentId,
+					title: body.title,
+					status,
+					description: body.description ?? '',
+					position,
+					createdBy: actor.kind,
+					createdByUserId: actor.userId,
+					createdByApiKeyId: actor.apiKeyId,
+					createdByLabel: actor.label,
+				})
+				.returning(taskSelect)
+
+			if (!created) throw new Error('Failed to create task')
+			return toTask(created)
+		})
 	},
 
 	update: async (db: Db, userId: string, taskId: string, body: UpdateTaskBody): Promise<Task> => {
@@ -266,6 +274,9 @@ export const TasksService = {
 		if (body.target_project_id === current.projectId) {
 			throw new ConflictError('Task is already in the target project')
 		}
+		if (current.version !== body.expected_version) {
+			throw new ConflictError('Version conflict')
+		}
 
 		const nextStatus = body.status ?? current.status
 		const now = new Date()
@@ -273,7 +284,7 @@ export const TasksService = {
 			const subtasks = await transaction
 				.select({ id: tasks.id })
 				.from(tasks)
-				.where(and(eq(tasks.parentId, taskId), isNull(tasks.deletedAt)))
+				.where(eq(tasks.parentId, taskId))
 			const affectedTaskIds = [taskId, ...subtasks.map((subtask) => subtask.id)]
 
 			await transaction
@@ -308,13 +319,30 @@ export const TasksService = {
 				.returning(taskSelect)
 
 			if (!moved) throw new ConflictError('Version conflict')
+
+			await transaction
+				.update(tasks)
+				.set({
+					updatedAt: now,
+					version: sql`${tasks.version} + 1`,
+				})
+				.where(and(eq(tasks.parentId, taskId), isNull(tasks.deletedAt)))
+
 			return toTask(moved)
 		})
 	},
 
 	duplicate: async (db: Db, userId: string, taskId: string, actor: ActorContext): Promise<Task> => {
-		const current = await requireMemberTask(db, userId, taskId)
+		await requireMemberTask(db, userId, taskId)
 		return db.transaction(async (transaction) => {
+			const [current] = await transaction
+				.select(taskSelect)
+				.from(tasks)
+				.where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt)))
+				.limit(1)
+				.for('share')
+			if (!current) throw new TaskNotFoundError()
+
 			const nextPosition = await computeNextPosition(
 				transaction,
 				current.projectId,
@@ -391,6 +419,8 @@ export const TasksService = {
 				.select({ id: tasks.id })
 				.from(tasks)
 				.where(and(...matchConditions))
+				.orderBy(asc(tasks.id))
+				.for('update')
 
 			if (existingRows.length !== itemIds.length) {
 				throw new TaskNotFoundError('One or more tasks were not found in this column')
