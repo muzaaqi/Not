@@ -1,17 +1,43 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/router/app_router.dart';
+import 'core/strings/app_strings.dart';
+import 'core/sync/connectivity_provider.dart';
+import 'core/sync/sync_providers.dart';
+import 'core/theme/theme.dart';
+import 'features/auth/data/auth_models.dart';
+import 'features/auth/providers/auth_controller.dart';
+
 void main() {
   runApp(const ProviderScope(child: MainApp()));
 }
 
-class MainApp extends StatelessWidget {
+class MainApp extends ConsumerWidget {
   const MainApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(body: Center(child: Text('Hello World!'))),
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<AsyncValue<bool>>(connectivityStatusProvider, (previous, next) {
+      final wasOffline = previous?.value == false;
+      final isNowOnline = next.value == true;
+      final isAuthenticated =
+          ref.read(authControllerProvider).value is AuthenticatedState;
+
+      if (wasOffline && isNowOnline && isAuthenticated) {
+        ref.read(syncEngineProvider).syncNow();
+      }
+    });
+
+    final router = ref.watch(appRouterProvider);
+
+    return MaterialApp.router(
+      title: AppStrings.appName,
+      theme: NotTheme.light(),
+      darkTheme: NotTheme.dark(),
+      themeMode: ThemeMode.system,
+      debugShowCheckedModeBanner: false,
+      routerConfig: router,
     );
   }
 }
