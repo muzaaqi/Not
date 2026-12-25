@@ -1,0 +1,59 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/theme.dart';
+
+class NotCard extends StatelessWidget {
+  const NotCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(NotSpacing.lg),
+    this.onTap,
+    this.onLongPress,
+    this.semanticLabel,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final borderRadius = BorderRadius.circular(NotRadius.card);
+    final hasInteraction = onTap != null || onLongPress != null;
+
+    final cardBody = Padding(padding: padding, child: child);
+
+    final material = Material(
+      color: scheme.surfaceContainerLow,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: borderRadius,
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: hasInteraction
+          ? InkWell(
+              onTap: onTap,
+              onLongPress: onLongPress,
+              borderRadius: borderRadius,
+              focusColor: scheme.primary.withValues(alpha: 0.08),
+              child: cardBody,
+            )
+          : cardBody,
+    );
+
+    if (semanticLabel == null && !hasInteraction) {
+      return material;
+    }
+
+    return Semantics(
+      container: true,
+      button: hasInteraction,
+      label: semanticLabel,
+      child: material,
+    );
+  }
+}
