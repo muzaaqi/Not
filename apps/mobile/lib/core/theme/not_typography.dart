@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class NotTypography {
-  static const String headingFamily = 'PlayfairDisplay';
+  static const String headingFamily = 'PlusJakartaSans';
   static const String bodyFamily = 'NotoSans';
 
   static TextStyle statNumber(TextTheme textTheme, {Color? color}) {

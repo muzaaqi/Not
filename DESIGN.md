@@ -311,7 +311,7 @@ this before release.
 ## 3. Typography
 
 - **Two distinct fonts** create clear separation between headings and supporting UI/body copy:
-  - **Headings and titles:** Playfair Display (serif, weight 600-700) for screen titles, section headers, and card
+  - **Headings and titles:** Plus Jakarta Sans (geometric sans-serif, weight 600-700) for screen titles, section headers, and card
     titles. Bundle the same font files in Flutter.
   - **UI, body, labels, and numbers:** Noto Sans (variable) for body text, chips, controls, nav labels, and stat
     numbers (with tabular figures where counts align).

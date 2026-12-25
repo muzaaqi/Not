@@ -43,16 +43,16 @@ void main() {
       expect(darkExtension!.agent, const Color(0xFF65D2D2));
     });
 
-    test('uses PlayfairDisplay for headings and NotoSans for body copy', () {
+    test('uses PlusJakartaSans for headings and NotoSans for body copy', () {
       final light = NotTheme.light();
       final dark = NotTheme.dark();
 
-      expect(light.textTheme.headlineMedium?.fontFamily, 'PlayfairDisplay');
-      expect(light.textTheme.titleLarge?.fontFamily, 'PlayfairDisplay');
+      expect(light.textTheme.headlineMedium?.fontFamily, 'PlusJakartaSans');
+      expect(light.textTheme.titleLarge?.fontFamily, 'PlusJakartaSans');
       expect(light.textTheme.bodyMedium?.fontFamily, 'NotoSans');
       expect(light.textTheme.labelMedium?.fontFamily, 'NotoSans');
 
-      expect(dark.textTheme.headlineMedium?.fontFamily, 'PlayfairDisplay');
+      expect(dark.textTheme.headlineMedium?.fontFamily, 'PlusJakartaSans');
       expect(dark.textTheme.bodyMedium?.fontFamily, 'NotoSans');
     });
 

@@ -45,11 +45,11 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: PlayfairDisplay
+    - family: PlusJakartaSans
       fonts:
-        - asset: assets/fonts/PlayfairDisplay-SemiBold.ttf
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/PlayfairDisplay-Bold.ttf
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
           weight: 700
     - family: NotoSans
       fonts:

@@ -178,7 +178,7 @@ void main() {
         expect(find.text('Sheet form body'), findsOneWidget);
 
         final titleWidget = tester.widget<Text>(find.text('Quick capture'));
-        expect(titleWidget.style?.fontFamily, 'PlayfairDisplay');
+        expect(titleWidget.style?.fontFamily, 'PlusJakartaSans');
 
         final paddingFinder = find.ancestor(
           of: find.byType(NotBottomSheetFrame),
