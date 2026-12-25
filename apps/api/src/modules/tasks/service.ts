@@ -1,14 +1,19 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import type { Db } from '../../db/client'
 import { projectMembers, projects, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError, MAX_PG_INT, UnprocessableError } from '../../utils/errors'
+import { decodeCursor, encodeCursor, resolvePageLimit, slicePage } from '../../utils/pagination'
 import { LinksService } from '../links/service'
 import { assertProjectMember } from '../projects/access'
 import type {
+	ActiveTask,
 	CreateTaskBody,
 	DeletedTask,
 	MoveTaskBody,
+	PaginatedActiveTasks,
+	PaginatedTasks,
 	ReorderTasksBody,
 	Task,
 	TaskStatus,
@@ -16,7 +21,6 @@ import type {
 } from './model'
 
 export const POSITION_STEP = 1024
-const DEFAULT_TASK_LIST_LIMIT = 200
 const MAX_SUBTASKS_PER_TASK = 200
 
 export class TaskNotFoundError extends HttpError {
@@ -41,6 +45,17 @@ type TaskWireRow = Pick<
 	| 'version'
 >
 
+const TaskPositionCursorSchema = z.object({
+	position: z.number().int(),
+	created_at: z.iso.datetime(),
+	id: z.uuid(),
+})
+
+const ActiveTaskCursorSchema = z.object({
+	updated_at: z.iso.datetime(),
+	id: z.uuid(),
+})
+
 const taskSelect = {
 	id: tasks.id,
 	projectId: tasks.projectId,
@@ -54,6 +69,12 @@ const taskSelect = {
 	createdAt: tasks.createdAt,
 	updatedAt: tasks.updatedAt,
 	version: tasks.version,
+}
+
+const activeTaskSelect = {
+	...taskSelect,
+	projectName: projects.name,
+	projectIcon: projects.icon,
 }
 
 export function toTask(row: TaskWireRow): Task {
@@ -71,6 +92,45 @@ export function toTask(row: TaskWireRow): Task {
 		updated_at: row.updatedAt.toISOString(),
 		version: row.version,
 	}
+}
+
+function toActiveTask(row: TaskWireRow & { projectName: string; projectIcon: string | null }): ActiveTask {
+	return {
+		...toTask(row),
+		project_name: row.projectName,
+		project_icon: row.projectIcon,
+	}
+}
+
+function buildTaskPositionCursorCondition(rawCursor: string): SQL {
+	const cursor = decodeCursor(rawCursor, TaskPositionCursorSchema)
+	const createdAtValue = sql`${cursor.created_at}::timestamptz`
+	return or(
+		gt(tasks.position, cursor.position),
+		and(eq(tasks.position, cursor.position), gt(tasks.createdAt, createdAtValue)),
+		and(
+			eq(tasks.position, cursor.position),
+			eq(tasks.createdAt, createdAtValue),
+			gt(tasks.id, cursor.id),
+		),
+	) as SQL
+}
+
+function buildActiveTaskCursorCondition(rawCursor: string): SQL {
+	const cursor = decodeCursor(rawCursor, ActiveTaskCursorSchema)
+	const updatedAtValue = sql`${cursor.updated_at}::timestamptz`
+	return or(
+		lt(tasks.updatedAt, updatedAtValue),
+		and(eq(tasks.updatedAt, updatedAtValue), lt(tasks.id, cursor.id)),
+	) as SQL
+}
+
+function encodeTaskPositionCursor(task: Task): string {
+	return encodeCursor({
+		position: task.position,
+		created_at: task.created_at,
+		id: task.id,
+	})
 }
 
 async function requireMemberTask(
@@ -148,26 +208,42 @@ export const TasksService = {
 		db: Db,
 		projectId: string,
 		taskIds: string[],
-		limit: number,
-	): Promise<Task[]> => {
-		if (taskIds.length === 0) return []
+		options: { cursor?: string; limit?: number } = {},
+	): Promise<PaginatedTasks> => {
+		const limit = resolvePageLimit(options.limit)
+		if (taskIds.length === 0) return { items: [], next_cursor: null }
+		const conditions: SQL[] = [
+			eq(tasks.projectId, projectId),
+			inArray(tasks.id, taskIds),
+			isNull(tasks.deletedAt),
+		]
+		if (options.cursor !== undefined) {
+			conditions.push(buildTaskPositionCursorCondition(options.cursor))
+		}
 		const rows = await db
 			.select(taskSelect)
 			.from(tasks)
-			.where(and(eq(tasks.projectId, projectId), inArray(tasks.id, taskIds), isNull(tasks.deletedAt)))
-			.orderBy(asc(tasks.position), asc(tasks.createdAt))
-			.limit(limit)
-		return rows.map(toTask)
+			.where(and(...conditions))
+			.orderBy(asc(tasks.position), asc(tasks.createdAt), asc(tasks.id))
+			.limit(limit + 1)
+		return slicePage(rows.map(toTask), limit, encodeTaskPositionCursor)
 	},
 
 	list: async (
 		db: Db,
 		userId: string,
 		projectId: string,
-		filters: { status?: TaskStatus; parentId?: string; includeSubtasks?: boolean } = {},
-	): Promise<Task[]> => {
+		filters: {
+			status?: TaskStatus
+			parentId?: string
+			includeSubtasks?: boolean
+			cursor?: string
+			limit?: number
+		} = {},
+	): Promise<PaginatedTasks> => {
 		await assertProjectMember(db, userId, projectId)
-		const conditions = [eq(tasks.projectId, projectId), isNull(tasks.deletedAt)]
+		const limit = resolvePageLimit(filters.limit)
+		const conditions: SQL[] = [eq(tasks.projectId, projectId), isNull(tasks.deletedAt)]
 		if (filters.status !== undefined) {
 			conditions.push(eq(tasks.status, filters.status))
 		}
@@ -176,13 +252,49 @@ export const TasksService = {
 		} else if (!filters.includeSubtasks) {
 			conditions.push(isNull(tasks.parentId))
 		}
+		if (filters.cursor !== undefined) {
+			conditions.push(buildTaskPositionCursorCondition(filters.cursor))
+		}
 		const rows = await db
 			.select(taskSelect)
 			.from(tasks)
 			.where(and(...conditions))
-			.orderBy(asc(tasks.position), asc(tasks.createdAt))
-			.limit(DEFAULT_TASK_LIST_LIMIT)
-		return rows.map(toTask)
+			.orderBy(asc(tasks.position), asc(tasks.createdAt), asc(tasks.id))
+			.limit(limit + 1)
+		return slicePage(rows.map(toTask), limit, encodeTaskPositionCursor)
+	},
+
+	listActive: async (
+		db: Db,
+		userId: string,
+		options: { cursor?: string; limit?: number } = {},
+	): Promise<PaginatedActiveTasks> => {
+		const limit = resolvePageLimit(options.limit)
+		const conditions: SQL[] = [
+			eq(projectMembers.userId, userId),
+			eq(tasks.status, 'doing'),
+			isNull(tasks.deletedAt),
+			isNull(projectMembers.deletedAt),
+			isNull(projects.deletedAt),
+			isNull(projects.archivedAt),
+		]
+		if (options.cursor !== undefined) {
+			conditions.push(buildActiveTaskCursorCondition(options.cursor))
+		}
+		const rows = await db
+			.select(activeTaskSelect)
+			.from(tasks)
+			.innerJoin(projectMembers, eq(projectMembers.projectId, tasks.projectId))
+			.innerJoin(projects, eq(projects.id, tasks.projectId))
+			.where(and(...conditions))
+			.orderBy(desc(tasks.updatedAt), desc(tasks.id))
+			.limit(limit + 1)
+		return slicePage(rows.map(toActiveTask), limit, (lastTask) =>
+			encodeCursor({
+				updated_at: lastTask.updated_at,
+				id: lastTask.id,
+			}),
+		)
 	},
 
 	getById: async (db: Db, userId: string, taskId: string): Promise<Task> => {
@@ -197,11 +309,14 @@ export const TasksService = {
 		body: CreateTaskBody,
 		actor: ActorContext,
 	): Promise<Task> => {
-		await assertProjectMember(db, userId, projectId)
 		const parentId = body.parent_id ?? null
 		const status = body.status ?? 'todo'
 
 		return db.transaction(async (transaction) => {
+			await assertProjectMember(transaction, userId, projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
 			if (parentId !== null) {
 				const [parent] = await transaction
 					.select({ id: tasks.id, parentId: tasks.parentId })
@@ -245,33 +360,50 @@ export const TasksService = {
 	},
 
 	update: async (db: Db, userId: string, taskId: string, body: UpdateTaskBody): Promise<Task> => {
-		await requireMemberTask(db, userId, taskId)
 		const now = new Date()
-		const patch: Omit<Partial<typeof tasks.$inferInsert>, 'version'> & {
-			version: ReturnType<typeof sql>
-		} = {
-			updatedAt: now,
-			version: sql`${tasks.version} + 1`,
-		}
-		if (body.title !== undefined) patch.title = body.title
-		if (body.description !== undefined) patch.description = body.description
-		if (body.status !== undefined) patch.status = body.status
-		if (body.position !== undefined) patch.position = body.position
+		return db.transaction(async (transaction) => {
+			const existing = await requireMemberTask(transaction, userId, taskId, { lock: 'update' })
+			await assertProjectMember(transaction, userId, existing.projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
+			const patch: Omit<Partial<typeof tasks.$inferInsert>, 'version'> & {
+				version: ReturnType<typeof sql>
+			} = {
+				updatedAt: now,
+				version: sql`${tasks.version} + 1`,
+			}
+			if (body.title !== undefined) patch.title = body.title
+			if (body.description !== undefined) patch.description = body.description
+			if (body.status !== undefined) patch.status = body.status
+			if (body.position !== undefined) patch.position = body.position
 
-		const [updated] = await db
-			.update(tasks)
-			.set(patch)
-			.where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt), eq(tasks.version, body.expected_version)))
-			.returning(taskSelect)
+			const [updated] = await transaction
+				.update(tasks)
+				.set(patch)
+				.where(
+					and(
+						eq(tasks.id, taskId),
+						eq(tasks.projectId, existing.projectId),
+						isNull(tasks.deletedAt),
+						eq(tasks.version, body.expected_version),
+					),
+				)
+				.returning(taskSelect)
 
-		if (!updated) throw new ConflictError('Version conflict')
-		return toTask(updated)
+			if (!updated) throw new ConflictError('Version conflict')
+			return toTask(updated)
+		})
 	},
 
 	remove: async (db: Db, userId: string, taskId: string, expectedVersion: number): Promise<DeletedTask> => {
-		await requireMemberTask(db, userId, taskId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
+			const existing = await requireMemberTask(transaction, userId, taskId, { lock: 'update' })
+			await assertProjectMember(transaction, userId, existing.projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
 			const [deleted] = await transaction
 				.update(tasks)
 				.set({
@@ -279,7 +411,14 @@ export const TasksService = {
 					updatedAt: now,
 					version: sql`${tasks.version} + 1`,
 				})
-				.where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt), eq(tasks.version, expectedVersion)))
+				.where(
+					and(
+						eq(tasks.id, taskId),
+						eq(tasks.projectId, existing.projectId),
+						isNull(tasks.deletedAt),
+						eq(tasks.version, expectedVersion),
+					),
+				)
 				.returning({
 					id: tasks.id,
 					deletedAt: tasks.deletedAt,
@@ -330,14 +469,18 @@ export const TasksService = {
 
 		const nextStatus = body.status ?? current.status
 		const now = new Date()
+		const projectIdsToLock = [current.projectId, body.target_project_id].sort()
 		return db.transaction(async (transaction) => {
-			const [lockedParent] = await transaction
-				.select({ id: tasks.id, version: tasks.version, parentId: tasks.parentId })
-				.from(tasks)
-				.where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt)))
-				.limit(1)
-				.for('update')
-			if (!lockedParent) throw new TaskNotFoundError()
+			for (const projectIdToLock of projectIdsToLock) {
+				await assertProjectMember(transaction, userId, projectIdToLock, {
+					lock: 'share',
+					requireUnarchived: true,
+				})
+			}
+			const lockedParent = await requireMemberTask(transaction, userId, taskId, { lock: 'update' })
+			if (lockedParent.projectId !== current.projectId) {
+				throw new ConflictError('Task was moved concurrently')
+			}
 			if (lockedParent.parentId !== null) {
 				throw new ConflictError('Subtasks cannot be moved independently')
 			}
@@ -370,6 +513,7 @@ export const TasksService = {
 				.where(
 					and(
 						eq(tasks.id, taskId),
+						eq(tasks.projectId, lockedParent.projectId),
 						isNull(tasks.deletedAt),
 						isNull(tasks.parentId),
 						eq(tasks.version, body.expected_version),
@@ -392,15 +536,12 @@ export const TasksService = {
 	},
 
 	duplicate: async (db: Db, userId: string, taskId: string, actor: ActorContext): Promise<Task> => {
-		await requireMemberTask(db, userId, taskId)
 		return db.transaction(async (transaction) => {
-			const [current] = await transaction
-				.select(taskSelect)
-				.from(tasks)
-				.where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt)))
-				.limit(1)
-				.for('share')
-			if (!current) throw new TaskNotFoundError()
+			const current = await requireMemberTask(transaction, userId, taskId, { lock: 'share' })
+			await assertProjectMember(transaction, userId, current.projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
 
 			const nextPosition = await computeNextPosition(
 				transaction,
@@ -459,12 +600,15 @@ export const TasksService = {
 	},
 
 	reorder: async (db: Db, userId: string, projectId: string, body: ReorderTasksBody): Promise<Task[]> => {
-		await assertProjectMember(db, userId, projectId)
 		const parentId = body.parent_id ?? null
 		const itemIds = body.items.map((item) => item.id)
 		const now = new Date()
 
 		return db.transaction(async (transaction) => {
+			await assertProjectMember(transaction, userId, projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
 			const existingRows = await transaction
 				.select({ id: tasks.id })
 				.from(tasks)

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	ActiveTaskSchema,
 	CreateTaskBodySchema,
 	DeleteTaskQuerySchema,
+	ListActiveTasksQuerySchema,
 	ListTasksQuerySchema,
 	MoveTaskBodySchema,
 	ReorderTasksBodySchema,
@@ -108,6 +110,29 @@ describe('tasks schemas', () => {
 			include_subtasks: 'true',
 		})
 		expect(ListTasksQuerySchema.safeParse({ include_subtasks: 'yes' }).success).toBe(false)
+		expect(ListTasksQuerySchema.parse({ limit: '20', cursor: 'abc' })).toEqual({
+			limit: 20,
+			cursor: 'abc',
+		})
+		expect(ListActiveTasksQuerySchema.safeParse({ limit: '101' }).success).toBe(false)
+		expect(
+			ActiveTaskSchema.safeParse({
+				id: TASK_ID_A,
+				project_id: PROJECT_ID,
+				project_name: 'Basis Data',
+				project_icon: null,
+				parent_id: null,
+				title: 'Task',
+				status: 'doing',
+				description: '',
+				position: 1024,
+				created_by: 'human',
+				created_by_label: null,
+				created_at: '2026-12-20T10:00:00.000Z',
+				updated_at: '2026-12-20T10:00:00.000Z',
+				version: 1,
+			}).success,
+		).toBe(true)
 		expect(DeleteTaskQuerySchema.parse({ expected_version: '4' })).toEqual({ expected_version: 4 })
 		expect(DeleteTaskQuerySchema.safeParse({ expected_version: '0' }).success).toBe(false)
 		expect(DeleteTaskQuerySchema.safeParse({ expected_version: '2147483647' }).success).toBe(false)

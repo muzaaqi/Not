@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../../src/app'
-import { ProjectNotFoundError } from '../../src/modules/projects/access'
+import { ProjectArchivedError, ProjectNotFoundError } from '../../src/modules/projects/access'
 import { POSITION_STEP, TaskNotFoundError, TasksService, toTask } from '../../src/modules/tasks/service'
 import { ConflictError, MAX_PG_INT, UnprocessableError } from '../../src/utils/errors'
 import {
@@ -61,18 +61,160 @@ describe('TasksService CRUD', () => {
 		})
 
 		const topLevel = await TasksService.list(db, 'user-1', baseRow.id)
-		expect(topLevel.map((task) => task.id)).toEqual([baseTaskRow.id, TASK_ID_2])
+		expect(topLevel.items.map((task) => task.id)).toEqual([baseTaskRow.id, TASK_ID_2])
+		expect(topLevel.next_cursor).toBeNull()
+
+		const pageOne = await TasksService.list(db, 'user-1', baseRow.id, { limit: 1 })
+		expect(pageOne.items.map((task) => task.id)).toEqual([baseTaskRow.id])
+		expect(pageOne.next_cursor).not.toBeNull()
+		const pageTwo = await TasksService.list(db, 'user-1', baseRow.id, {
+			limit: 1,
+			cursor: pageOne.next_cursor ?? undefined,
+		})
+		expect(pageTwo.items.map((task) => task.id)).toEqual([TASK_ID_2])
+		expect(pageTwo.next_cursor).toBeNull()
+
+		await expect(TasksService.list(db, 'user-1', baseRow.id, { cursor: 'bad-cursor' })).rejects.toBeInstanceOf(
+			UnprocessableError,
+		)
 
 		const withSubtasks = await TasksService.list(db, 'user-1', baseRow.id, { includeSubtasks: true })
-		expect(withSubtasks).toHaveLength(3)
+		expect(withSubtasks.items).toHaveLength(3)
 
 		const doingOnly = await TasksService.list(db, 'user-1', baseRow.id, { status: 'doing' })
-		expect(doingOnly.map((task) => task.id)).toEqual([TASK_ID_2])
+		expect(doingOnly.items.map((task) => task.id)).toEqual([TASK_ID_2])
 
 		const childrenOnly = await TasksService.list(db, 'user-1', baseRow.id, { parentId: baseTaskRow.id })
-		expect(childrenOnly.map((task) => task.id)).toEqual([SUBTASK_ID])
+		expect(childrenOnly.items.map((task) => task.id)).toEqual([SUBTASK_ID])
 
 		await expect(TasksService.list(db, 'user-2', baseRow.id)).rejects.toBeInstanceOf(ProjectNotFoundError)
+	})
+
+	it('lists active doing tasks across non-archived member projects with project metadata and cursor pagination', async () => {
+		const archivedProjectId = '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0003'
+		const foreignProjectId = '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0004'
+		const activeOlder = {
+			...baseTaskRow,
+			id: TASK_ID_2,
+			status: 'doing' as const,
+			updatedAt: new Date('2026-12-20T10:00:00.000Z'),
+		}
+		const activeNewer = {
+			...baseTaskRow,
+			id: SUBTASK_ID,
+			projectId: OTHER_PROJECT_ID,
+			status: 'doing' as const,
+			updatedAt: new Date('2026-12-23T10:00:00.000Z'),
+		}
+		const archivedDoing = {
+			...baseTaskRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0104',
+			projectId: archivedProjectId,
+			status: 'doing' as const,
+		}
+		const foreignDoing = {
+			...baseTaskRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0105',
+			projectId: foreignProjectId,
+			status: 'doing' as const,
+		}
+		const { db } = createTasksFakeProvider({
+			projects: [
+				{ ...baseRow, name: 'Basis Data', icon: 'db' },
+				{ ...baseRow, id: OTHER_PROJECT_ID, name: 'Mobile', icon: null },
+				{
+					...baseRow,
+					id: archivedProjectId,
+					name: 'Archived',
+					archivedAt: new Date('2026-12-20T00:00:00.000Z'),
+				},
+				{ ...baseRow, id: foreignProjectId, name: 'Foreign' },
+			],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+				{ projectId: archivedProjectId, userId: 'user-1', role: 'owner' },
+				{ projectId: foreignProjectId, userId: 'user-2', role: 'owner' },
+			],
+			tasks: [baseTaskRow, activeOlder, activeNewer, archivedDoing, foreignDoing],
+		})
+
+		const pageOne = await TasksService.listActive(db, 'user-1', { limit: 1 })
+		expect(pageOne.items).toHaveLength(1)
+		expect(pageOne.items[0]?.id).toBe(activeNewer.id)
+		expect(pageOne.items[0]?.project_name).toBe('Mobile')
+		expect(pageOne.items[0]?.project_icon).toBeNull()
+		expect(pageOne.next_cursor).not.toBeNull()
+
+		const pageTwo = await TasksService.listActive(db, 'user-1', {
+			limit: 1,
+			cursor: pageOne.next_cursor ?? undefined,
+		})
+		expect(pageTwo.items.map((task) => [task.id, task.project_name, task.project_icon])).toEqual([
+			[activeOlder.id, 'Basis Data', 'db'],
+		])
+		expect(pageTwo.next_cursor).toBeNull()
+	})
+
+	it('enforces archived project read-only on task mutations and move while keeping foreign 404', async () => {
+		const archivedProject = {
+			...baseRow,
+			id: OTHER_PROJECT_ID,
+			name: 'Archived',
+			archivedAt: new Date('2026-12-22T00:00:00.000Z'),
+		}
+		const archivedTask = { ...baseTaskRow, id: TASK_ID_2, projectId: OTHER_PROJECT_ID }
+		const fake = createTasksFakeProvider({
+			projects: [baseRow, archivedProject],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow, archivedTask],
+			links: [makeLink(baseTaskRow.id)],
+		})
+
+		expect((await TasksService.list(fake.db, 'user-1', OTHER_PROJECT_ID)).items).toHaveLength(1)
+		expect((await TasksService.getById(fake.db, 'user-1', archivedTask.id)).id).toBe(archivedTask.id)
+
+		await expect(
+			TasksService.create(fake.db, 'user-1', OTHER_PROJECT_ID, { title: 'Blocked' }, baseActor),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(
+			TasksService.update(fake.db, 'user-1', archivedTask.id, { expected_version: 1, title: 'Blocked' }),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(TasksService.remove(fake.db, 'user-1', archivedTask.id, 1)).rejects.toBeInstanceOf(
+			ProjectArchivedError,
+		)
+		await expect(
+			TasksService.duplicate(fake.db, 'user-1', archivedTask.id, baseActor),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(
+			TasksService.reorder(fake.db, 'user-1', OTHER_PROJECT_ID, {
+				status: 'todo',
+				items: [{ id: archivedTask.id, expected_version: 1 }],
+			}),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(
+			TasksService.move(fake.db, 'user-1', baseTaskRow.id, {
+				expected_version: 1,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		expect(fake.links[0]?.deletedAt).toBeNull()
+		await expect(
+			TasksService.move(fake.db, 'user-1', archivedTask.id, {
+				expected_version: 1,
+				target_project_id: baseRow.id,
+			}),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+
+		await expect(
+			TasksService.create(fake.db, 'user-2', OTHER_PROJECT_ID, { title: 'Foreign' }, baseActor),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+		await expect(
+			TasksService.update(fake.db, 'user-2', archivedTask.id, { expected_version: 99, title: 'Foreign' }),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
 	})
 
 	it('returns 404 when getting a task for a foreign user or soft-deleted project', async () => {
@@ -209,6 +351,20 @@ describe('TasksService CRUD', () => {
 				baseActor,
 			),
 		).rejects.toBeInstanceOf(ConflictError)
+	})
+
+	it('rejects task create when project is soft-deleted before transaction lock (TOCTOU)', async () => {
+		const fake = createTasksFakeProvider({ tasks: [] })
+		const originalTransaction = fake.db.transaction
+		fake.db.transaction = (async (callback: Parameters<typeof originalTransaction>[0]) => {
+			if (fake.projects[0]) fake.projects[0].deletedAt = new Date('2026-12-23T00:00:00.000Z')
+			return originalTransaction(callback)
+		}) as typeof fake.db.transaction
+
+		await expect(
+			TasksService.create(fake.db, 'user-1', baseRow.id, { title: 'Race' }, baseActor),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+		expect(fake.tasks).toHaveLength(0)
 	})
 })
 
@@ -443,7 +599,18 @@ describe('tasks routes', () => {
 
 		const listResponse = await app.handle(new Request(`http://localhost/projects/${baseRow.id}/tasks`))
 		expect(listResponse.status).toBe(200)
-		expect((await listResponse.json()).map((task: { id: string }) => task.id)).toEqual([baseTaskRow.id])
+		const listBody = await listResponse.json()
+		expect(listBody.items.map((task: { id: string }) => task.id)).toEqual([baseTaskRow.id])
+		expect(listBody.next_cursor).toBeNull()
+
+		const activeResponse = await app.handle(new Request('http://localhost/tasks/active'))
+		expect(activeResponse.status).toBe(200)
+		const activeBody = await activeResponse.json()
+		expect(activeBody.items).toEqual([])
+		expect(activeBody.next_cursor).toBeNull()
+
+		expect((await unauthApp.handle(new Request('http://localhost/tasks/active'))).status).toBe(401)
+		expect((await app.handle(new Request('http://localhost/tasks/active?cursor=bad'))).status).toBe(422)
 
 		const createResponse = await app.handle(
 			new Request(`http://localhost/projects/${baseRow.id}/tasks`, {
