@@ -139,7 +139,7 @@ describe('app', () => {
 			}),
 		)
 		expect(allowed.headers.get('access-control-allow-origin')).toBe('https://not.muzone.my.id')
-		expect(allowed.headers.get('access-control-expose-headers')).toBe('set-auth-token')
+		expect(allowed.headers.get('access-control-expose-headers')).toBe('set-auth-token, Retry-After')
 		expect(allowed.headers.get('x-frame-options')).toBe('DENY')
 		expect(allowed.headers.get('x-content-type-options')).toBe('nosniff')
 
