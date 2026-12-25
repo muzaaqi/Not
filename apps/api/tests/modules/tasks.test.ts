@@ -952,4 +952,82 @@ describe('tasks routes', () => {
 		}
 		expect(fake.counters.acquired).toBe(fake.counters.released)
 	})
+
+	it('enforces API key read/write scope on tasks routes before resource lookups', async () => {
+		const fake = createTasksFakeProvider({ tasks: [baseTaskRow] })
+		const readOnlyAgentApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({
+				userId: 'user-2',
+				kind: 'agent',
+				apiKeyId: 'key-ro',
+				label: 'reader',
+				permissions: { tasks: ['read'] },
+			}),
+		})
+
+		expect((await readOnlyAgentApp.handle(new Request('http://localhost/tasks/active'))).status).toBe(200)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/projects/${baseRow.id}/tasks`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ title: 'Blocked' }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/tasks/${baseTaskRow.id}`, {
+						method: 'PATCH',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 1, title: 'Foreign Write' }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/tasks/${baseTaskRow.id}?expected_version=1`, {
+						method: 'DELETE',
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/tasks/${baseTaskRow.id}/move`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 1, target_project_id: OTHER_PROJECT_ID }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/tasks/${baseTaskRow.id}/duplicate`, { method: 'POST' }),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/projects/${baseRow.id}/tasks/reorder`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({
+							status: 'todo',
+							items: [{ id: baseTaskRow.id, expected_version: 1 }],
+						}),
+					}),
+				)
+			).status,
+		).toBe(403)
+	})
 })

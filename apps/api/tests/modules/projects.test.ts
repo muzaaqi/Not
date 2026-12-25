@@ -102,6 +102,7 @@ describe('projects routes', () => {
 				kind: 'agent',
 				apiKeyId: 'key-1',
 				label: 'claude-code',
+				permissions: { projects: ['read', 'write'] },
 			}),
 		}).handle(
 			new Request('http://localhost/projects', {
@@ -656,5 +657,51 @@ describe('ProjectsService', () => {
 			}),
 		)
 		expect(deleteResponse.status).toBe(404)
+	})
+
+	it('enforces API key read/write scope on projects routes before resource lookups', async () => {
+		const { provider } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
+		const readOnlyAgentApp = createApp(provider, {
+			resolveActorOverride: async () => ({
+				userId: 'user-2',
+				kind: 'agent',
+				apiKeyId: 'key-ro',
+				label: 'reader',
+				permissions: { projects: ['read'] },
+			}),
+		})
+
+		expect((await readOnlyAgentApp.handle(new Request('http://localhost/projects'))).status).toBe(200)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request('http://localhost/projects', {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ name: 'Blocked' }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/projects/${baseRow.id}`, {
+						method: 'PATCH',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 3, name: 'Foreign Write' }),
+					}),
+				)
+			).status,
+		).toBe(403)
+		expect(
+			(
+				await readOnlyAgentApp.handle(
+					new Request(`http://localhost/projects/${baseRow.id}?expected_version=3`, {
+						method: 'DELETE',
+					}),
+				)
+			).status,
+		).toBe(403)
 	})
 })
