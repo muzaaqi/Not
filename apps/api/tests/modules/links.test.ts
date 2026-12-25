@@ -7,8 +7,9 @@ import {
 	toTaskNoteLink,
 } from '../../src/modules/links/service'
 import { NoteNotFoundError } from '../../src/modules/notes/service'
+import { ProjectArchivedError } from '../../src/modules/projects/access'
 import { TaskNotFoundError } from '../../src/modules/tasks/service'
-import { ConflictError } from '../../src/utils/errors'
+import { ConflictError, UnprocessableError } from '../../src/utils/errors'
 import { baseActor, baseRow, baseTaskRow } from '../helpers'
 import { baseLinkRow, baseNoteRow, createNotesLinksFakeProvider } from '../notes-links-helpers'
 
@@ -87,10 +88,14 @@ describe('LinksService', () => {
 		})
 
 		const notesForTask = await LinksService.listNotesForTask(fake.db, 'user-1', baseTaskRow.id)
-		expect(notesForTask.map((note) => note.id)).toEqual([baseNoteRow.id])
+		expect(notesForTask.items.map((note) => note.id)).toEqual([baseNoteRow.id])
+		expect(notesForTask.next_cursor).toBeNull()
+		expect('body_markdown' in (notesForTask.items[0] ?? {})).toBe(false)
+		expect(typeof notesForTask.items[0]?.body_preview).toBe('string')
 
 		const tasksForNote = await LinksService.listTasksForNote(fake.db, 'user-1', baseNoteRow.id)
-		expect(tasksForNote.map((task) => task.id)).toEqual([baseTaskRow.id])
+		expect(tasksForNote.items.map((task) => task.id)).toEqual([baseTaskRow.id])
+		expect(tasksForNote.next_cursor).toBeNull()
 
 		await expect(LinksService.listNotesForTask(fake.db, 'user-2', baseTaskRow.id)).rejects.toBeInstanceOf(
 			TaskNotFoundError,
@@ -304,6 +309,108 @@ describe('LinksService', () => {
 		expect(deleted.version).toBe(2)
 		expect(fake.links[0]?.deletedAt).not.toBeNull()
 	})
+
+	it('enforces archived project read-only on link create, createNoteFromTask, and remove', async () => {
+		const archivedFake = createNotesLinksFakeProvider({
+			projects: [{ ...baseRow, archivedAt: new Date('2026-12-22T00:00:00.000Z') }],
+			tasks: [baseTaskRow],
+			notes: [baseNoteRow],
+			links: [baseLinkRow],
+		})
+
+		expect(
+			(await LinksService.listNotesForTask(archivedFake.db, 'user-1', baseTaskRow.id)).items,
+		).toHaveLength(1)
+		expect(
+			(await LinksService.listTasksForNote(archivedFake.db, 'user-1', baseNoteRow.id)).items,
+		).toHaveLength(1)
+
+		await expect(
+			LinksService.create(archivedFake.db, { task_id: baseTaskRow.id, note_id: baseNoteRow.id }, baseActor),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(
+			LinksService.createNoteFromTask(archivedFake.db, baseTaskRow.id, { title: 'Blocked' }, baseActor),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(LinksService.remove(archivedFake.db, 'user-1', baseLinkRow.id, 1)).rejects.toBeInstanceOf(
+			ProjectArchivedError,
+		)
+		expect(archivedFake.links[0]?.deletedAt).toBeNull()
+		expect(archivedFake.notes).toHaveLength(1)
+
+		await expect(
+			LinksService.create(
+				archivedFake.db,
+				{ task_id: baseTaskRow.id, note_id: baseNoteRow.id },
+				{ ...baseActor, userId: 'user-2' },
+			),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
+		await expect(
+			LinksService.createNoteFromTask(
+				archivedFake.db,
+				baseTaskRow.id,
+				{ title: 'Foreign' },
+				{ ...baseActor, userId: 'user-2' },
+			),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
+		await expect(LinksService.remove(archivedFake.db, 'user-2', baseLinkRow.id, 1)).rejects.toBeInstanceOf(
+			LinkNotFoundError,
+		)
+	})
+
+	it('paginates linked notes across NULLS LAST, linked tasks by position, and rejects invalid cursor on empty lists', async () => {
+		const pinnedLinkedNote = {
+			...baseNoteRow,
+			id: OTHER_NOTE_ID,
+			pinnedAt: new Date('2026-12-22T00:00:00.000Z'),
+			updatedAt: new Date('2026-12-18T00:00:00.000Z'),
+		}
+		const secondLinkedTask = {
+			...baseTaskRow,
+			id: OTHER_TASK_ID,
+			position: 2048,
+		}
+		const fake = createNotesLinksFakeProvider({
+			tasks: [baseTaskRow, secondLinkedTask],
+			notes: [baseNoteRow, pinnedLinkedNote],
+			links: [
+				baseLinkRow,
+				{ ...baseLinkRow, id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0402', noteId: OTHER_NOTE_ID },
+				{ ...baseLinkRow, id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0403', taskId: OTHER_TASK_ID },
+			],
+		})
+
+		const notePageOne = await LinksService.listNotesForTask(fake.db, 'user-1', baseTaskRow.id, { limit: 1 })
+		expect(notePageOne.items.map((note) => note.id)).toEqual([pinnedLinkedNote.id])
+		expect(notePageOne.next_cursor).not.toBeNull()
+		const notePageTwo = await LinksService.listNotesForTask(fake.db, 'user-1', baseTaskRow.id, {
+			limit: 1,
+			cursor: notePageOne.next_cursor ?? undefined,
+		})
+		expect(notePageTwo.items.map((note) => note.id)).toEqual([baseNoteRow.id])
+		expect(notePageTwo.next_cursor).toBeNull()
+
+		const taskPageOne = await LinksService.listTasksForNote(fake.db, 'user-1', baseNoteRow.id, { limit: 1 })
+		expect(taskPageOne.items.map((task) => task.id)).toEqual([baseTaskRow.id])
+		expect(taskPageOne.next_cursor).not.toBeNull()
+		const taskPageTwo = await LinksService.listTasksForNote(fake.db, 'user-1', baseNoteRow.id, {
+			limit: 1,
+			cursor: taskPageOne.next_cursor ?? undefined,
+		})
+		expect(taskPageTwo.items.map((task) => task.id)).toEqual([secondLinkedTask.id])
+		expect(taskPageTwo.next_cursor).toBeNull()
+
+		const emptyLinksFake = createNotesLinksFakeProvider({
+			tasks: [baseTaskRow],
+			notes: [baseNoteRow],
+			links: [],
+		})
+		await expect(
+			LinksService.listNotesForTask(emptyLinksFake.db, 'user-1', baseTaskRow.id, { cursor: 'bad-cursor' }),
+		).rejects.toBeInstanceOf(UnprocessableError)
+		await expect(
+			LinksService.listTasksForNote(emptyLinksFake.db, 'user-1', baseNoteRow.id, { cursor: 'bad-cursor' }),
+		).rejects.toBeInstanceOf(UnprocessableError)
+	})
 })
 
 describe('links routes', () => {
@@ -392,12 +499,30 @@ describe('links routes', () => {
 			).status,
 		).toBe(409)
 
+		const taskNotesResponse = await ownerApp.handle(
+			new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`),
+		)
+		expect(taskNotesResponse.status).toBe(200)
+		const taskNotesBody = await taskNotesResponse.json()
+		expect(taskNotesBody.items.map((note: { id: string }) => note.id)).toEqual([baseNoteRow.id])
+		expect(taskNotesBody.next_cursor).toBeNull()
+		expect('body_markdown' in taskNotesBody.items[0]).toBe(false)
+
+		const noteTasksResponse = await ownerApp.handle(
+			new Request(`http://localhost/notes/${baseNoteRow.id}/tasks`),
+		)
+		expect(noteTasksResponse.status).toBe(200)
+		const noteTasksBody = await noteTasksResponse.json()
+		expect(noteTasksBody.items.map((task: { id: string }) => task.id)).toEqual([baseTaskRow.id])
+		expect(noteTasksBody.next_cursor).toBeNull()
+
 		expect(
-			(await ownerApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`))).status,
-		).toBe(200)
+			(await ownerApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}/notes?cursor=invalid`)))
+				.status,
+		).toBe(422)
 		expect(
-			(await ownerApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}/tasks`))).status,
-		).toBe(200)
+			(await ownerApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}/tasks?limit=101`))).status,
+		).toBe(422)
 
 		const noteFromTaskResponse = await ownerApp.handle(
 			new Request(`http://localhost/tasks/${baseTaskRow.id}/notes`, {

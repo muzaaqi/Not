@@ -7,8 +7,11 @@ import {
 	DeletedTaskSchema,
 	DeleteTaskQuerySchema,
 	ErrorResponseSchema,
+	ListActiveTasksQuerySchema,
 	ListTasksQuerySchema,
 	MoveTaskBodySchema,
+	PaginatedActiveTasksSchema,
+	PaginatedTasksSchema,
 	ProjectTasksParamsSchema,
 	ReorderTasksBodySchema,
 	TaskParamsSchema,
@@ -25,7 +28,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				params: ProjectTasksParamsSchema,
 				query: ListTasksQuerySchema,
 				response: {
-					200: z.array(TaskSchema),
+					200: PaginatedTasksSchema,
 					401: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
@@ -37,6 +40,26 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						status: query.status,
 						parentId: query.parent_id,
 						includeSubtasks: query.include_subtasks === 'true',
+						cursor: query.cursor,
+						limit: query.limit,
+					}),
+				),
+		)
+		.get(
+			'/tasks/active',
+			{
+				query: ListActiveTasksQuerySchema,
+				response: {
+					200: PaginatedActiveTasksSchema,
+					401: ErrorResponseSchema,
+					422: ErrorResponseSchema,
+				},
+			},
+			({ query, request }) =>
+				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
+					TasksService.listActive(db, actor.userId, {
+						cursor: query.cursor,
+						limit: query.limit,
 					}),
 				),
 		)

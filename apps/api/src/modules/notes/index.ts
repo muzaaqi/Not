@@ -1,5 +1,4 @@
 import { Elysia } from 'elysia'
-import { z } from 'zod'
 import type { DbProvider } from '../../db/client'
 import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
 import {
@@ -8,9 +7,11 @@ import {
 	DeleteNoteQuerySchema,
 	ErrorResponseSchema,
 	ListGlobalNotesQuerySchema,
+	ListProjectNotesQuerySchema,
 	MoveNoteBodySchema,
 	NoteParamsSchema,
 	NoteSchema,
+	PaginatedNoteSummariesSchema,
 	ProjectNotesParamsSchema,
 	UpdateNoteBodySchema,
 } from './model'
@@ -23,7 +24,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 			{
 				query: ListGlobalNotesQuerySchema,
 				response: {
-					200: z.array(NoteSchema),
+					200: PaginatedNoteSummariesSchema,
 					401: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 				},
@@ -32,6 +33,8 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
 					NotesService.listGlobal(db, actor.userId, {
 						includeArchivedProjects: query.include_archived_projects === 'true',
+						cursor: query.cursor,
+						limit: query.limit,
 					}),
 				),
 		)
@@ -39,16 +42,20 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 			'/projects/:projectId/notes',
 			{
 				params: ProjectNotesParamsSchema,
+				query: ListProjectNotesQuerySchema,
 				response: {
-					200: z.array(NoteSchema),
+					200: PaginatedNoteSummariesSchema,
 					401: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 				},
 			},
-			({ params, request }) =>
+			({ params, query, request }) =>
 				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					NotesService.listByProject(db, actor.userId, params.projectId),
+					NotesService.listByProject(db, actor.userId, params.projectId, {
+						cursor: query.cursor,
+						limit: query.limit,
+					}),
 				),
 		)
 		.post(
@@ -60,6 +67,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					201: NoteSchema,
 					401: ErrorResponseSchema,
 					404: ErrorResponseSchema,
+					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 				},
 			},

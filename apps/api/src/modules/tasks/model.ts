@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { MAX_EXPECTED_VERSION, MAX_PG_INT } from '../../utils/errors'
+import {
+	DeletedRecordSchema,
+	ExpectedVersionQuerySchema,
+	MAX_EXPECTED_VERSION,
+	MAX_PG_INT,
+} from '../../utils/errors'
+import { PaginationQuerySchema, paginatedResponseSchema } from '../../utils/pagination'
 
 export { ErrorResponseSchema } from '../../utils/errors'
 
@@ -25,6 +31,14 @@ export const TaskSchema = z.object({
 	version: z.number().int(),
 })
 
+export const ActiveTaskSchema = TaskSchema.extend({
+	project_name: z.string(),
+	project_icon: z.string().nullable(),
+})
+
+export const PaginatedTasksSchema = paginatedResponseSchema(TaskSchema)
+export const PaginatedActiveTasksSchema = paginatedResponseSchema(ActiveTaskSchema)
+
 export const ProjectTasksParamsSchema = z.object({
 	projectId: z.uuid(),
 })
@@ -37,7 +51,10 @@ export const ListTasksQuerySchema = z.object({
 	status: TaskStatusSchema.optional(),
 	parent_id: z.uuid().optional(),
 	include_subtasks: z.enum(['true', 'false']).optional(),
+	...PaginationQuerySchema.shape,
 })
+
+export const ListActiveTasksQuerySchema = PaginationQuerySchema
 
 export const CreateTaskBodySchema = z.object({
 	title: TaskTitleSchema,
@@ -89,19 +106,17 @@ export const ReorderTasksBodySchema = z
 		message: 'Reorder items must not contain duplicate task IDs',
 	})
 
-export const DeleteTaskQuerySchema = z.object({
-	expected_version: z.coerce.number().int().min(1).max(MAX_EXPECTED_VERSION),
-})
+export const DeleteTaskQuerySchema = ExpectedVersionQuerySchema
 
-export const DeletedTaskSchema = z.object({
-	id: z.uuid(),
-	deleted_at: z.iso.datetime(),
-	version: z.number().int(),
-})
+export const DeletedTaskSchema = DeletedRecordSchema
 
 export type TaskStatus = z.infer<typeof TaskStatusSchema>
 export type Task = z.infer<typeof TaskSchema>
+export type ActiveTask = z.infer<typeof ActiveTaskSchema>
+export type PaginatedTasks = z.infer<typeof PaginatedTasksSchema>
+export type PaginatedActiveTasks = z.infer<typeof PaginatedActiveTasksSchema>
 export type ListTasksQuery = z.infer<typeof ListTasksQuerySchema>
+export type ListActiveTasksQuery = z.infer<typeof ListActiveTasksQuerySchema>
 export type CreateTaskBody = z.infer<typeof CreateTaskBodySchema>
 export type UpdateTaskBody = z.infer<typeof UpdateTaskBodySchema>
 export type MoveTaskBody = z.infer<typeof MoveTaskBodySchema>

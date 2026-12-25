@@ -76,7 +76,38 @@ function compareProjectRows(left: typeof baseRow, right: typeof baseRow): number
 	const leftPin = left.pinnedAt ? left.pinnedAt.getTime() : -1
 	const rightPin = right.pinnedAt ? right.pinnedAt.getTime() : -1
 	if (leftPin !== rightPin) return rightPin - leftPin
-	return right.updatedAt.getTime() - left.updatedAt.getTime()
+	const updatedDiff = right.updatedAt.getTime() - left.updatedAt.getTime()
+	if (updatedDiff !== 0) return updatedDiff
+	return right.id.localeCompare(left.id)
+}
+
+function matchesProjectCursor(row: typeof baseRow, sqlText: string, params: unknown[]): boolean {
+	const idMatch = sqlText.match(/"projects"\."id"\s*<\s*\$(\d+)/)
+	if (!idMatch) return true
+	const cursorId = String(params[Number(idMatch[1]) - 1])
+	const updatedMatch = sqlText.match(/"projects"\."updated_at"\s*<\s*\$(\d+)/)
+	const updatedAtMs = updatedMatch ? Date.parse(String(params[Number(updatedMatch[1]) - 1])) : 0
+	const pinnedMatch = sqlText.match(/"projects"\."pinned_at"\s*<\s*\$(\d+)/)
+	const pinnedAtMs = pinnedMatch ? Date.parse(String(params[Number(pinnedMatch[1]) - 1])) : null
+	const inboxMatches = [...sqlText.matchAll(/"projects"\."is_inbox"\s*=\s*\$(\d+)/g)]
+	const cursorIsInbox = inboxMatches.some((match) => params[Number(match[1]) - 1] === true)
+
+	if (cursorIsInbox && !row.isInbox) return true
+	if (!cursorIsInbox && row.isInbox) return false
+
+	if (pinnedAtMs !== null) {
+		if (row.pinnedAt === null) return true
+		const rowPinMs = row.pinnedAt.getTime()
+		if (rowPinMs < pinnedAtMs) return true
+		if (rowPinMs > pinnedAtMs) return false
+	} else if (row.pinnedAt !== null) {
+		return false
+	}
+
+	const rowUpdatedMs = row.updatedAt.getTime()
+	if (rowUpdatedMs < updatedAtMs) return true
+	if (rowUpdatedMs > updatedAtMs) return false
+	return row.id.localeCompare(cursorId) < 0
 }
 
 export function fakeProvider(
@@ -93,6 +124,20 @@ export function fakeProvider(
 	const insertedProjects: Array<Record<string, unknown>> = []
 	const insertedMembers: Array<Record<string, unknown>> = []
 
+	const withLock = <Item>(items: Item[]) =>
+		Object.assign(Promise.resolve(items), {
+			limit: (count?: number) => {
+				const sliced = count === undefined ? items : items.slice(0, count)
+				return Object.assign(Promise.resolve(sliced), {
+					for: async () => sliced,
+				})
+			},
+			for: () =>
+				Object.assign(Promise.resolve(items), {
+					limit: async (count?: number) => (count === undefined ? items : items.slice(0, count)),
+				}),
+		})
+
 	const queryBuilder = {
 		select: () => ({
 			from: () => ({
@@ -103,15 +148,12 @@ export function fakeProvider(
 						const result = storeRows.filter(
 							(row) =>
 								row.deletedAt === null &&
-								storeMembers.some((member) => matchesMemberWhere(member, row, sqlText, query.params)),
+								storeMembers.some((member) => matchesMemberWhere(member, row, sqlText, query.params)) &&
+								matchesProjectCursor(row, sqlText, query.params),
 						)
 						const sorted = [...result].sort(compareProjectRows)
-						return Object.assign(Promise.resolve(result), {
-							limit: async (count?: number) => (count === undefined ? result : result.slice(0, count)),
-							orderBy: () =>
-								Object.assign(Promise.resolve(sorted), {
-									limit: async (count?: number) => (count === undefined ? sorted : sorted.slice(0, count)),
-								}),
+						return Object.assign(withLock(result), {
+							orderBy: () => withLock(sorted),
 						})
 					},
 				}),
@@ -319,12 +361,77 @@ function hasActiveMember(
 	projectRows: FakeProjectRow[],
 	projectId: string,
 	userId: string,
+	includeArchived = true,
 ): boolean {
-	const project = projectRows.find((row) => row.id === projectId && row.deletedAt === null)
+	const project = projectRows.find(
+		(row) => row.id === projectId && row.deletedAt === null && (includeArchived || row.archivedAt === null),
+	)
 	if (!project) return false
 	return members.some(
 		(member) => member.projectId === projectId && member.userId === userId && member.deletedAt === null,
 	)
+}
+
+function matchesTaskCursor(row: FakeTaskRow, sqlText: string, params: unknown[]): boolean {
+	const posMatch = sqlText.match(/"tasks"\."position"\s*>\s*\$(\d+)/)
+	if (posMatch) {
+		const cursorPosition = Number(params[Number(posMatch[1]) - 1])
+		const createdMatch = sqlText.match(/"tasks"\."created_at"\s*>\s*\$(\d+)/)
+		const cursorCreatedMs = createdMatch ? Date.parse(String(params[Number(createdMatch[1]) - 1])) : 0
+		const idMatch = sqlText.match(/"tasks"\."id"\s*>\s*\$(\d+)/)
+		const cursorId = idMatch ? String(params[Number(idMatch[1]) - 1]) : ''
+		if (row.position > cursorPosition) return true
+		if (row.position < cursorPosition) return false
+		const rowCreatedMs = row.createdAt.getTime()
+		if (rowCreatedMs > cursorCreatedMs) return true
+		if (rowCreatedMs < cursorCreatedMs) return false
+		return row.id.localeCompare(cursorId) > 0
+	}
+	const updatedMatch = sqlText.match(/"tasks"\."updated_at"\s*<\s*\$(\d+)/)
+	if (updatedMatch) {
+		const cursorUpdatedMs = Date.parse(String(params[Number(updatedMatch[1]) - 1]))
+		const idMatch = sqlText.match(/"tasks"\."id"\s*<\s*\$(\d+)/)
+		const cursorId = idMatch ? String(params[Number(idMatch[1]) - 1]) : ''
+		const rowUpdatedMs = row.updatedAt.getTime()
+		if (rowUpdatedMs < cursorUpdatedMs) return true
+		if (rowUpdatedMs > cursorUpdatedMs) return false
+		return row.id.localeCompare(cursorId) < 0
+	}
+	return true
+}
+
+function compareTaskByOrderClauses(
+	left: Record<string, unknown>,
+	right: Record<string, unknown>,
+	orderSqls: string[],
+): number {
+	for (const orderSql of orderSqls) {
+		const normalized = orderSql.toLowerCase()
+		if (normalized.includes('"position"') && normalized.includes('asc')) {
+			const diff = (Number(left.position) || 0) - (Number(right.position) || 0)
+			if (diff !== 0) return diff
+			continue
+		}
+		if (normalized.includes('"created_at"') && normalized.includes('asc')) {
+			const leftMs = left.createdAt instanceof Date ? left.createdAt.getTime() : 0
+			const rightMs = right.createdAt instanceof Date ? right.createdAt.getTime() : 0
+			if (leftMs !== rightMs) return leftMs - rightMs
+			continue
+		}
+		if (normalized.includes('"updated_at"') && normalized.includes('desc')) {
+			const leftMs = left.updatedAt instanceof Date ? left.updatedAt.getTime() : 0
+			const rightMs = right.updatedAt instanceof Date ? right.updatedAt.getTime() : 0
+			if (leftMs !== rightMs) return rightMs - leftMs
+			continue
+		}
+		if (normalized.includes('"id"')) {
+			const leftId = String(left.id ?? '')
+			const rightId = String(right.id ?? '')
+			const cmp = normalized.includes('desc') ? rightId.localeCompare(leftId) : leftId.localeCompare(rightId)
+			if (cmp !== 0) return cmp
+		}
+	}
+	return 0
 }
 
 function cloneDate(value: Date | null): Date | null {
@@ -337,7 +444,7 @@ export function createTasksFakeProvider(options: {
 	tasks?: FakeTaskRow[]
 	links?: FakeTaskNoteLinkRow[]
 }) {
-	const storeProjects = (options.projects ?? [baseRow]).map((row) => ({ ...row }))
+	let storeProjects = (options.projects ?? [baseRow]).map((row) => ({ ...row }))
 	const storeMembers: Array<Required<FakeMember>> = (
 		options.members ?? [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }]
 	).map((member) => ({
@@ -364,19 +471,25 @@ export function createTasksFakeProvider(options: {
 			const userIdParam = getEqParam(sqlText, query.params, '"project_members"."user_id"')
 			const projectIdParam = getEqParam(sqlText, query.params, '"project_members"."project_id"')
 			if (typeof userIdParam !== 'string' || typeof projectIdParam !== 'string') return []
-			if (!hasActiveMember(storeMembers, storeProjects, projectIdParam, userIdParam)) return []
-			return storeMembers.filter(
-				(member) =>
-					member.projectId === projectIdParam && member.userId === userIdParam && member.deletedAt === null,
-			)
+			if (!hasActiveMember(storeMembers, storeProjects, projectIdParam, userIdParam, true)) return []
+			const project = storeProjects.find((row) => row.id === projectIdParam && row.deletedAt === null)
+			return storeMembers
+				.filter(
+					(member) =>
+						member.projectId === projectIdParam && member.userId === userIdParam && member.deletedAt === null,
+				)
+				.map((member) => ({ ...member, archivedAt: project?.archivedAt ?? null }))
 		}
 		if (table === tasks) {
-			let matched = storeTasks.filter((row) => matchTaskRow(row, sqlText, query.params))
+			const hideArchived = sqlText.includes('"projects"."archived_at" is null')
+			let matched = storeTasks.filter(
+				(row) => matchTaskRow(row, sqlText, query.params) && matchesTaskCursor(row, sqlText, query.params),
+			)
 			if (joined) {
 				const userIdParam = getEqParam(sqlText, query.params, '"project_members"."user_id"')
 				if (typeof userIdParam === 'string') {
 					matched = matched.filter((row) =>
-						hasActiveMember(storeMembers, storeProjects, row.projectId, userIdParam),
+						hasActiveMember(storeMembers, storeProjects, row.projectId, userIdParam, !hideArchived),
 					)
 				}
 			}
@@ -384,20 +497,18 @@ export function createTasksFakeProvider(options: {
 				const maxPosition = matched.reduce((max, row) => Math.max(row.position, max), 0)
 				return [{ maxPosition: matched.length > 0 ? maxPosition : null }]
 			}
+			if (fields && 'projectName' in fields) {
+				return matched.map((row) => {
+					const project = storeProjects.find((item) => item.id === row.projectId)
+					return { ...row, projectName: project?.name ?? '', projectIcon: project?.icon ?? null }
+				})
+			}
 			return matched.map((row) => ({ ...row }))
 		}
 		return []
 	}
 
 	const makeSelectResult = (rows: Array<Record<string, unknown>>) => {
-		const sorted = [...rows].sort((left, right) => {
-			const leftPos = typeof left.position === 'number' ? left.position : 0
-			const rightPos = typeof right.position === 'number' ? right.position : 0
-			if (leftPos !== rightPos) return leftPos - rightPos
-			const leftTime = left.createdAt instanceof Date ? left.createdAt.getTime() : 0
-			const rightTime = right.createdAt instanceof Date ? right.createdAt.getTime() : 0
-			return leftTime - rightTime
-		})
 		const withLock = (items: Array<Record<string, unknown>>) =>
 			Object.assign(Promise.resolve(items), {
 				limit: async (count: number) => items.slice(0, count),
@@ -411,11 +522,14 @@ export function createTasksFakeProvider(options: {
 		return Object.assign(Promise.resolve(rows), {
 			limit: makeLimit(rows),
 			for: () => withLock(rows),
-			orderBy: () =>
-				Object.assign(Promise.resolve(sorted), {
+			orderBy: (...orderExpressions: SQL[]) => {
+				const orderSqls = orderExpressions.map((expression) => pgDialect.sqlToQuery(expression).sql)
+				const sorted = [...rows].sort((left, right) => compareTaskByOrderClauses(left, right, orderSqls))
+				return Object.assign(Promise.resolve(sorted), {
 					limit: makeLimit(sorted),
 					for: () => withLock(sorted),
-				}),
+				})
+			},
 		})
 	}
 
@@ -564,6 +678,13 @@ export function createTasksFakeProvider(options: {
 	const db = {
 		...queryBuilder,
 		transaction: async <Result>(callback: (transaction: unknown) => Promise<Result>): Promise<Result> => {
+			const projectsSnapshot = storeProjects.map((project) => ({
+				...project,
+				archivedAt: cloneDate(project.archivedAt),
+				createdAt: new Date(project.createdAt.getTime()),
+				updatedAt: new Date(project.updatedAt.getTime()),
+				deletedAt: cloneDate(project.deletedAt),
+			}))
 			const tasksSnapshot = storeTasks.map((row) => ({
 				...row,
 				createdAt: new Date(row.createdAt.getTime()),
@@ -579,6 +700,7 @@ export function createTasksFakeProvider(options: {
 			try {
 				return await callback(queryBuilder)
 			} catch (error) {
+				storeProjects = projectsSnapshot
 				storeTasks = tasksSnapshot
 				storeLinks = linksSnapshot
 				throw error
@@ -600,6 +722,9 @@ export function createTasksFakeProvider(options: {
 		provider,
 		db,
 		counters,
+		get projects() {
+			return storeProjects
+		},
 		get tasks() {
 			return storeTasks
 		},

@@ -4,14 +4,12 @@ import { projectMembers, projects, taskNoteLinks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError } from '../../utils/errors'
 import { findPgError, PG_RAISE_EXCEPTION, PG_UNIQUE_VIOLATION } from '../../utils/pg-errors'
-import type { CreateNoteBody, Note } from '../notes/model'
+import type { CreateNoteBody, PaginatedNoteSummaries } from '../notes/model'
 import { NotesService } from '../notes/service'
 import { assertProjectMember } from '../projects/access'
-import type { Task } from '../tasks/model'
+import type { PaginatedTasks } from '../tasks/model'
 import { TasksService } from '../tasks/service'
 import type { CreateLinkBody, DeletedLink, NoteFromTaskResult, TaskNoteLink } from './model'
-
-const LINKS_LIST_LIMIT = 200
 
 export class LinkNotFoundError extends HttpError {
 	constructor(message = 'Link not found') {
@@ -141,7 +139,12 @@ export const LinksService = {
 		await softDeleteActiveLinks(transaction, inArray(taskNoteLinks.taskId, taskIds), now)
 	},
 
-	listNotesForTask: async (db: Db, userId: string, taskId: string): Promise<Note[]> => {
+	listNotesForTask: async (
+		db: Db,
+		userId: string,
+		taskId: string,
+		options: { cursor?: string; limit?: number } = {},
+	): Promise<PaginatedNoteSummaries> => {
 		const task = await TasksService.getMemberTask(db, userId, taskId)
 		const linkRows = await db
 			.select({ noteId: taskNoteLinks.noteId })
@@ -154,10 +157,15 @@ export const LinksService = {
 				),
 			)
 		const noteIds = linkRows.map((linkRow) => linkRow.noteId)
-		return NotesService.listActiveByIdsInProject(db, task.projectId, noteIds, LINKS_LIST_LIMIT)
+		return NotesService.listActiveByIdsInProject(db, task.projectId, noteIds, options)
 	},
 
-	listTasksForNote: async (db: Db, userId: string, noteId: string): Promise<Task[]> => {
+	listTasksForNote: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		options: { cursor?: string; limit?: number } = {},
+	): Promise<PaginatedTasks> => {
 		const note = await NotesService.getMemberNote(db, userId, noteId)
 		const linkRows = await db
 			.select({ taskId: taskNoteLinks.taskId })
@@ -170,7 +178,7 @@ export const LinksService = {
 				),
 			)
 		const taskIds = linkRows.map((linkRow) => linkRow.taskId)
-		return TasksService.listActiveByIdsInProject(db, note.projectId, taskIds, LINKS_LIST_LIMIT)
+		return TasksService.listActiveByIdsInProject(db, note.projectId, taskIds, options)
 	},
 
 	create: async (db: Db, body: CreateLinkBody, actor: ActorContext): Promise<TaskNoteLink> =>
@@ -185,6 +193,10 @@ export const LinksService = {
 				if (task.projectId !== note.projectId) {
 					throw new ConflictError('Task and note must belong to the same project')
 				}
+				await assertProjectMember(transaction, actor.userId, task.projectId, {
+					lock: 'share',
+					requireUnarchived: true,
+				})
 
 				const [created] = await transaction
 					.insert(taskNoteLinks)
@@ -214,6 +226,10 @@ export const LinksService = {
 			db.transaction(async (transaction) => {
 				const lockedTask = await TasksService.getMemberTask(transaction, actor.userId, taskId, {
 					lock: 'share',
+				})
+				await assertProjectMember(transaction, actor.userId, lockedTask.projectId, {
+					lock: 'share',
+					requireUnarchived: true,
 				})
 
 				const createdNote = await NotesService.createInProject(
@@ -247,10 +263,17 @@ export const LinksService = {
 	},
 
 	remove: async (db: Db, userId: string, linkId: string, expectedVersion: number): Promise<DeletedLink> => {
+		const initial = await requireMemberLink(db, userId, linkId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
+			await assertProjectMember(transaction, userId, initial.projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+			})
 			const existing = await requireMemberLink(transaction, userId, linkId, { lock: 'update' })
-			await assertProjectMember(transaction, userId, existing.projectId, { lock: 'share' })
+			if (existing.projectId !== initial.projectId) {
+				throw new ConflictError('Link was moved concurrently')
+			}
 			const [deleted] = await transaction
 				.update(taskNoteLinks)
 				.set({

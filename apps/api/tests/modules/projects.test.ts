@@ -2,9 +2,9 @@ import { describe, expect, it } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { createApp } from '../../src/app'
 import { projectMembers } from '../../src/db/schema'
-import { ProjectNotFoundError } from '../../src/modules/projects/access'
+import { ProjectArchivedError, ProjectNotFoundError } from '../../src/modules/projects/access'
 import { ProjectsService, toProject } from '../../src/modules/projects/service'
-import { ConflictError } from '../../src/utils/errors'
+import { ConflictError, UnprocessableError } from '../../src/utils/errors'
 import { baseActor, baseRow, fakeProvider } from '../helpers'
 
 describe('toProject', () => {
@@ -36,7 +36,7 @@ describe('projects routes', () => {
 		expect(await response.json()).toEqual({ error: 'Unauthorized' })
 	})
 
-	it('lists member projects in snake_case and releases the database handle', async () => {
+	it('lists member projects in snake_case envelope and releases the database handle', async () => {
 		const { provider, counters } = fakeProvider()
 		const response = await createApp(provider, {
 			resolveActorOverride: async () => baseActor,
@@ -44,8 +44,9 @@ describe('projects routes', () => {
 		const body = await response.json()
 
 		expect(response.status).toBe(200)
-		expect(body).toHaveLength(1)
-		expect(Object.keys(body[0]).sort()).toEqual(
+		expect(body.next_cursor).toBeNull()
+		expect(body.items).toHaveLength(1)
+		expect(Object.keys(body.items[0]).sort()).toEqual(
 			[
 				'archived_at',
 				'created_at',
@@ -143,12 +144,13 @@ describe('projects routes', () => {
 		}
 	})
 
-	it('filters archived projects on GET /projects unless include_archived=true', async () => {
+	it('filters archived projects and supports cursor pagination on GET /projects', async () => {
 		const archivedRow = {
 			...baseRow,
 			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0099',
 			name: 'Archived',
 			archivedAt: new Date('2026-12-22T10:00:00.000Z'),
+			updatedAt: new Date('2026-12-22T10:00:00.000Z'),
 		}
 		const { provider } = fakeProvider(
 			[baseRow, archivedRow],
@@ -161,25 +163,45 @@ describe('projects routes', () => {
 
 		const defaultResponse = await app.handle(new Request('http://localhost/projects'))
 		expect(defaultResponse.status).toBe(200)
-		expect((await defaultResponse.json()).map((project: { id: string }) => project.id)).toEqual([baseRow.id])
+		expect((await defaultResponse.json()).items.map((project: { id: string }) => project.id)).toEqual([
+			baseRow.id,
+		])
 
 		const explicitFalseResponse = await app.handle(
 			new Request('http://localhost/projects?include_archived=false'),
 		)
 		expect(explicitFalseResponse.status).toBe(200)
-		expect((await explicitFalseResponse.json()).map((project: { id: string }) => project.id)).toEqual([
+		expect((await explicitFalseResponse.json()).items.map((project: { id: string }) => project.id)).toEqual([
 			baseRow.id,
 		])
 
-		const allResponse = await app.handle(new Request('http://localhost/projects?include_archived=true'))
-		expect(allResponse.status).toBe(200)
-		expect((await allResponse.json()).map((project: { id: string }) => project.id)).toHaveLength(2)
+		const pageOneResponse = await app.handle(
+			new Request('http://localhost/projects?include_archived=true&limit=1'),
+		)
+		expect(pageOneResponse.status).toBe(200)
+		const pageOne = await pageOneResponse.json()
+		expect(pageOne.items.map((project: { id: string }) => project.id)).toEqual([archivedRow.id])
+		expect(pageOne.next_cursor).toEqual(expect.any(String))
 
-		const invalidResponse = await app.handle(new Request('http://localhost/projects?include_archived=maybe'))
-		expect(invalidResponse.status).toBe(422)
+		const pageTwoResponse = await app.handle(
+			new Request(
+				`http://localhost/projects?include_archived=true&limit=1&cursor=${encodeURIComponent(pageOne.next_cursor)}`,
+			),
+		)
+		expect(pageTwoResponse.status).toBe(200)
+		const pageTwo = await pageTwoResponse.json()
+		expect(pageTwo.items.map((project: { id: string }) => project.id)).toEqual([baseRow.id])
+		expect(pageTwo.next_cursor).toBeNull()
+
+		expect((await app.handle(new Request('http://localhost/projects?include_archived=maybe'))).status).toBe(
+			422,
+		)
+		expect((await app.handle(new Request('http://localhost/projects?limit=0'))).status).toBe(422)
+		expect((await app.handle(new Request('http://localhost/projects?limit=101'))).status).toBe(422)
+		expect((await app.handle(new Request('http://localhost/projects?cursor=invalid'))).status).toBe(422)
 	})
 
-	it('updates a project on PATCH /projects/:projectId and enforces 422, 404, and 409', async () => {
+	it('updates a project on PATCH /projects/:projectId and enforces 422, 404, and 409 including archived read-only', async () => {
 		const inboxRow = {
 			...baseRow,
 			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0088',
@@ -248,6 +270,37 @@ describe('projects routes', () => {
 		expect(await archiveGeneralResponse.json()).toEqual({ error: 'Cannot archive the General project' })
 		expect(rows[1]?.archivedAt).toBeNull()
 		expect(rows[1]?.version).toBe(3)
+
+		const archiveProjectResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 4, archived: true }),
+			}),
+		)
+		expect(archiveProjectResponse.status).toBe(200)
+
+		const mutateArchivedResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 5, name: 'Blocked' }),
+			}),
+		)
+		expect(mutateArchivedResponse.status).toBe(409)
+		expect(await mutateArchivedResponse.json()).toEqual({
+			error: 'Archived project is read-only; unarchive it first',
+		})
+
+		const unarchiveResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 5, archived: false }),
+			}),
+		)
+		expect(unarchiveResponse.status).toBe(200)
+		expect((await unarchiveResponse.json()).archived_at).toBeNull()
 
 		const foreignApp = createApp(provider, {
 			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
@@ -348,28 +401,37 @@ describe('ProjectsService', () => {
 		updatedAt: new Date('2026-12-23T10:00:00.000Z'),
 	}
 
-	it('filters archived projects by default, includes them when requested, and orders General then pinned then recent', async () => {
+	it('filters archived projects by default, orders General then pinned then recent, and paginates across NULLS LAST', async () => {
 		const rows = [baseRow, archivedRow, pinnedRow, inboxRow]
 		const members = rows.map((row) => ({ projectId: row.id, userId: 'user-1', role: 'owner' as const }))
 		const { db } = fakeProvider(rows, members)
 
 		const activeList = await ProjectsService.list(db, 'user-1')
-		expect(activeList.map((project) => project.id)).toEqual([inboxRow.id, pinnedRow.id, baseRow.id])
+		expect(activeList.items.map((project) => project.id)).toEqual([inboxRow.id, pinnedRow.id, baseRow.id])
+		expect(activeList.next_cursor).toBeNull()
 
-		const allList = await ProjectsService.list(db, 'user-1', { includeArchived: true })
-		expect(allList.map((project) => project.id)).toEqual([
-			inboxRow.id,
-			pinnedRow.id,
-			archivedRow.id,
-			baseRow.id,
-		])
+		const pageOne = await ProjectsService.list(db, 'user-1', { includeArchived: true, limit: 2 })
+		expect(pageOne.items.map((project) => project.id)).toEqual([inboxRow.id, pinnedRow.id])
+		expect(pageOne.next_cursor).not.toBeNull()
+
+		const pageTwo = await ProjectsService.list(db, 'user-1', {
+			includeArchived: true,
+			limit: 2,
+			cursor: pageOne.next_cursor ?? undefined,
+		})
+		expect(pageTwo.items.map((project) => project.id)).toEqual([archivedRow.id, baseRow.id])
+		expect(pageTwo.next_cursor).toBeNull()
+
+		await expect(ProjectsService.list(db, 'user-1', { cursor: 'not-a-valid-cursor' })).rejects.toBeInstanceOf(
+			UnprocessableError,
+		)
 
 		const directArchived = await ProjectsService.getById(db, 'user-1', archivedRow.id)
 		expect(directArchived.id).toBe(archivedRow.id)
 		expect(directArchived.archived_at).toBe('2026-12-23T10:00:00.000Z')
 	})
 
-	it('updates rename, icon, pinned, and archived fields while incrementing version', async () => {
+	it('updates rename, icon, pinned, and archived fields and enforces read-only when archived', async () => {
 		const { db } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
 
 		const renamed = await ProjectsService.update(db, 'user-1', baseRow.id, {
@@ -377,30 +439,55 @@ describe('ProjectsService', () => {
 			name: 'Sistem Operasi',
 			icon: 'folder',
 			pinned: true,
-			archived: true,
 		})
 		expect(renamed.name).toBe('Sistem Operasi')
 		expect(renamed.icon).toBe('folder')
 		expect(renamed.pinned_at).not.toBeNull()
-		expect(renamed.archived_at).not.toBeNull()
 		expect(renamed.version).toBe(4)
 
-		const cleared = await ProjectsService.update(db, 'user-1', baseRow.id, {
+		const archived = await ProjectsService.update(db, 'user-1', baseRow.id, {
 			expected_version: 4,
+			archived: true,
+		})
+		expect(archived.archived_at).not.toBeNull()
+		expect(archived.version).toBe(5)
+
+		await expect(
+			ProjectsService.update(db, 'user-1', baseRow.id, {
+				expected_version: 5,
+				name: 'Nope',
+			}),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+
+		await expect(
+			ProjectsService.update(db, 'user-1', baseRow.id, {
+				expected_version: 5,
+				pinned: false,
+			}),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+
+		await expect(
+			ProjectsService.update(db, 'user-2', baseRow.id, {
+				expected_version: 99,
+				name: 'Foreign',
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+
+		const unarchived = await ProjectsService.update(db, 'user-1', baseRow.id, {
+			expected_version: 5,
+			archived: false,
 			icon: null,
 			pinned: false,
-			archived: false,
 		})
-		expect(cleared.icon).toBeNull()
-		expect(cleared.pinned_at).toBeNull()
-		expect(cleared.archived_at).toBeNull()
-		expect(cleared.version).toBe(5)
+		expect(unarchived.icon).toBeNull()
+		expect(unarchived.pinned_at).toBeNull()
+		expect(unarchived.archived_at).toBeNull()
+		expect(unarchived.version).toBe(6)
 	})
 
-	it('preserves existing pinned_at and archived_at timestamps when repeated true is sent', async () => {
+	it('preserves existing pinned_at when repeated true is sent on an active project', async () => {
 		const originalPinnedAt = new Date('2026-12-01T08:00:00.000Z')
-		const originalArchivedAt = new Date('2026-12-02T09:00:00.000Z')
-		const existingRow = { ...baseRow, pinnedAt: originalPinnedAt, archivedAt: originalArchivedAt }
+		const existingRow = { ...baseRow, pinnedAt: originalPinnedAt }
 		const { db } = fakeProvider(
 			[existingRow],
 			[{ projectId: existingRow.id, userId: 'user-1', role: 'owner' }],
@@ -409,10 +496,8 @@ describe('ProjectsService', () => {
 		const updated = await ProjectsService.update(db, 'user-1', existingRow.id, {
 			expected_version: 3,
 			pinned: true,
-			archived: true,
 		})
 		expect(updated.pinned_at).toBe(originalPinnedAt.toISOString())
-		expect(updated.archived_at).toBe(originalArchivedAt.toISOString())
 		expect(updated.version).toBe(4)
 	})
 
@@ -453,19 +538,29 @@ describe('ProjectsService', () => {
 		)
 	})
 
-	it('soft-deletes project and active memberships inside a transaction', async () => {
+	it('allows deleting an archived non-General project and checks membership inside transaction', async () => {
 		const { db, rows, members } = fakeProvider(
-			[baseRow],
-			[{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }],
+			[archivedRow],
+			[{ projectId: archivedRow.id, userId: 'user-1', role: 'owner' }],
 		)
 
-		const deleted = await ProjectsService.remove(db, 'user-1', baseRow.id, baseRow.version)
-		expect(deleted.id).toBe(baseRow.id)
-		expect(deleted.version).toBe(baseRow.version + 1)
+		const deleted = await ProjectsService.remove(db, 'user-1', archivedRow.id, archivedRow.version)
+		expect(deleted.id).toBe(archivedRow.id)
+		expect(deleted.version).toBe(archivedRow.version + 1)
 		expect(Number.isNaN(Date.parse(deleted.deleted_at))).toBe(false)
 		expect(rows[0]?.deletedAt).not.toBeNull()
 		expect(members[0]?.deletedAt).not.toBeNull()
 		expect(members[0]?.version).toBe(2)
+
+		const raceFake = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
+		const originalTransaction = raceFake.db.transaction
+		raceFake.db.transaction = (async (callback: Parameters<typeof originalTransaction>[0]) => {
+			if (raceFake.rows[0]) raceFake.rows[0].deletedAt = new Date('2026-12-23T00:00:00.000Z')
+			return originalTransaction(callback)
+		}) as typeof raceFake.db.transaction
+		await expect(
+			ProjectsService.remove(raceFake.db, 'user-1', baseRow.id, baseRow.version),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
 	})
 
 	it('executes fakeProvider update with returning exactly once', async () => {
@@ -480,5 +575,86 @@ describe('ProjectsService', () => {
 			.returning()
 		await Promise.resolve()
 		expect(members[0]?.version).toBe(2)
+	})
+
+	it('acquires FOR UPDATE on projects before FOR SHARE on project_members to prevent lock-upgrade deadlocks', async () => {
+		const lockOrder: Array<{ strength: string; ofTables: number }> = []
+		const recordLock = (strength: string, config?: { of?: unknown }) => {
+			const ofValue = config?.of
+			lockOrder.push({ strength, ofTables: Array.isArray(ofValue) ? ofValue.length : ofValue ? 1 : 0 })
+		}
+		const baseRows = [
+			{
+				...baseRow,
+				projectId: baseRow.id,
+				userId: 'user-1',
+				role: 'owner' as const,
+			},
+		]
+		const fakeTx = {
+			select: () => ({
+				from: () => ({
+					innerJoin: () => ({
+						where: () => ({
+							limit: () => ({
+								for: async (strength: string, config?: { of?: unknown }) => {
+									recordLock(strength, config)
+									return baseRows
+								},
+							}),
+						}),
+					}),
+				}),
+			}),
+			update: () => ({
+				set: () => ({
+					where: () => ({
+						returning: async () => [{ ...baseRow, version: 4, deletedAt: new Date() }],
+					}),
+				}),
+			}),
+		}
+		const fakeDb = {
+			transaction: async <Result>(callback: (transaction: unknown) => Promise<Result>) => callback(fakeTx),
+		} as unknown as Parameters<typeof ProjectsService.update>[0]
+
+		await ProjectsService.update(fakeDb, 'user-1', baseRow.id, { expected_version: 3, name: 'No deadlock' })
+		expect(lockOrder).toEqual([
+			{ strength: 'update', ofTables: 1 },
+			{ strength: 'share', ofTables: 2 },
+		])
+
+		lockOrder.length = 0
+		await ProjectsService.remove(fakeDb, 'user-1', baseRow.id, 3)
+		expect(lockOrder).toEqual([
+			{ strength: 'update', ofTables: 1 },
+			{ strength: 'share', ofTables: 2 },
+		])
+	})
+
+	it('returns 404 over HTTP for foreign PATCH and DELETE on an archived project', async () => {
+		const archivedProject = { ...baseRow, archivedAt: new Date('2026-12-22T00:00:00.000Z') }
+		const { provider } = fakeProvider(
+			[archivedProject],
+			[{ projectId: archivedProject.id, userId: 'user-1', role: 'owner' }],
+		)
+		const foreignApp = createApp(provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const patchResponse = await foreignApp.handle(
+			new Request(`http://localhost/projects/${archivedProject.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 3, name: 'Foreign' }),
+			}),
+		)
+		expect(patchResponse.status).toBe(404)
+
+		const deleteResponse = await foreignApp.handle(
+			new Request(`http://localhost/projects/${archivedProject.id}?expected_version=3`, {
+				method: 'DELETE',
+			}),
+		)
+		expect(deleteResponse.status).toBe(404)
 	})
 })

@@ -1,9 +1,9 @@
 import { Elysia } from 'elysia'
-import { z } from 'zod'
 import type { DbProvider } from '../../db/client'
 import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
-import { CreateNoteBodySchema, NoteParamsSchema, NoteSchema } from '../notes/model'
-import { TaskParamsSchema, TaskSchema } from '../tasks/model'
+import { PaginationQuerySchema } from '../../utils/pagination'
+import { CreateNoteBodySchema, NoteParamsSchema, PaginatedNoteSummariesSchema } from '../notes/model'
+import { PaginatedTasksSchema, TaskParamsSchema } from '../tasks/model'
 import {
 	CreateLinkBodySchema,
 	DeletedLinkSchema,
@@ -21,16 +21,20 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 			'/tasks/:taskId/notes',
 			{
 				params: TaskParamsSchema,
+				query: PaginationQuerySchema,
 				response: {
-					200: z.array(NoteSchema),
+					200: PaginatedNoteSummariesSchema,
 					401: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 				},
 			},
-			({ params, request }) =>
+			({ params, query, request }) =>
 				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					LinksService.listNotesForTask(db, actor.userId, params.taskId),
+					LinksService.listNotesForTask(db, actor.userId, params.taskId, {
+						cursor: query.cursor,
+						limit: query.limit,
+					}),
 				),
 		)
 		.post(
@@ -42,6 +46,7 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					201: NoteFromTaskResultSchema,
 					401: ErrorResponseSchema,
 					404: ErrorResponseSchema,
+					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 				},
 			},
@@ -56,16 +61,20 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 			'/notes/:noteId/tasks',
 			{
 				params: NoteParamsSchema,
+				query: PaginationQuerySchema,
 				response: {
-					200: z.array(TaskSchema),
+					200: PaginatedTasksSchema,
 					401: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 				},
 			},
-			({ params, request }) =>
+			({ params, query, request }) =>
 				withAuthenticatedDb(acquireDb, request.headers, options, (db, actor) =>
-					LinksService.listTasksForNote(db, actor.userId, params.noteId),
+					LinksService.listTasksForNote(db, actor.userId, params.noteId, {
+						cursor: query.cursor,
+						limit: query.limit,
+					}),
 				),
 		)
 		.post(

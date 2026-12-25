@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../../src/app'
 import { NoteNotFoundError, NotesService, toNote } from '../../src/modules/notes/service'
-import { ProjectNotFoundError } from '../../src/modules/projects/access'
-import { ConflictError } from '../../src/utils/errors'
+import { ProjectArchivedError, ProjectNotFoundError } from '../../src/modules/projects/access'
+import { ConflictError, UnprocessableError } from '../../src/utils/errors'
+import { decodeCursor, PinnedUpdatedIdCursorSchema } from '../../src/utils/pagination'
 import { baseActor, baseRow } from '../helpers'
 import { baseLinkRow, baseNoteRow, createNotesLinksFakeProvider } from '../notes-links-helpers'
 
@@ -60,18 +61,150 @@ describe('NotesService', () => {
 		})
 
 		const defaultList = await NotesService.listGlobal(fake.db, 'user-1')
-		expect(defaultList.map((note) => note.id)).toEqual([pinnedNote.id, baseNoteRow.id])
+		expect(defaultList.items.map((note) => note.id)).toEqual([pinnedNote.id, baseNoteRow.id])
+		expect(defaultList.next_cursor).toBeNull()
 
-		const withArchived = await NotesService.listGlobal(fake.db, 'user-1', {
+		const pageOne = await NotesService.listGlobal(fake.db, 'user-1', {
 			includeArchivedProjects: true,
+			limit: 1,
 		})
-		expect(withArchived.map((note) => note.id)).toEqual([
-			pinnedNote.id,
-			archivedProjectNote.id,
-			baseNoteRow.id,
-		])
+		expect(pageOne.items.map((note) => note.id)).toEqual([pinnedNote.id])
+		expect(pageOne.next_cursor).not.toBeNull()
 
-		expect(await NotesService.listGlobal(fake.db, 'user-2')).toEqual([])
+		const pageTwo = await NotesService.listGlobal(fake.db, 'user-1', {
+			includeArchivedProjects: true,
+			limit: 2,
+			cursor: pageOne.next_cursor ?? undefined,
+		})
+		expect(pageTwo.items.map((note) => note.id)).toEqual([archivedProjectNote.id, baseNoteRow.id])
+		expect(pageTwo.next_cursor).toBeNull()
+
+		await expect(NotesService.listGlobal(fake.db, 'user-1', { cursor: 'bad-cursor' })).rejects.toBeInstanceOf(
+			UnprocessableError,
+		)
+
+		expect(await NotesService.listGlobal(fake.db, 'user-2')).toEqual({ items: [], next_cursor: null })
+	})
+
+	it('returns truncated body_preview without body_markdown in lists and full body_markdown on getById', async () => {
+		const longBody = 'x'.repeat(400)
+		const longNote = { ...baseNoteRow, bodyMarkdown: longBody }
+		const fake = createNotesLinksFakeProvider({ notes: [longNote] })
+
+		const globalPage = await NotesService.listGlobal(fake.db, 'user-1')
+		expect(globalPage.items[0]?.body_preview).toBe('x'.repeat(240))
+		expect('body_markdown' in (globalPage.items[0] ?? {})).toBe(false)
+
+		const projectPage = await NotesService.listByProject(fake.db, 'user-1', baseRow.id)
+		expect(projectPage.items[0]?.body_preview).toBe('x'.repeat(240))
+		expect('body_markdown' in (projectPage.items[0] ?? {})).toBe(false)
+
+		const detail = await NotesService.getById(fake.db, 'user-1', baseNoteRow.id)
+		expect(detail.body_markdown).toBe(longBody)
+	})
+
+	it('preserves full microsecond timestamps in next_cursor without losing precision from Date.toISOString', async () => {
+		const microUpdated = '2026-12-21T11:30:00.123456Z'
+		const microPinned = '2026-12-22T08:00:00.654321Z'
+		const fakeRows = [
+			{
+				...baseNoteRow,
+				id: NOTE_ID_2,
+				bodyPreview: 'first',
+				pinnedAt: new Date(microPinned),
+				updatedAt: new Date(microUpdated),
+				pinnedAtCursor: microPinned,
+				updatedAtCursor: microUpdated,
+			},
+			{
+				...baseNoteRow,
+				id: NOTE_ID_3,
+				bodyPreview: 'second',
+				pinnedAt: null,
+				updatedAt: new Date('2026-12-20T00:00:00.000Z'),
+				pinnedAtCursor: null,
+				updatedAtCursor: '2026-12-20T00:00:00.000000Z',
+			},
+		]
+		const fakeDb = {
+			select: () => ({
+				from: () => ({
+					innerJoin: () => ({
+						innerJoin: () => ({
+							where: () => ({
+								orderBy: () => ({
+									limit: async () => fakeRows,
+								}),
+							}),
+						}),
+					}),
+				}),
+			}),
+		} as unknown as Parameters<typeof NotesService.listGlobal>[0]
+
+		const page = await NotesService.listGlobal(fakeDb, 'user-1', { limit: 1 })
+		expect(page.next_cursor).not.toBeNull()
+		const decoded = decodeCursor(page.next_cursor ?? '', PinnedUpdatedIdCursorSchema)
+		expect(decoded.pinned_at).toBe(microPinned)
+		expect(decoded.updated_at).toBe(microUpdated)
+		expect(page.items[0]?.updated_at).toBe('2026-12-21T11:30:00.123Z')
+	})
+
+	it('enforces archived project read-only on note mutations and move while keeping foreign 404', async () => {
+		const archivedProject = {
+			...baseRow,
+			id: ARCHIVED_PROJECT_ID,
+			name: 'Archived',
+			archivedAt: new Date('2026-12-22T00:00:00.000Z'),
+		}
+		const archivedNote = { ...baseNoteRow, id: NOTE_ID_2, projectId: ARCHIVED_PROJECT_ID }
+		const fake = createNotesLinksFakeProvider({
+			projects: [baseRow, archivedProject],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: ARCHIVED_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			notes: [baseNoteRow, archivedNote],
+			links: [baseLinkRow],
+		})
+
+		expect((await NotesService.listByProject(fake.db, 'user-1', ARCHIVED_PROJECT_ID)).items).toHaveLength(1)
+		expect((await NotesService.getById(fake.db, 'user-1', archivedNote.id)).id).toBe(archivedNote.id)
+
+		await expect(
+			NotesService.create(fake.db, ARCHIVED_PROJECT_ID, { title: 'Blocked' }, baseActor),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(
+			NotesService.update(fake.db, 'user-1', archivedNote.id, { expected_version: 1, title: 'Blocked' }),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		await expect(NotesService.remove(fake.db, 'user-1', archivedNote.id, 1)).rejects.toBeInstanceOf(
+			ProjectArchivedError,
+		)
+		await expect(
+			NotesService.move(fake.db, 'user-1', baseNoteRow.id, {
+				expected_version: 1,
+				target_project_id: ARCHIVED_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+		expect(fake.links[0]?.deletedAt).toBeNull()
+		await expect(
+			NotesService.move(fake.db, 'user-1', archivedNote.id, {
+				expected_version: 1,
+				target_project_id: baseRow.id,
+			}),
+		).rejects.toBeInstanceOf(ProjectArchivedError)
+
+		await expect(
+			NotesService.create(
+				fake.db,
+				ARCHIVED_PROJECT_ID,
+				{ title: 'Foreign' },
+				{ ...baseActor, userId: 'user-2' },
+			),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+		await expect(
+			NotesService.update(fake.db, 'user-2', archivedNote.id, { expected_version: 99, title: 'Foreign' }),
+		).rejects.toBeInstanceOf(NoteNotFoundError)
 	})
 
 	it('lists project notes ordered pinned then recent, checks membership, and hides soft-deleted projects', async () => {
@@ -88,7 +221,19 @@ describe('NotesService', () => {
 		}
 		const fake = createNotesLinksFakeProvider({ notes: [baseNoteRow, newerUnpinned, pinnedOlder] })
 		const list = await NotesService.listByProject(fake.db, 'user-1', baseRow.id)
-		expect(list.map((note) => note.id)).toEqual([pinnedOlder.id, newerUnpinned.id, baseNoteRow.id])
+		expect(list.items.map((note) => note.id)).toEqual([pinnedOlder.id, newerUnpinned.id, baseNoteRow.id])
+		expect(list.next_cursor).toBeNull()
+
+		const projectPageOne = await NotesService.listByProject(fake.db, 'user-1', baseRow.id, { limit: 1 })
+		expect(projectPageOne.items.map((note) => note.id)).toEqual([pinnedOlder.id])
+		expect(projectPageOne.next_cursor).not.toBeNull()
+
+		const projectPageTwo = await NotesService.listByProject(fake.db, 'user-1', baseRow.id, {
+			limit: 2,
+			cursor: projectPageOne.next_cursor ?? undefined,
+		})
+		expect(projectPageTwo.items.map((note) => note.id)).toEqual([newerUnpinned.id, baseNoteRow.id])
+		expect(projectPageTwo.next_cursor).toBeNull()
 		await expect(NotesService.listByProject(fake.db, 'user-2', baseRow.id)).rejects.toBeInstanceOf(
 			ProjectNotFoundError,
 		)
@@ -149,6 +294,68 @@ describe('NotesService', () => {
 		await expect(
 			NotesService.create(fake.db, baseRow.id, { title: 'Nope' }, { ...baseActor, userId: 'user-2' }),
 		).rejects.toBeInstanceOf(ProjectNotFoundError)
+	})
+
+	it('acquires FOR SHARE on project before FOR UPDATE on note during update and remove', async () => {
+		const lockOrder: Array<{ strength: string; ofTables: number }> = []
+		const fakeRows = [
+			{
+				...baseNoteRow,
+				projectId: baseRow.id,
+				userId: 'user-1',
+				role: 'owner' as const,
+				archivedAt: null,
+			},
+		]
+		const selectStub = () => ({
+			from: () => {
+				const chain = {
+					innerJoin: () => chain,
+					where: () => ({
+						limit: () =>
+							Object.assign(Promise.resolve(fakeRows), {
+								for: async (strength: string, config?: { of?: unknown }) => {
+									const ofValue = config?.of
+									lockOrder.push({
+										strength,
+										ofTables: Array.isArray(ofValue) ? ofValue.length : ofValue ? 1 : 0,
+									})
+									return fakeRows
+								},
+							}),
+					}),
+				}
+				return chain
+			},
+		})
+		const fakeDb = {
+			select: selectStub,
+			transaction: async <Result>(callback: (transaction: unknown) => Promise<Result>) =>
+				callback({
+					select: selectStub,
+					update: () => ({
+						set: () => ({
+							where: () =>
+								Object.assign(Promise.resolve([]), {
+									returning: async () => [{ ...baseNoteRow, version: 2, deletedAt: new Date() }],
+								}),
+						}),
+					}),
+				}),
+		} as unknown as Parameters<typeof NotesService.update>[0]
+
+		await NotesService.update(fakeDb, 'user-1', baseNoteRow.id, { expected_version: 1, title: 'Ordered' })
+		expect(lockOrder).toEqual([
+			{ strength: 'share', ofTables: 2 },
+			{ strength: 'update', ofTables: 1 },
+		])
+
+		lockOrder.length = 0
+		await NotesService.remove(fakeDb, 'user-1', baseNoteRow.id, 1)
+		expect(lockOrder).toEqual([
+			{ strength: 'share', ofTables: 2 },
+			{ strength: 'update', ofTables: 1 },
+		])
 	})
 
 	it('moves a note after soft-deleting active links and rolls back on stale version or project deletion', async () => {
@@ -330,15 +537,17 @@ describe('notes routes', () => {
 
 		const defaultGlobalResponse = await ownerApp.handle(new Request('http://localhost/notes'))
 		expect(defaultGlobalResponse.status).toBe(200)
-		expect((await defaultGlobalResponse.json()).map((note: { id: string }) => note.id)).toEqual([
-			baseNoteRow.id,
-		])
+		const defaultGlobalBody = await defaultGlobalResponse.json()
+		expect(defaultGlobalBody.items.map((note: { id: string }) => note.id)).toEqual([baseNoteRow.id])
+		expect(defaultGlobalBody.next_cursor).toBeNull()
+		expect('body_markdown' in defaultGlobalBody.items[0]).toBe(false)
+		expect(typeof defaultGlobalBody.items[0].body_preview).toBe('string')
 
 		const falseArchivedResponse = await ownerApp.handle(
 			new Request('http://localhost/notes?include_archived_projects=false'),
 		)
 		expect(falseArchivedResponse.status).toBe(200)
-		expect((await falseArchivedResponse.json()).map((note: { id: string }) => note.id)).toEqual([
+		expect((await falseArchivedResponse.json()).items.map((note: { id: string }) => note.id)).toEqual([
 			baseNoteRow.id,
 		])
 
@@ -346,7 +555,7 @@ describe('notes routes', () => {
 			new Request('http://localhost/notes?include_archived_projects=true'),
 		)
 		expect(trueArchivedResponse.status).toBe(200)
-		expect((await trueArchivedResponse.json()).map((note: { id: string }) => note.id)).toEqual([
+		expect((await trueArchivedResponse.json()).items.map((note: { id: string }) => note.id)).toEqual([
 			archivedNote.id,
 			baseNoteRow.id,
 		])
@@ -354,6 +563,7 @@ describe('notes routes', () => {
 		expect(
 			(await ownerApp.handle(new Request('http://localhost/notes?include_archived_projects=yes'))).status,
 		).toBe(422)
+		expect((await ownerApp.handle(new Request('http://localhost/notes?cursor=invalid'))).status).toBe(422)
 
 		expect((await ownerApp.handle(new Request(`http://localhost/projects/${baseRow.id}/notes`))).status).toBe(
 			200,
