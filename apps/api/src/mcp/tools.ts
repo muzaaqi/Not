@@ -26,7 +26,7 @@ export type McpToolServices = {
 	getProject: typeof ProjectsService.getById
 	listProjects: typeof ProjectsService.list
 	listTasks: typeof TasksService.list
-	countTasksByStatus: typeof TasksService.countByStatus
+	getBoardSnapshot: typeof TasksService.getProjectBoardSnapshot
 	getTask: typeof TasksService.getById
 	listNotesByProject: typeof NotesService.listByProject
 	getNote: typeof NotesService.getById
@@ -38,7 +38,7 @@ const defaultMcpToolServices: McpToolServices = {
 	getProject: ProjectsService.getById,
 	listProjects: ProjectsService.list,
 	listTasks: TasksService.list,
-	countTasksByStatus: TasksService.countByStatus,
+	getBoardSnapshot: TasksService.getProjectBoardSnapshot,
 	getTask: TasksService.getById,
 	listNotesByProject: NotesService.listByProject,
 	getNote: NotesService.getById,
@@ -106,35 +106,25 @@ export function registerReadTools(
 		({ project_id }) =>
 			runTool(actor, READ_PROJECT_STATE_PERMISSIONS, async () => {
 				const project = await services.getProject(db, actor.userId, project_id)
-				const counts = await services.countTasksByStatus(db, actor.userId, project_id)
-				const inProgressPage = await services.listTasks(db, actor.userId, project_id, {
-					status: 'doing',
-					limit: MAX_STATE_IN_PROGRESS,
-				})
-				const nextTasksPage = await services.listTasks(db, actor.userId, project_id, {
-					status: 'todo',
-					limit: MAX_STATE_NEXT_TASKS,
-				})
-				const openSubtasksPage = await services.listTasks(db, actor.userId, project_id, {
-					includeSubtasks: true,
-					onlySubtasks: true,
-					excludeStatus: 'done',
-					limit: MAX_STATE_OPEN_SUBTASKS,
+				const board = await services.getBoardSnapshot(db, actor.userId, project_id, {
+					inProgressLimit: MAX_STATE_IN_PROGRESS,
+					nextTasksLimit: MAX_STATE_NEXT_TASKS,
+					openSubtasksLimit: MAX_STATE_OPEN_SUBTASKS,
 				})
 				const recentNotesPage = await services.listNotesByProject(db, actor.userId, project_id, {
 					limit: MAX_STATE_RECENT_NOTES,
 				})
 				return {
 					project,
-					counts,
-					in_progress: inProgressPage.items,
-					next_tasks: nextTasksPage.items,
-					open_subtasks: openSubtasksPage.items,
+					counts: board.counts,
+					in_progress: board.in_progress.items,
+					next_tasks: board.next_tasks.items,
+					open_subtasks: board.open_subtasks.items,
 					recent_notes: recentNotesPage.items,
 					truncated: {
-						in_progress: inProgressPage.next_cursor !== null,
-						next_tasks: nextTasksPage.next_cursor !== null,
-						open_subtasks: openSubtasksPage.next_cursor !== null,
+						in_progress: board.in_progress.next_cursor !== null,
+						next_tasks: board.next_tasks.next_cursor !== null,
+						open_subtasks: board.open_subtasks.next_cursor !== null,
 						recent_notes: recentNotesPage.next_cursor !== null,
 					},
 				}
@@ -208,6 +198,10 @@ export function registerReadTools(
 					task,
 					subtasks: subtasksPage.items,
 					linked_notes: linkedNotesPage.items,
+					truncated: {
+						subtasks: subtasksPage.next_cursor !== null,
+						linked_notes: linkedNotesPage.next_cursor !== null,
+					},
 				}
 			}),
 	)
@@ -235,6 +229,9 @@ export function registerReadTools(
 					note: boundedNote,
 					body_truncated: bodyTruncated,
 					linked_tasks: linkedTasksPage.items,
+					truncated: {
+						linked_tasks: linkedTasksPage.next_cursor !== null,
+					},
 				}
 			}),
 	)

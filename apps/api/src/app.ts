@@ -4,7 +4,7 @@ import { Elysia } from 'elysia'
 import type { DbProvider } from './db/client'
 import { withDb } from './db/with-db'
 import { createNotMcpHandler } from './mcp/server'
-import { type AuthProviderOptions, withAuthenticatedDb } from './middleware/auth'
+import { type AuthProviderOptions, withAuthenticatedStreamingDb } from './middleware/auth'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
@@ -111,7 +111,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			return withDb(acquireDb, (db) => createAuth(db, authConfig, getAllowedOrigins()).handler(request))
 		})
 		.all('/mcp', ({ request }) =>
-			withAuthenticatedDb(acquireDb, request.headers, options, async (db, actor) => {
+			withAuthenticatedStreamingDb(acquireDb, request, options, async (db, actor) => {
 				const response = await createNotMcpHandler(db, actor).fetch(request)
 				return withSecurityHeaders(response)
 			}),

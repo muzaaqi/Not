@@ -28,38 +28,67 @@ function makeTrackingDbProvider(db: Db): { acquireDb: DbProvider; releaseCount: 
 	}
 }
 
-function makeProjectStateFakeDb(): Db {
+function makeProjectStateFakeDb(): {
+	db: Db
+	markReleased: () => void
+	queryAfterRelease: () => boolean
+} {
 	const memberRow = { projectId: baseRow.id, userId: 'user-1', role: 'owner', archivedAt: null }
-	return {
+	let released = false
+	let usedAfterRelease = false
+	const ensureOpen = async () => {
+		await new Promise((resolve) => setTimeout(resolve, 10))
+		if (released) {
+			usedAfterRelease = true
+			throw new Error('DB handle released before query completed')
+		}
+	}
+	const db = {
 		select: (fields: Record<string, unknown>) => ({
 			from: () => ({
 				innerJoin: () => ({
 					where: () => ({
-						limit: async () => ('id' in fields ? [baseRow] : [memberRow]),
+						limit: async () => {
+							await ensureOpen()
+							return 'id' in fields ? [baseRow] : [memberRow]
+						},
 					}),
 				}),
 				where: () => {
 					if ('status' in fields && 'total' in fields) {
 						return {
-							groupBy: async () => [
-								{ status: 'todo', total: 2 },
-								{ status: 'doing', total: 1 },
-								{ status: 'done', total: 3 },
-							],
+							groupBy: async () => {
+								await ensureOpen()
+								return [
+									{ status: 'todo', total: 2 },
+									{ status: 'doing', total: 1 },
+									{ status: 'done', total: 3 },
+								]
+							},
 						}
 					}
 					if ('total' in fields) {
-						return Promise.resolve([{ total: 1 }])
+						return ensureOpen().then(() => [{ total: 1 }])
 					}
 					return {
 						orderBy: () => ({
-							limit: async () => [],
+							limit: async () => {
+								await ensureOpen()
+								return []
+							},
 						}),
 					}
 				},
 			}),
 		}),
 	} as unknown as Db
+	return {
+		db,
+		markReleased: () => {
+			released = true
+		},
+		queryAfterRelease: () => usedAfterRelease,
+	}
 }
 
 async function parseMcpBody(response: Response): Promise<Record<string, unknown>> {
@@ -129,7 +158,8 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 	})
 
 	it('handles initialize and tools/list with all 5 read tools and security headers', async () => {
-		const { acquireDb, releaseCount } = makeTrackingDbProvider(makeProjectStateFakeDb())
+		const fake = makeProjectStateFakeDb()
+		const { acquireDb, releaseCount } = makeTrackingDbProvider(fake.db)
 		const app = createApp(acquireDb, {
 			resolveActorOverride: async () => readAllAgent,
 		})
@@ -180,8 +210,16 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		expect(releaseCount()).toBe(2)
 	})
 
-	it('executes get_project_state via tools/call and releases DB handle', async () => {
-		const { acquireDb, releaseCount } = makeTrackingDbProvider(makeProjectStateFakeDb())
+	it('executes get_project_state via tools/call and keeps DB handle open until SSE stream finishes', async () => {
+		const fake = makeProjectStateFakeDb()
+		let released = 0
+		const acquireDb: DbProvider = async () => ({
+			db: fake.db,
+			release: async () => {
+				released += 1
+				fake.markReleased()
+			},
+		})
 		const app = createApp(acquireDb, {
 			resolveActorOverride: async () => readAllAgent,
 		})
@@ -214,11 +252,13 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		const payload = JSON.parse(result.content[0]?.text ?? '{}')
 		expect(payload.project.id).toBe(baseRow.id)
 		expect(payload.counts).toEqual({ todo: 2, doing: 1, done: 3, open_subtasks: 1 })
-		expect(releaseCount()).toBe(1)
+		expect(fake.queryAfterRelease()).toBe(false)
+		expect(released).toBe(1)
 	})
 
 	it('returns 405 for authenticated legacy GET and DELETE /mcp and releases DB handle', async () => {
-		const { acquireDb, releaseCount } = makeTrackingDbProvider(makeProjectStateFakeDb())
+		const fake = makeProjectStateFakeDb()
+		const { acquireDb, releaseCount } = makeTrackingDbProvider(fake.db)
 		const app = createApp(acquireDb, {
 			resolveActorOverride: async () => readAllAgent,
 		})

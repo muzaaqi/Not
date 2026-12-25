@@ -115,7 +115,12 @@ function makeStubServices(overrides: Partial<McpToolServices> = {}): McpToolServ
 		getProject: async () => makeWireProject(),
 		listProjects: async () => ({ items: [makeWireProject()], next_cursor: null }),
 		listTasks: async () => ({ items: [makeWireTask()], next_cursor: null }),
-		countTasksByStatus: async () => ({ todo: 18, doing: 2, done: 5, open_subtasks: 3 }),
+		getBoardSnapshot: async () => ({
+			counts: { todo: 18, doing: 2, done: 5, open_subtasks: 3 },
+			in_progress: { items: [makeWireTask({ status: 'doing' })], next_cursor: null },
+			next_tasks: { items: [makeWireTask()], next_cursor: null },
+			open_subtasks: { items: [makeWireTask({ parent_id: baseTaskRow.id })], next_cursor: null },
+		}),
 		getTask: async () => makeWireTask(),
 		listNotesByProject: async () => ({ items: [makeWireNoteSummary()], next_cursor: null }),
 		getNote: async () => ({
@@ -148,18 +153,15 @@ describe('MCP read tools', () => {
 			makeWireTask({ id: `3f2b8c1e-0b5a-4f0e-9d49-6f1c1f10${String(index + 1).padStart(4, '0')}` }),
 		)
 		const services = makeStubServices({
-			listTasks: async (_db, _userId, _projectId, filters) => {
-				if (filters?.status === 'doing') {
-					return { items: [makeWireTask({ status: 'doing' })], next_cursor: null }
-				}
-				if (filters?.status === 'todo') {
-					return { items: manyTodo.slice(0, filters.limit ?? 15), next_cursor: 'more-todo' }
-				}
-				return {
+			getBoardSnapshot: async () => ({
+				counts: { todo: 18, doing: 2, done: 5, open_subtasks: 3 },
+				in_progress: { items: [makeWireTask({ status: 'doing' })], next_cursor: null },
+				next_tasks: { items: manyTodo.slice(0, 15), next_cursor: 'more-todo' },
+				open_subtasks: {
 					items: [makeWireTask({ parent_id: baseTaskRow.id, status: 'todo' })],
 					next_cursor: null,
-				}
-			},
+				},
+			}),
 		})
 		const result = await callMcpTool(
 			dummyDb,
@@ -195,27 +197,41 @@ describe('MCP read tools', () => {
 				version: 1,
 			}),
 		})
-		const result = await callMcpTool(dummyDb, readAllAgent, 'get_note', { note_id: baseNoteRow.id }, services)
+		const result = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'get_note',
+			{ note_id: baseNoteRow.id },
+			makeStubServices({
+				...services,
+				listTasksForNote: async () => ({ items: [makeWireTask()], next_cursor: 'more-tasks' }),
+			}),
+		)
 		expect(result.isError).toBeUndefined()
 		const payload = JSON.parse(result.content[0]?.text ?? '{}')
 		expect(payload.body_truncated).toBe(true)
 		expect(payload.note.body_markdown).toHaveLength(MAX_MCP_NOTE_BODY_CHARS)
 		expect(payload.linked_tasks).toHaveLength(1)
+		expect(payload.truncated).toEqual({ linked_tasks: true })
 	})
 
-	it('returns task detail with subtasks and linked notes from get_task', async () => {
+	it('returns task detail with subtasks, linked notes, and truncation flags from get_task', async () => {
 		const result = await callMcpTool(
 			dummyDb,
 			readAllAgent,
 			'get_task',
 			{ task_id: baseTaskRow.id },
-			makeStubServices(),
+			makeStubServices({
+				listTasks: async () => ({ items: [makeWireTask()], next_cursor: 'more-subtasks' }),
+				listNotesForTask: async () => ({ items: [makeWireNoteSummary()], next_cursor: 'more-notes' }),
+			}),
 		)
 		expect(result.isError).toBeUndefined()
 		const payload = JSON.parse(result.content[0]?.text ?? '{}')
 		expect(payload.task.id).toBe(baseTaskRow.id)
 		expect(payload.subtasks).toHaveLength(1)
 		expect(payload.linked_notes).toHaveLength(1)
+		expect(payload.truncated).toEqual({ subtasks: true, linked_notes: true })
 	})
 
 	it('returns Forbidden or Not found tool errors without leaking data', async () => {
@@ -260,33 +276,50 @@ describe('MCP read tools', () => {
 	})
 })
 
-describe('TasksService.countByStatus', () => {
-	it('returns zeroed counts scoped to active member project', async () => {
+describe('TasksService.getProjectBoardSnapshot', () => {
+	it('verifies project membership once across counts and bounded lists', async () => {
+		let memberChecks = 0
 		const fakeDb = {
 			select: (fields: Record<string, unknown>) => ({
 				from: () => ({
 					innerJoin: () => ({
 						where: () => ({
-							limit: async () => [
-								{ projectId: baseRow.id, userId: 'user-1', role: 'owner', archivedAt: null },
-							],
+							limit: async () => {
+								memberChecks += 1
+								return [{ projectId: baseRow.id, userId: 'user-1', role: 'owner', archivedAt: null }]
+							},
 						}),
 					}),
-					where: () =>
-						'status' in fields
-							? {
-									groupBy: async () => [
-										{ status: 'todo', total: 4 },
-										{ status: 'doing', total: 2 },
-										{ status: 'done', total: 7 },
-									],
-								}
-							: Promise.resolve([{ total: 3 }]),
+					where: () => {
+						if ('status' in fields && 'total' in fields) {
+							return {
+								groupBy: async () => [
+									{ status: 'todo', total: 4 },
+									{ status: 'doing', total: 2 },
+									{ status: 'done', total: 7 },
+								],
+							}
+						}
+						if ('total' in fields) {
+							return Promise.resolve([{ total: 3 }])
+						}
+						return {
+							orderBy: () => ({
+								limit: async () => [],
+							}),
+						}
+					},
 				}),
 			}),
 		} as unknown as Db
 
-		expect(await TasksService.countByStatus(fakeDb, 'user-1', baseRow.id)).toEqual({
+		const snapshot = await TasksService.getProjectBoardSnapshot(fakeDb, 'user-1', baseRow.id, {
+			inProgressLimit: 15,
+			nextTasksLimit: 15,
+			openSubtasksLimit: 20,
+		})
+		expect(memberChecks).toBe(1)
+		expect(snapshot.counts).toEqual({
 			todo: 4,
 			doing: 2,
 			done: 7,

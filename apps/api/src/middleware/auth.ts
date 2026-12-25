@@ -131,6 +131,19 @@ export async function resolveActor(
 	}
 }
 
+function resolveActorStrategy(headers: Headers, options: AuthProviderOptions) {
+	const resolveActorOverride = options.resolveActorOverride
+	if (resolveActorOverride) {
+		return async () => (db: Db) => resolveActorOverride(db, headers)
+	}
+	return async () => {
+		const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
+		if (!authConfig) throw new UnauthorizedError()
+		const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
+		return (db: Db) => resolveActor(db, headers, authConfig, trustedOrigins)
+	}
+}
+
 export async function withAuthenticatedDb<Result>(
 	acquireDb: DbProvider,
 	headers: Headers,
@@ -138,16 +151,7 @@ export async function withAuthenticatedDb<Result>(
 	work: (db: Db, actor: ActorContext) => Promise<Result>,
 	authOptions: { permissions?: PermissionRequirement[] } = {},
 ): Promise<Result> {
-	const resolveActorOverride = options.resolveActorOverride
-	let resolve: (db: Db) => Promise<ActorContext | null>
-	if (resolveActorOverride) {
-		resolve = (db) => resolveActorOverride(db, headers)
-	} else {
-		const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
-		if (!authConfig) throw new UnauthorizedError()
-		const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
-		resolve = (db) => resolveActor(db, headers, authConfig, trustedOrigins)
-	}
+	const resolve = await resolveActorStrategy(headers, options)()
 	return withDb(acquireDb, async (db) => {
 		const actor = await resolve(db)
 		if (!actor) throw new UnauthorizedError()
@@ -156,4 +160,88 @@ export async function withAuthenticatedDb<Result>(
 		}
 		return work(db, actor)
 	})
+}
+
+export async function withAuthenticatedStreamingDb(
+	acquireDb: DbProvider,
+	request: Request,
+	options: AuthProviderOptions,
+	work: (db: Db, actor: ActorContext) => Promise<Response>,
+	authOptions: { permissions?: PermissionRequirement[] } = {},
+): Promise<Response> {
+	const resolve = await resolveActorStrategy(request.headers, options)()
+	const handle = await acquireDb()
+	let releasePromise: Promise<void> | null = null
+	const releaseOnce = () => {
+		if (!releasePromise) {
+			releasePromise = handle.release()
+		}
+		return releasePromise
+	}
+
+	try {
+		const actor = await resolve(handle.db)
+		if (!actor) throw new UnauthorizedError()
+		if (authOptions.permissions) {
+			assertActorPermissions(actor, authOptions.permissions)
+		}
+		const response = await work(handle.db, actor)
+		const contentType = response.headers.get('content-type') ?? ''
+		if (!contentType.includes('text/event-stream') || response.body === null) {
+			await releaseOnce()
+			return response
+		}
+
+		const reader = response.body.getReader()
+		const onAbort = () => {
+			void reader.cancel().catch(() => {})
+			void releaseOnce()
+		}
+		const cleanupAndRelease = async () => {
+			request.signal.removeEventListener('abort', onAbort)
+			await releaseOnce()
+		}
+		if (request.signal.aborted) {
+			await reader.cancel().catch(() => {})
+			await releaseOnce()
+			return new Response(null, {
+				status: response.status,
+				statusText: response.statusText,
+				headers: response.headers,
+			})
+		}
+		request.signal.addEventListener('abort', onAbort, { once: true })
+
+		const stream = new ReadableStream<Uint8Array>({
+			pull: async (controller) => {
+				try {
+					const chunk = await reader.read()
+					if (chunk.done) {
+						await cleanupAndRelease()
+						controller.close()
+						return
+					}
+					controller.enqueue(chunk.value)
+				} catch (error) {
+					await cleanupAndRelease()
+					controller.error(error)
+				}
+			},
+			cancel: async (reason) => {
+				try {
+					await reader.cancel(reason)
+				} finally {
+					await cleanupAndRelease()
+				}
+			},
+		})
+		return new Response(stream, {
+			status: response.status,
+			statusText: response.statusText,
+			headers: response.headers,
+		})
+	} catch (error) {
+		await releaseOnce()
+		throw error
+	}
 }
