@@ -18,6 +18,13 @@ abstract final class AppStrings {
   static const String welcomeSignInHint =
       'Syncs across devices. Works offline first.';
   static const String welcomeSlideIndicator = 'Slide';
+  static const String welcomePreviewDiagramLabel = 'Flow diagram';
+  static const String welcomePreviewMcpLabel = 'MCP';
+  static const String welcomePreviewAgentTaskLabel = 'Draft API notes';
+  static const String emptyActiveBody =
+      'Start a task from any project board to see it here.';
+  static const String emptyNotesBody =
+      'Capture Markdown notes and Mermaid diagrams for your work.';
 
   static const String offlineBanner = 'Offline';
   static const String pendingChangesLabel = 'Pending changes';
@@ -91,6 +98,11 @@ abstract final class AppStrings {
     welcomeSlide3Body,
     welcomeSignInHint,
     welcomeSlideIndicator,
+    welcomePreviewDiagramLabel,
+    welcomePreviewMcpLabel,
+    welcomePreviewAgentTaskLabel,
+    emptyActiveBody,
+    emptyNotesBody,
     offlineBanner,
     pendingChangesLabel,
     syncFailedBanner,

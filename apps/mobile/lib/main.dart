@@ -13,14 +13,25 @@ void main() {
   runApp(const ProviderScope(child: MainApp()));
 }
 
-class MainApp extends ConsumerWidget {
+class MainApp extends ConsumerStatefulWidget {
   const MainApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MainApp> createState() => _MainAppState();
+}
+
+class _MainAppState extends ConsumerState<MainApp> {
+  bool? _lastOnline;
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen<AsyncValue<bool>>(connectivityStatusProvider, (previous, next) {
-      final wasOffline = previous?.value == false;
-      final isNowOnline = next.value == true;
+      if (!next.hasValue) {
+        return;
+      }
+      final isNowOnline = next.requireValue;
+      final wasOffline = _lastOnline == false;
+      _lastOnline = isNowOnline;
       final isAuthenticated =
           ref.read(authControllerProvider).value is AuthenticatedState;
 

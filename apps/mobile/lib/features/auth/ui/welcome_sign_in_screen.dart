@@ -48,10 +48,6 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
     if (error is StateError && error.message == AppStrings.signInCancelled) {
       return AppStrings.signInCancelled;
     }
-    final normalized = error.toString().toLowerCase();
-    if (normalized.contains('cancel')) {
-      return AppStrings.signInCancelled;
-    }
     return AppStrings.signInFailed;
   }
 
@@ -79,11 +75,7 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
               ),
               child: Row(
                 children: [
-                  const NotBrandMark(
-                    size: 32,
-                    withBackground: true,
-                    semanticLabel: AppStrings.appName,
-                  ),
+                  const NotBrandMark(size: 32, withBackground: true),
                   const SizedBox(width: NotSpacing.sm),
                   Text(AppStrings.appName, style: textTheme.titleLarge),
                 ],
@@ -284,7 +276,7 @@ class _NotesPreviewCard extends StatelessWidget {
               const SizedBox(width: NotSpacing.sm),
               Expanded(
                 child: Text(
-                  AppStrings.noteModeRead,
+                  AppStrings.noteTitleLabel,
                   style: textTheme.titleMedium,
                 ),
               ),
@@ -308,7 +300,7 @@ class _NotesPreviewCard extends StatelessWidget {
                 const SizedBox(width: NotSpacing.sm),
                 Expanded(
                   child: Text(
-                    AppStrings.noteModeSource,
+                    AppStrings.welcomePreviewDiagramLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.labelMedium?.copyWith(
@@ -360,7 +352,7 @@ class _AgentPreviewCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const NotBadge(
-            label: 'MCP',
+            label: AppStrings.welcomePreviewMcpLabel,
             icon: LucideIcons.bot,
             variant: NotBadgeVariant.agent,
           ),
@@ -371,14 +363,14 @@ class _AgentPreviewCard extends StatelessWidget {
               const SizedBox(width: NotSpacing.sm),
               Expanded(
                 child: Text(
-                  AppStrings.statusDoing,
+                  AppStrings.welcomePreviewAgentTaskLabel,
                   style: textTheme.titleMedium,
                 ),
               ),
             ],
           ),
           const SizedBox(height: NotSpacing.sm),
-          Text(AppStrings.welcomeSignInHint, style: textTheme.bodySmall),
+          Text(AppStrings.statusDoing, style: textTheme.bodySmall),
         ],
       ),
     );
@@ -415,6 +407,7 @@ class _SlideDots extends StatelessWidget {
             child: InkWell(
               onTap: () => onSelect(index),
               borderRadius: BorderRadius.circular(NotRadius.pill),
+              focusColor: scheme.primary.withValues(alpha: 0.12),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   minWidth: NotSizes.minTouchTarget,

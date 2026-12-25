@@ -32,8 +32,15 @@ class NativeGoogleIdTokenProvider implements GoogleIdTokenProvider {
   @override
   Future<String?> getIdToken() async {
     await _ensureInitialized();
-    final account = await GoogleSignIn.instance.authenticate();
-    return account.authentication.idToken;
+    try {
+      final account = await GoogleSignIn.instance.authenticate();
+      return account.authentication.idToken;
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw StateError(AppStrings.signInCancelled);
+      }
+      rethrow;
+    }
   }
 
   @override

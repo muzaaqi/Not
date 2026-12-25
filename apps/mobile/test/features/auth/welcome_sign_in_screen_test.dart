@@ -82,6 +82,13 @@ void main() {
       expect(find.text(AppStrings.welcomeSlide1Title), findsOneWidget);
       expect(find.text(AppStrings.signInWithGoogle), findsOneWidget);
 
+      final handle = tester.ensureSemantics();
+      try {
+        expect(find.bySemanticsLabel(AppStrings.appName), findsOneWidget);
+      } finally {
+        handle.dispose();
+      }
+
       await tester.drag(find.byType(PageView), const Offset(-320, 0));
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.welcomeSlide2Title), findsOneWidget);
@@ -175,29 +182,40 @@ void main() {
     },
   );
 
-  testWidgets('maps sign in cancellation to AppStrings.signInCancelled', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authControllerProvider.overrideWith(
-            () => _FakeAuthController(
-              initialState: const AuthState.unauthenticated(),
-              onSignIn: () async =>
-                  throw StateError(AppStrings.signInCancelled),
+  testWidgets(
+    'maps only StateError signInCancelled to signInCancelled, not generic cancel text',
+    (tester) async {
+      var attempt = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(
+              () => _FakeAuthController(
+                initialState: const AuthState.unauthenticated(),
+                onSignIn: () async {
+                  attempt++;
+                  if (attempt == 1) {
+                    throw StateError(AppStrings.signInCancelled);
+                  }
+                  throw Exception('request cancelled by server');
+                },
+              ),
             ),
-          ),
-        ],
-        child: _app(),
-      ),
-    );
-    await tester.pumpAndSettle();
+          ],
+          child: _app(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text(AppStrings.signInWithGoogle));
-    await tester.pumpAndSettle();
-    expect(find.text(AppStrings.signInCancelled), findsOneWidget);
-  });
+      await tester.tap(find.text(AppStrings.signInWithGoogle));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.signInCancelled), findsOneWidget);
+
+      await tester.tap(find.text(AppStrings.signInWithGoogle));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.signInFailed), findsOneWidget);
+    },
+  );
 
   for (final (label, theme, disableAnimations) in [
     ('Light 1.3x', NotTheme.light(), false),

@@ -26,7 +26,10 @@ class NotBrandMark extends StatelessWidget {
         ? (isDark ? scheme.primaryContainer : notColors.primarySoft).withValues(
             alpha: 0.88,
           )
-        : scheme.primary.withValues(alpha: 0.72);
+        : (isDark
+                  ? Color.lerp(scheme.primary, scheme.inversePrimary, 0.45)!
+                  : scheme.primary)
+              .withValues(alpha: isDark ? 0.88 : 0.72);
 
     final paint = CustomPaint(
       size: Size.square(size),

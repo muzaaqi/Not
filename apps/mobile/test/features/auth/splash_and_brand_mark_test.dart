@@ -54,6 +54,20 @@ void main() {
       expect(tester.getSize(find.byType(NotBrandMark)), const Size(48, 48));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('renders cleanly with background in Dark mode', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NotTheme.dark(),
+          home: const Scaffold(
+            body: Center(child: NotBrandMark(size: 48, withBackground: true)),
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(NotBrandMark)), const Size(48, 48));
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('SplashScreen', () {

@@ -89,7 +89,7 @@ GoRouter appRouter(Ref ref) {
                 builder: (context, state) => const NotEmptyState(
                   icon: LucideIcons.listTodo,
                   title: AppStrings.emptyActiveTitle,
-                  description: AppStrings.emptyTasksTitle,
+                  description: AppStrings.emptyActiveBody,
                 ),
               ),
             ],
@@ -101,7 +101,7 @@ GoRouter appRouter(Ref ref) {
                 builder: (context, state) => const NotEmptyState(
                   icon: LucideIcons.notebookPen,
                   title: AppStrings.emptyNotesTitle,
-                  description: AppStrings.welcomeSlide2Body,
+                  description: AppStrings.emptyNotesBody,
                 ),
               ),
             ],

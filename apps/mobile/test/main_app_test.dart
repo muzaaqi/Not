@@ -119,6 +119,10 @@ void main() {
       await tester.pump();
       verifyNever(() => mockSyncEngine.syncNow());
 
+      connectivityController.addError(Exception('stream blip'));
+      await tester.pump();
+      verifyNever(() => mockSyncEngine.syncNow());
+
       connectivityController.add(true);
       await tester.pump();
       verify(() => mockSyncEngine.syncNow()).called(1);
