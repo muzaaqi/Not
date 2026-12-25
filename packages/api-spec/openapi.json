@@ -6,6 +6,32 @@
   },
   "openapi": "3.1.2",
   "paths": {
+    "/api/auth/*": {
+      "get": {
+        "operationId": "*ApiAuth*"
+      },
+      "post": {
+        "operationId": "*ApiAuth*"
+      },
+      "put": {
+        "operationId": "*ApiAuth*"
+      },
+      "delete": {
+        "operationId": "*ApiAuth*"
+      },
+      "patch": {
+        "operationId": "*ApiAuth*"
+      },
+      "head": {
+        "operationId": "*ApiAuth*"
+      },
+      "options": {
+        "operationId": "*ApiAuth*"
+      },
+      "trace": {
+        "operationId": "*ApiAuth*"
+      }
+    },
     "/health": {
       "get": {
         "responses": {
@@ -282,6 +308,104 @@
           }
         },
         "operationId": "postProjects"
+      }
+    },
+    "/projects/{projectId}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "is_inbox": {
+                      "type": "boolean"
+                    },
+                    "pinned_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "archived_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "created_by": {
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "agent"
+                      ]
+                    },
+                    "created_by_label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "version": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "icon",
+                    "is_inbox",
+                    "pinned_at",
+                    "archived_at",
+                    "created_by",
+                    "created_by_label",
+                    "created_at",
+                    "updated_at",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getProjectsByProjectId"
       }
     }
   },

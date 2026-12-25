@@ -15,11 +15,7 @@ export async function ensureInboxProject(db: Db, userId: string): Promise<void> 
 			.select({ id: projects.id })
 			.from(projects)
 			.where(
-				and(
-					eq(projects.createdByUserId, userId),
-					eq(projects.isInbox, true),
-					isNull(projects.deletedAt),
-				),
+				and(eq(projects.createdByUserId, userId), eq(projects.isInbox, true), isNull(projects.deletedAt)),
 			)
 			.limit(1)
 

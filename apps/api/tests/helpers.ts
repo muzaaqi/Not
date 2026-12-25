@@ -44,9 +44,7 @@ export function fakeProvider(
 			from: () => ({
 				innerJoin: () => ({
 					where: () => {
-						const result = rows.filter((row) =>
-							members.some((member) => member.projectId === row.id),
-						)
+						const result = rows.filter((row) => members.some((member) => member.projectId === row.id))
 						return Object.assign(Promise.resolve(result), {
 							limit: async () =>
 								result.map((row) => ({

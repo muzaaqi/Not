@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import type { Db } from '../../src/db/client'
 import {
 	assertProjectMember,
-	ProjectNotFoundError,
 	type ProjectMemberRow,
+	ProjectNotFoundError,
 } from '../../src/modules/projects/access'
 
 function createFakeAccessDb(rows: ProjectMemberRow[]) {

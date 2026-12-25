@@ -45,11 +45,7 @@ export const ProjectsService = {
 			.from(projects)
 			.innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
 			.where(
-				and(
-					eq(projectMembers.userId, userId),
-					isNull(projectMembers.deletedAt),
-					isNull(projects.deletedAt),
-				),
+				and(eq(projectMembers.userId, userId), isNull(projectMembers.deletedAt), isNull(projects.deletedAt)),
 			)
 		return rows.map(toProject)
 	},

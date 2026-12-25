@@ -17,11 +17,7 @@ const ProjectParamsSchema = z.object({
 	projectId: z.uuid(),
 })
 
-async function requireActor(
-	db: Db,
-	headers: Headers,
-	options: ProjectsModuleOptions,
-): Promise<ActorContext> {
+async function requireActor(db: Db, headers: Headers, options: ProjectsModuleOptions): Promise<ActorContext> {
 	if (options.resolveActorOverride) {
 		const actor = await options.resolveActorOverride(db, headers)
 		if (!actor) throw new UnauthorizedError()
