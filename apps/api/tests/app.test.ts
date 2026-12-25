@@ -202,20 +202,20 @@ describe('app', () => {
 			expect(okSchema.properties).toHaveProperty('next_cursor')
 		}
 		for (const noteListPath of ['/notes', '/projects/{projectId}/notes', '/tasks/{taskId}/notes']) {
-			const itemProps =
+			const itemProperties =
 				spec.paths[noteListPath].get.responses['200'].content['application/json'].schema.properties.items
 					.items.properties
-			expect(itemProps).toHaveProperty('body_preview')
-			expect(itemProps).not.toHaveProperty('body_markdown')
+			expect(itemProperties).toHaveProperty('body_preview')
+			expect(itemProperties).not.toHaveProperty('body_markdown')
 		}
-		const noteDetailProps =
+		const noteDetailProperties =
 			spec.paths['/notes/{noteId}'].get.responses['200'].content['application/json'].schema.properties
-		expect(noteDetailProps).toHaveProperty('body_markdown')
-		const activeTaskItemProps =
+		expect(noteDetailProperties).toHaveProperty('body_markdown')
+		const activeTaskItemProperties =
 			spec.paths['/tasks/active'].get.responses['200'].content['application/json'].schema.properties.items
 				.items.properties
-		expect(activeTaskItemProps).toHaveProperty('project_name')
-		expect(activeTaskItemProps).toHaveProperty('project_icon')
+		expect(activeTaskItemProperties).toHaveProperty('project_name')
+		expect(activeTaskItemProperties).toHaveProperty('project_icon')
 		expect(spec.paths['/projects/{projectId}/tasks'].post.responses).toHaveProperty('409')
 		expect(spec.paths['/tasks/{taskId}/duplicate'].post.responses).toHaveProperty('409')
 		expect(spec.paths['/projects/{projectId}/notes'].post.responses).toHaveProperty('409')

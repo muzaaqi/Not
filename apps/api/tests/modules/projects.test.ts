@@ -619,10 +619,42 @@ describe('ProjectsService', () => {
 		} as unknown as Parameters<typeof ProjectsService.update>[0]
 
 		await ProjectsService.update(fakeDb, 'user-1', baseRow.id, { expected_version: 3, name: 'No deadlock' })
-		expect(lockOrder[0]?.strength).toBe('update')
+		expect(lockOrder).toEqual([
+			{ strength: 'update', ofTables: 1 },
+			{ strength: 'share', ofTables: 2 },
+		])
 
 		lockOrder.length = 0
 		await ProjectsService.remove(fakeDb, 'user-1', baseRow.id, 3)
-		expect(lockOrder[0]?.strength).toBe('update')
+		expect(lockOrder).toEqual([
+			{ strength: 'update', ofTables: 1 },
+			{ strength: 'share', ofTables: 2 },
+		])
+	})
+
+	it('returns 404 over HTTP for foreign PATCH and DELETE on an archived project', async () => {
+		const archivedProject = { ...baseRow, archivedAt: new Date('2026-12-22T00:00:00.000Z') }
+		const { provider } = fakeProvider(
+			[archivedProject],
+			[{ projectId: archivedProject.id, userId: 'user-1', role: 'owner' }],
+		)
+		const foreignApp = createApp(provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const patchResponse = await foreignApp.handle(
+			new Request(`http://localhost/projects/${archivedProject.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 3, name: 'Foreign' }),
+			}),
+		)
+		expect(patchResponse.status).toBe(404)
+
+		const deleteResponse = await foreignApp.handle(
+			new Request(`http://localhost/projects/${archivedProject.id}?expected_version=3`, {
+				method: 'DELETE',
+			}),
+		)
+		expect(deleteResponse.status).toBe(404)
 	})
 })

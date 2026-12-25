@@ -10,8 +10,10 @@ import {
 	formatNullablePgTimestampCursorSql,
 	formatPgTimestampCursorSql,
 	PinnedUpdatedIdCursorSchema,
+	paginateRows,
+	resolveNullableTimestampCursor,
 	resolvePageLimit,
-	slicePage,
+	resolveTimestampCursor,
 } from '../../utils/pagination'
 import { LinksService } from '../links/service'
 import { assertProjectMember } from '../projects/access'
@@ -108,19 +110,14 @@ function toNoteSummary(row: NoteSummaryWireRow): NoteSummary {
 
 function encodeNoteCursor(note: NoteSummaryWireRow): string {
 	return encodeCursor({
-		pinned_at:
-			note.pinnedAtCursor !== undefined ? note.pinnedAtCursor : (note.pinnedAt?.toISOString() ?? null),
-		updated_at: note.updatedAtCursor ?? note.updatedAt.toISOString(),
+		pinned_at: resolveNullableTimestampCursor(note.pinnedAtCursor, note.pinnedAt),
+		updated_at: resolveTimestampCursor(note.updatedAtCursor, note.updatedAt),
 		id: note.id,
 	})
 }
 
 function paginateNoteSummaries(rows: NoteSummaryWireRow[], limit: number): PaginatedNoteSummaries {
-	const page = slicePage(rows, limit, encodeNoteCursor)
-	return {
-		items: page.items.map(toNoteSummary),
-		next_cursor: page.next_cursor,
-	}
+	return paginateRows(rows, limit, toNoteSummary, encodeNoteCursor)
 }
 
 function buildNoteCursorCondition(rawCursor: string): SQL {
@@ -204,14 +201,16 @@ export const NotesService = {
 		options: { cursor?: string; limit?: number } = {},
 	): Promise<PaginatedNoteSummaries> => {
 		const limit = resolvePageLimit(options.limit)
+		const cursorCondition =
+			options.cursor !== undefined ? buildNoteCursorCondition(options.cursor) : undefined
 		if (noteIds.length === 0) return { items: [], next_cursor: null }
 		const conditions: SQL[] = [
 			eq(notes.projectId, projectId),
 			inArray(notes.id, noteIds),
 			isNull(notes.deletedAt),
 		]
-		if (options.cursor !== undefined) {
-			conditions.push(buildNoteCursorCondition(options.cursor))
+		if (cursorCondition !== undefined) {
+			conditions.push(cursorCondition)
 		}
 		const rows = await db
 			.select(noteSummarySelect)
@@ -297,13 +296,17 @@ export const NotesService = {
 	},
 
 	update: async (db: Db, userId: string, noteId: string, body: UpdateNoteBody): Promise<Note> => {
+		const initial = await requireMemberNote(db, userId, noteId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
-			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
-			await assertProjectMember(transaction, userId, existing.projectId, {
+			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
 			})
+			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
+			if (existing.projectId !== initial.projectId) {
+				throw new ConflictError('Note was moved concurrently')
+			}
 			const patch: Omit<Partial<typeof notes.$inferInsert>, 'version'> & {
 				version: ReturnType<typeof sql>
 			} = {
@@ -384,13 +387,17 @@ export const NotesService = {
 	},
 
 	remove: async (db: Db, userId: string, noteId: string, expectedVersion: number): Promise<DeletedNote> => {
+		const initial = await requireMemberNote(db, userId, noteId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
-			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
-			await assertProjectMember(transaction, userId, existing.projectId, {
+			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
 			})
+			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
+			if (existing.projectId !== initial.projectId) {
+				throw new ConflictError('Note was moved concurrently')
+			}
 			const [deleted] = await transaction
 				.update(notes)
 				.set({

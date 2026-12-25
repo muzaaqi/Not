@@ -8,6 +8,7 @@ export const MAX_PAGE_LIMIT = 100
 export const MAX_CURSOR_LENGTH = 512
 
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/
+const UTC_ISO_CURSOR_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/
 const textEncoder = new TextEncoder()
 const textDecoder = new TextDecoder('utf-8', { fatal: true })
 
@@ -18,7 +19,14 @@ export const PaginationQuerySchema = z.object({
 
 export const CursorTimestampSchema = z.iso
 	.datetime()
+	.max(30)
+	.regex(UTC_ISO_CURSOR_PATTERN, { message: 'Invalid cursor timestamp' })
 	.refine((value) => !value.startsWith('0000-'), { message: 'Invalid cursor timestamp' })
+
+export function requireSql(clause: SQL | undefined): SQL {
+	if (!clause) throw new Error('Expected non-empty SQL predicate')
+	return clause
+}
 
 export function formatPgTimestampCursorSql(column: PgColumn) {
 	return sql<string>`to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
@@ -28,6 +36,17 @@ export function formatNullablePgTimestampCursorSql(column: PgColumn) {
 	return sql<
 		string | null
 	>`CASE WHEN ${column} IS NULL THEN NULL ELSE to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') END`
+}
+
+export function resolveTimestampCursor(cursorValue: string | undefined, fallback: Date): string {
+	return cursorValue !== undefined ? cursorValue : fallback.toISOString()
+}
+
+export function resolveNullableTimestampCursor(
+	cursorValue: string | null | undefined,
+	fallback: Date | null,
+): string | null {
+	return cursorValue !== undefined ? cursorValue : (fallback?.toISOString() ?? null)
 }
 
 export const PinnedUpdatedIdCursorSchema = z.object({
@@ -48,14 +67,16 @@ export function buildPinnedUpdatedIdCursorCondition(
 		and(eq(columns.updatedAt, updatedAtValue), lt(columns.id, cursor.id)),
 	)
 	if (cursor.pinned_at === null) {
-		return and(isNull(columns.pinnedAt), afterUpdatedOrId) as SQL
+		return requireSql(and(isNull(columns.pinnedAt), afterUpdatedOrId))
 	}
 	const pinnedAtValue = sql`${cursor.pinned_at}::timestamptz`
-	return or(
-		lt(columns.pinnedAt, pinnedAtValue),
-		isNull(columns.pinnedAt),
-		and(eq(columns.pinnedAt, pinnedAtValue), afterUpdatedOrId),
-	) as SQL
+	return requireSql(
+		or(
+			lt(columns.pinnedAt, pinnedAtValue),
+			isNull(columns.pinnedAt),
+			and(eq(columns.pinnedAt, pinnedAtValue), afterUpdatedOrId),
+		),
+	)
 }
 
 export function paginatedResponseSchema<ItemSchema extends z.ZodTypeAny>(itemSchema: ItemSchema) {
@@ -125,5 +146,18 @@ export function slicePage<Item>(
 	return {
 		items,
 		next_cursor: lastItem === undefined ? null : buildCursor(lastItem),
+	}
+}
+
+export function paginateRows<Row, Item>(
+	rows: Row[],
+	limit: number,
+	mapItem: (row: Row) => Item,
+	buildCursor: (lastRow: Row) => string,
+): { items: Item[]; next_cursor: string | null } {
+	const page = slicePage(rows, limit, buildCursor)
+	return {
+		items: page.items.map(mapItem),
+		next_cursor: page.next_cursor,
 	}
 }

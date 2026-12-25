@@ -296,6 +296,68 @@ describe('NotesService', () => {
 		).rejects.toBeInstanceOf(ProjectNotFoundError)
 	})
 
+	it('acquires FOR SHARE on project before FOR UPDATE on note during update and remove', async () => {
+		const lockOrder: Array<{ strength: string; ofTables: number }> = []
+		const fakeRows = [
+			{
+				...baseNoteRow,
+				projectId: baseRow.id,
+				userId: 'user-1',
+				role: 'owner' as const,
+				archivedAt: null,
+			},
+		]
+		const selectStub = () => ({
+			from: () => {
+				const chain = {
+					innerJoin: () => chain,
+					where: () => ({
+						limit: () =>
+							Object.assign(Promise.resolve(fakeRows), {
+								for: async (strength: string, config?: { of?: unknown }) => {
+									const ofValue = config?.of
+									lockOrder.push({
+										strength,
+										ofTables: Array.isArray(ofValue) ? ofValue.length : ofValue ? 1 : 0,
+									})
+									return fakeRows
+								},
+							}),
+					}),
+				}
+				return chain
+			},
+		})
+		const fakeDb = {
+			select: selectStub,
+			transaction: async <Result>(callback: (transaction: unknown) => Promise<Result>) =>
+				callback({
+					select: selectStub,
+					update: () => ({
+						set: () => ({
+							where: () =>
+								Object.assign(Promise.resolve([]), {
+									returning: async () => [{ ...baseNoteRow, version: 2, deletedAt: new Date() }],
+								}),
+						}),
+					}),
+				}),
+		} as unknown as Parameters<typeof NotesService.update>[0]
+
+		await NotesService.update(fakeDb, 'user-1', baseNoteRow.id, { expected_version: 1, title: 'Ordered' })
+		expect(lockOrder).toEqual([
+			{ strength: 'share', ofTables: 2 },
+			{ strength: 'update', ofTables: 1 },
+		])
+
+		lockOrder.length = 0
+		await NotesService.remove(fakeDb, 'user-1', baseNoteRow.id, 1)
+		expect(lockOrder).toEqual([
+			{ strength: 'share', ofTables: 2 },
+			{ strength: 'update', ofTables: 1 },
+		])
+	})
+
 	it('moves a note after soft-deleting active links and rolls back on stale version or project deletion', async () => {
 		const fake = createNotesLinksFakeProvider({
 			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],

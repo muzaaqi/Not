@@ -370,18 +370,136 @@ describe('TasksService CRUD', () => {
 		).rejects.toBeInstanceOf(ConflictError)
 	})
 
-	it('rejects task create when project is soft-deleted before transaction lock (TOCTOU)', async () => {
-		const fake = createTasksFakeProvider({ tasks: [] })
-		const originalTransaction = fake.db.transaction
-		fake.db.transaction = (async (callback: Parameters<typeof originalTransaction>[0]) => {
-			if (fake.projects[0]) fake.projects[0].deletedAt = new Date('2026-12-23T00:00:00.000Z')
-			return originalTransaction(callback)
-		}) as typeof fake.db.transaction
+	it('rejects task create, update, move, remove, duplicate, and reorder when project is soft-deleted before tx lock', async () => {
+		const withDeletedProject = (fake: ReturnType<typeof createTasksFakeProvider>, projectIndex = 0) => {
+			const originalTransaction = fake.db.transaction
+			fake.db.transaction = (async (callback: Parameters<typeof originalTransaction>[0]) => {
+				const target = fake.projects[projectIndex]
+				if (target) target.deletedAt = new Date('2026-12-23T00:00:00.000Z')
+				return originalTransaction(callback)
+			}) as typeof fake.db.transaction
+		}
 
+		const createFake = createTasksFakeProvider({ tasks: [] })
+		withDeletedProject(createFake)
 		await expect(
-			TasksService.create(fake.db, 'user-1', baseRow.id, { title: 'Race' }, baseActor),
+			TasksService.create(createFake.db, 'user-1', baseRow.id, { title: 'Race' }, baseActor),
 		).rejects.toBeInstanceOf(ProjectNotFoundError)
-		expect(fake.tasks).toHaveLength(0)
+		expect(createFake.tasks).toHaveLength(0)
+
+		const updateFake = createTasksFakeProvider({ tasks: [baseTaskRow] })
+		withDeletedProject(updateFake)
+		await expect(
+			TasksService.update(updateFake.db, 'user-1', baseTaskRow.id, { expected_version: 1, title: 'Race' }),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+		expect(updateFake.tasks[0]?.title).toBe(baseTaskRow.title)
+
+		const removeFake = createTasksFakeProvider({ tasks: [baseTaskRow], links: [makeLink(baseTaskRow.id)] })
+		withDeletedProject(removeFake)
+		await expect(TasksService.remove(removeFake.db, 'user-1', baseTaskRow.id, 1)).rejects.toBeInstanceOf(
+			ProjectNotFoundError,
+		)
+		expect(removeFake.tasks[0]?.deletedAt).toBeNull()
+		expect(removeFake.links[0]?.deletedAt).toBeNull()
+
+		const moveFake = createTasksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow],
+			links: [makeLink(baseTaskRow.id)],
+		})
+		withDeletedProject(moveFake, 1)
+		await expect(
+			TasksService.move(moveFake.db, 'user-1', baseTaskRow.id, {
+				expected_version: 1,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+		expect(moveFake.links[0]?.deletedAt).toBeNull()
+
+		const duplicateFake = createTasksFakeProvider({ tasks: [baseTaskRow] })
+		withDeletedProject(duplicateFake)
+		await expect(
+			TasksService.duplicate(duplicateFake.db, 'user-1', baseTaskRow.id, baseActor),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+		expect(duplicateFake.tasks).toHaveLength(1)
+
+		const reorderFake = createTasksFakeProvider({ tasks: [baseTaskRow] })
+		withDeletedProject(reorderFake)
+		await expect(
+			TasksService.reorder(reorderFake.db, 'user-1', baseRow.id, {
+				status: 'todo',
+				items: [{ id: baseTaskRow.id, expected_version: 1 }],
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+	})
+
+	it('acquires FOR SHARE on project before FOR UPDATE on task during update and remove', async () => {
+		const lockOrder: Array<{ strength: string; ofTables: number }> = []
+		const fakeRows = [
+			{
+				...baseTaskRow,
+				projectId: baseRow.id,
+				userId: 'user-1',
+				role: 'owner' as const,
+				archivedAt: null,
+			},
+		]
+		const selectStub = () => ({
+			from: () => {
+				const chain = {
+					innerJoin: () => chain,
+					where: () => ({
+						orderBy: () => ({
+							for: async () => [],
+						}),
+						limit: () =>
+							Object.assign(Promise.resolve(fakeRows), {
+								for: async (strength: string, config?: { of?: unknown }) => {
+									const ofValue = config?.of
+									lockOrder.push({
+										strength,
+										ofTables: Array.isArray(ofValue) ? ofValue.length : ofValue ? 1 : 0,
+									})
+									return fakeRows
+								},
+							}),
+					}),
+				}
+				return chain
+			},
+		})
+		const fakeDb = {
+			select: selectStub,
+			transaction: async <Result>(callback: (transaction: unknown) => Promise<Result>) =>
+				callback({
+					select: selectStub,
+					update: () => ({
+						set: () => ({
+							where: () =>
+								Object.assign(Promise.resolve([]), {
+									returning: async () => [{ ...baseTaskRow, version: 2, deletedAt: new Date() }],
+								}),
+						}),
+					}),
+				}),
+		} as unknown as Parameters<typeof TasksService.update>[0]
+
+		await TasksService.update(fakeDb, 'user-1', baseTaskRow.id, { expected_version: 1, title: 'Ordered' })
+		expect(lockOrder).toEqual([
+			{ strength: 'share', ofTables: 2 },
+			{ strength: 'update', ofTables: 1 },
+		])
+
+		lockOrder.length = 0
+		await TasksService.remove(fakeDb, 'user-1', baseTaskRow.id, 1)
+		expect(lockOrder).toEqual([
+			{ strength: 'share', ofTables: 2 },
+			{ strength: 'update', ofTables: 1 },
+		])
 	})
 })
 

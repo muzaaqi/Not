@@ -56,7 +56,7 @@
     - `ProjectArchivedError extends ConflictError` (`409`, `'Archived project is read-only; unarchive it first'`)
     - `assertProjectMember(db, userId, projectId, options?: { lock?: 'share' | 'update'; requireUnarchived?: boolean }): Promise<ProjectMemberRow>` (where `ProjectMemberRow` includes `archivedAt: Date | null`)
 
-- [ ] **Step 1: Create branch `feat/api-contract-finalize` from `main` and write failing tests**
+- [x] **Step 1: Create branch `feat/api-contract-finalize` from `main` and write failing tests**
 
 Create `apps/api/tests/utils/pagination.test.ts` testing:
 
@@ -69,23 +69,23 @@ Update `apps/api/tests/modules/access.test.ts` testing:
 
 - `assertProjectMember(..., { requireUnarchived: true })` succeeds on active project, throws `ProjectArchivedError` (`409`) on member's archived project, and throws `ProjectNotFoundError` (`404`) on foreign archived project.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `bun test apps/api/tests/utils/pagination.test.ts apps/api/tests/modules/access.test.ts`
 Expected: FAIL (`pagination.ts` missing, `ProjectArchivedError` / `requireUnarchived` missing).
 
-- [ ] **Step 3: Implement `apps/api/src/utils/pagination.ts` and update `apps/api/src/modules/projects/access.ts`**
+- [x] **Step 3: Implement `apps/api/src/utils/pagination.ts` and update `apps/api/src/modules/projects/access.ts`**
 
 - Implement `encodeCursor`/`decodeCursor` using `TextEncoder`/`TextDecoder` + `btoa`/`atob` with URL-safe `-`/`_` alphabet and no `=` padding (Workers-safe, zero Node `Buffer`).
 - Update `assertProjectMember` in `apps/api/src/modules/projects/access.ts` to select `archivedAt: projects.archivedAt` and throw `new ProjectArchivedError()` when `options.requireUnarchived && membership.archivedAt !== null`.
 - Update `apps/api/tests/helpers.ts` project fake if needed so `assertProjectMember` returns `archivedAt` cleanly in existing tests.
 
-- [ ] **Step 4: Run tests and typecheck to verify pass**
+- [x] **Step 4: Run tests and typecheck to verify pass**
 
 Run: `bun run --cwd apps/api typecheck; bun test apps/api/tests/utils/pagination.test.ts apps/api/tests/modules/access.test.ts`
 Expected: PASS (exit 0).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/src/utils/pagination.ts apps/api/src/modules/projects/access.ts apps/api/tests/utils/pagination.test.ts apps/api/tests/modules/access.test.ts apps/api/tests/helpers.ts
@@ -111,7 +111,7 @@ git commit -m "feat(api): add cursor pagination utility and archived project gua
   - `GET /projects` returning `PaginatedProjectsSchema` (`{ items: Project[], next_cursor: string | null }`) with `?include_archived=&cursor=&limit=`
   - `ProjectsService.list(db, userId, options?: { includeArchived?: boolean; cursor?: string; limit?: number }): Promise<{ items: Project[]; next_cursor: string | null }>`
 
-- [ ] **Step 1: Write failing tests in `apps/api/tests/modules/projects.test.ts`**
+- [x] **Step 1: Write failing tests in `apps/api/tests/modules/projects.test.ts`**
 
 Add tests for:
 
@@ -120,12 +120,12 @@ Add tests for:
 - `ProjectsService.remove` allows deleting an archived non-General project (`200`), and locks project/membership inside transaction (TOCTOU test: project deleted before tx returns `404`).
 - HTTP `GET /projects?limit=1&cursor=...` returns `{ items, next_cursor }` and `422` on malformed cursor or `limit=0`/`limit=101`; HTTP `PATCH /projects/:id` on archived project returns `409` unless `archived: false`.
 
-- [ ] **Step 2: Run projects tests to verify they fail**
+- [x] **Step 2: Run projects tests to verify they fail**
 
 Run: `bun test apps/api/tests/modules/projects.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement Projects pagination, archived read-only policy, and TOCTOU hardening**
+- [x] **Step 3: Implement Projects pagination, archived read-only policy, and TOCTOU hardening**
 
 - `apps/api/src/modules/projects/model.ts`: extend `ListProjectsQuerySchema` with `PaginationQuerySchema.shape`, export `PaginatedProjectsSchema = paginatedResponseSchema(ProjectSchema)`, reuse `ExpectedVersionQuerySchema` and `DeletedRecordSchema`.
 - `apps/api/src/modules/projects/service.ts`:
@@ -135,12 +135,12 @@ Expected: FAIL.
 - `apps/api/src/modules/projects/index.ts`: update `GET /projects` response to `PaginatedProjectsSchema` and pass `cursor`/`limit`.
 - Update `apps/api/tests/helpers.ts` project fake to support keyset cursor filtering and `.for(...)` locks.
 
-- [ ] **Step 4: Run tests and typecheck to verify pass**
+- [x] **Step 4: Run tests and typecheck to verify pass**
 
 Run: `bun run --cwd apps/api typecheck; bun test apps/api/tests/modules/projects.test.ts`
 Expected: PASS (exit 0).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/src/modules/projects apps/api/tests/helpers.ts apps/api/tests/modules/projects.test.ts
@@ -168,7 +168,7 @@ git commit -m "feat(projects): add cursor pagination, archived read-only policy,
   - `GET /tasks/active` returning `{ items: ActiveTask[], next_cursor: string | null }` with `?cursor=&limit=` where `ActiveTaskSchema = TaskSchema.extend({ project_name: z.string(), project_icon: z.string().nullable() })`
   - `TasksService.listActiveByIdsInProject(db, projectId, taskIds, options?: { cursor?: string; limit?: number }): Promise<{ items: Task[]; next_cursor: string | null }>` (consumed by `LinksService.listTasksForNote` in Task 4)
 
-- [ ] **Step 1: Write failing tests in `tasks-model.test.ts` and `tasks.test.ts`**
+- [x] **Step 1: Write failing tests in `tasks-model.test.ts` and `tasks.test.ts`**
 
 Add tests for:
 
@@ -178,12 +178,12 @@ Add tests for:
 - TOCTOU race tests: soft-deleting project before transaction lock in `create`, `update`, `move`, `remove`, `duplicate`, `reorder` returns `404` with zero partial writes.
 - HTTP tests covering `GET /tasks/active` (`200`, `401`, `422` invalid cursor, `snake_case` keys) and updated `{ items, next_cursor }` on `GET /projects/:projectId/tasks`.
 
-- [ ] **Step 2: Run tasks tests to verify they fail**
+- [x] **Step 2: Run tasks tests to verify they fail**
 
 Run: `bun test apps/api/tests/modules/tasks-model.test.ts apps/api/tests/modules/tasks.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement Tasks pagination, `GET /tasks/active`, archived read-only, and TOCTOU hardening**
+- [x] **Step 3: Implement Tasks pagination, `GET /tasks/active`, archived read-only, and TOCTOU hardening**
 
 - `apps/api/src/modules/tasks/model.ts`: extend `ListTasksQuerySchema` with `PaginationQuerySchema.shape`, add `ListActiveTasksQuerySchema = PaginationQuerySchema`, `ActiveTaskSchema`, `PaginatedTasksSchema`, `PaginatedActiveTasksSchema`; reuse `ExpectedVersionQuerySchema` and `DeletedRecordSchema`.
 - `apps/api/src/modules/tasks/service.ts`:
@@ -194,12 +194,12 @@ Expected: FAIL.
 - `apps/api/src/modules/tasks/index.ts`: register `GET /tasks/active` before `/tasks/:taskId`; update `GET /projects/:projectId/tasks` response to `PaginatedTasksSchema`.
 - Update `apps/api/tests/helpers.ts` tasks fake for keyset cursor filtering, `archivedAt` checks, and `listActive` join projection.
 
-- [ ] **Step 4: Run tests and typecheck to verify pass**
+- [x] **Step 4: Run tests and typecheck to verify pass**
 
 Run: `bun run --cwd apps/api typecheck; bun test apps/api/tests/modules/tasks-model.test.ts apps/api/tests/modules/tasks.test.ts`
 Expected: PASS (exit 0).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/src/modules/tasks apps/api/tests/helpers.ts apps/api/tests/modules/tasks-model.test.ts apps/api/tests/modules/tasks.test.ts
@@ -232,7 +232,7 @@ git commit -m "feat(tasks): add cursor pagination, active tasks endpoint, archiv
   - `GET /notes/:noteId/tasks` returning `{ items: Task[], next_cursor: string | null }` with `?cursor=&limit=`
   - `POST /projects/:projectId/notes` and `POST /tasks/:taskId/notes` declaring `409: ErrorResponseSchema` for archived projects
 
-- [ ] **Step 1: Write failing tests in `notes-model.test.ts`, `notes.test.ts`, and `links.test.ts`**
+- [x] **Step 1: Write failing tests in `notes-model.test.ts`, `notes.test.ts`, and `links.test.ts`**
 
 Add tests for:
 
@@ -240,12 +240,12 @@ Add tests for:
 - Cursor pagination across pinned -> unpinned (`NULLS LAST` boundary) in `NotesService.listGlobal`, `NotesService.listByProject`, `LinksService.listNotesForTask`, and `LinksService.listTasksForNote`; `422` on malformed cursor or invalid `limit`.
 - Archived project read-only (`409` `ProjectArchivedError`): `NotesService.create`, `update`, `remove`, `move` out of or into archived project (links stay active), `LinksService.create`, `createNoteFromTask`, `remove`. Foreign archived project still returns `404`. Reads on archived project (`GET /projects/:id/notes`, `GET /notes/:id`, `GET /tasks/:id/notes`, `GET /notes/:id/tasks`) still return `200`.
 
-- [ ] **Step 2: Run notes and links tests to verify they fail**
+- [x] **Step 2: Run notes and links tests to verify they fail**
 
 Run: `bun test apps/api/tests/modules/notes-model.test.ts apps/api/tests/modules/notes.test.ts apps/api/tests/modules/links.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement `NoteSummarySchema`, pagination, and archived read-only in `notes` and `links`**
+- [x] **Step 3: Implement `NoteSummarySchema`, pagination, and archived read-only in `notes` and `links`**
 
 - `apps/api/src/modules/notes/model.ts`: export `NOTE_BODY_PREVIEW_LENGTH = 240`, `NoteSummarySchema`, `PaginatedNoteSummariesSchema`, `ListProjectNotesQuerySchema = PaginationQuerySchema`, extend `ListGlobalNotesQuerySchema` with `PaginationQuerySchema.shape`.
 - `apps/api/src/modules/notes/service.ts`:
@@ -259,12 +259,12 @@ Expected: FAIL.
   - Update `GET /tasks/:taskId/notes` (`PaginatedNoteSummariesSchema`) and `GET /notes/:noteId/tasks` (`PaginatedTasksSchema`) with `PaginationQuerySchema`; add `409: ErrorResponseSchema` to `POST /tasks/:taskId/notes`.
 - Update `apps/api/tests/notes-links-helpers.ts` to compute `bodyPreview = note.bodyMarkdown.slice(0, 240)` on summary selects, evaluate keyset cursor filters, and return `archivedAt` in `projectMembers` selects.
 
-- [ ] **Step 4: Run tests and typecheck to verify pass**
+- [x] **Step 4: Run tests and typecheck to verify pass**
 
 Run: `bun run --cwd apps/api typecheck; bun test apps/api/tests/modules/notes-model.test.ts apps/api/tests/modules/notes.test.ts apps/api/tests/modules/links.test.ts`
 Expected: PASS (exit 0).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/src/modules/notes apps/api/src/modules/links apps/api/tests/notes-links-helpers.ts apps/api/tests/modules/notes-model.test.ts apps/api/tests/modules/notes.test.ts apps/api/tests/modules/links.test.ts
@@ -287,7 +287,7 @@ git commit -m "feat(notes,links): add NoteSummary body_preview, cursor paginatio
 - Consumes: all finalized routes/schemas from Tasks 1-4
 - Produces: up-to-date `packages/api-spec/openapi.json` ready for `packages/api-client-dart` generation; decision log entry in `PRODUCT.md`; updated backlog ticks in `TASK.md`
 
-- [ ] **Step 1: Export OpenAPI spec and update `apps/api/tests/app.test.ts`**
+- [x] **Step 1: Export OpenAPI spec and update `apps/api/tests/app.test.ts`**
 
 Run: `bun run --cwd apps/api spec`
 Update `apps/api/tests/app.test.ts` to assert:
@@ -297,7 +297,7 @@ Update `apps/api/tests/app.test.ts` to assert:
 - Note list schemas expose `body_preview` and do NOT expose `body_markdown`, while `/notes/{noteId}` exposes `body_markdown`.
 - Zero embedded `$schema`, zero safe-integer bounds, zero `/api/auth/*` wildcard.
 
-- [ ] **Step 2: Run rollback-safe verification on live Neon `dev`**
+- [x] **Step 2: Run rollback-safe verification on live Neon `dev`**
 
 Run a temporary scratch script via `bun --env-file=.env.local` inside a rolled-back transaction against Neon `dev` verifying:
 
@@ -306,12 +306,12 @@ Run a temporary scratch script via `bun --env-file=.env.local` inside a rolled-b
 - Archived project write guard (`ProjectArchivedError` `409`), unarchive (`200`), and delete (`200`).
 - Zero leftover rows after rollback.
 
-- [ ] **Step 3: Sync `PRODUCT.md` decision log and `TASK.md`**
+- [x] **Step 3: Sync `PRODUCT.md` decision log and `TASK.md`**
 
 - Append a 2026-12-25 entry to `PRODUCT.md` §15 Decision Log recording: `NoteSummarySchema` (`body_preview` 240 chars via DB `left()`), keyset cursor pagination (`{ items, next_cursor }`, default `limit=30`, max `100`) for infinite scroll, and archived projects read-only (`409` except unarchive/delete).
 - Tick completed items in `TASK.md` (the 3 Waiting On decisions, `API contract finalization`, `Active tasks endpoint`, `Harden remaining write TOCTOU`, and note live PG verification status).
 
-- [ ] **Step 4: Run all quality gates**
+- [x] **Step 4: Run all quality gates**
 
 Run in order (checking `$LASTEXITCODE` after each):
 
@@ -323,7 +323,7 @@ Run in order (checking `$LASTEXITCODE` after each):
 
 Expected: all exit 0, zero failures.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/api-spec/openapi.json apps/api/tests/app.test.ts PRODUCT.md TASK.md docs/plans/2026-12-25-api-contract-finalize.md

@@ -84,8 +84,9 @@ describe('pagination utility', () => {
 		expect(ResponseSchema.safeParse([{ id: 'a' }]).success).toBe(false)
 	})
 
-	it('rejects year 0000 timestamps while accepting 6-digit microsecond UTC timestamps', () => {
+	it('rejects year 0000 and overlong fractional timestamps while accepting 6-digit microsecond UTC timestamps', () => {
 		expect(CursorTimestampSchema.safeParse('0000-01-01T00:00:00.000Z').success).toBe(false)
+		expect(CursorTimestampSchema.safeParse(`2026-01-01T00:00:00.${'0'.repeat(250)}Z`).success).toBe(false)
 		expect(CursorTimestampSchema.safeParse('2026-12-21T11:30:00.123456Z').success).toBe(true)
 	})
 })

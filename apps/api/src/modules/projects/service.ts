@@ -11,8 +11,11 @@ import {
 	formatNullablePgTimestampCursorSql,
 	formatPgTimestampCursorSql,
 	PinnedUpdatedIdCursorSchema,
+	paginateRows,
+	requireSql,
+	resolveNullableTimestampCursor,
 	resolvePageLimit,
-	slicePage,
+	resolveTimestampCursor,
 } from '../../utils/pagination'
 import { assertProjectMember, ProjectArchivedError, ProjectNotFoundError } from './access'
 import type {
@@ -62,13 +65,12 @@ type MemberProjectState = {
 	archivedAt: Date | null
 }
 
-async function requireMemberProject(
-	db: Db,
+async function lockMemberProjectForUpdate(
+	transaction: Db,
 	userId: string,
 	projectId: string,
-	options: { lock?: 'update' | 'share' } = {},
 ): Promise<MemberProjectState> {
-	const baseQuery = db
+	const [row] = await transaction
 		.select({
 			isInbox: projects.isInbox,
 			pinnedAt: projects.pinnedAt,
@@ -85,12 +87,9 @@ async function requireMemberProject(
 			),
 		)
 		.limit(1)
-	const [row] = await (options.lock === 'update'
-		? baseQuery.for('update', { of: projects })
-		: options.lock === 'share'
-			? baseQuery.for('share', { of: [projects, projectMembers] })
-			: baseQuery)
+		.for('update', { of: projects })
 	if (!row) throw new ProjectNotFoundError()
+	await assertProjectMember(transaction, userId, projectId, { lock: 'share' })
 	return row
 }
 
@@ -101,9 +100,9 @@ function buildProjectCursorCondition(rawCursor: string): SQL {
 		cursor,
 	)
 	if (cursor.is_inbox) {
-		return or(eq(projects.isInbox, false), and(eq(projects.isInbox, true), afterPinnedUpdatedId)) as SQL
+		return requireSql(or(eq(projects.isInbox, false), and(eq(projects.isInbox, true), afterPinnedUpdatedId)))
 	}
-	return and(eq(projects.isInbox, false), afterPinnedUpdatedId) as SQL
+	return requireSql(and(eq(projects.isInbox, false), afterPinnedUpdatedId))
 }
 
 export function toProject(row: ProjectWireRow): Project {
@@ -156,18 +155,14 @@ export const ProjectsService = {
 				desc(projects.id),
 			)
 			.limit(limit + 1)
-		const page = slicePage(rows, limit, (lastProject) =>
+		return paginateRows(rows, limit, toProject, (lastProject) =>
 			encodeCursor({
 				is_inbox: lastProject.isInbox,
-				pinned_at: lastProject.pinnedAtCursor ?? lastProject.pinnedAt?.toISOString() ?? null,
-				updated_at: lastProject.updatedAtCursor ?? lastProject.updatedAt.toISOString(),
+				pinned_at: resolveNullableTimestampCursor(lastProject.pinnedAtCursor, lastProject.pinnedAt),
+				updated_at: resolveTimestampCursor(lastProject.updatedAtCursor, lastProject.updatedAt),
 				id: lastProject.id,
 			}),
 		)
-		return {
-			items: page.items.map(toProject),
-			next_cursor: page.next_cursor,
-		}
 	},
 
 	getById: async (db: Db, userId: string, projectId: string): Promise<Project> => {
@@ -221,8 +216,7 @@ export const ProjectsService = {
 	update: async (db: Db, userId: string, projectId: string, body: UpdateProjectBody): Promise<Project> => {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
-			const existing = await requireMemberProject(transaction, userId, projectId, { lock: 'update' })
-			await assertProjectMember(transaction, userId, projectId, { lock: 'share' })
+			const existing = await lockMemberProjectForUpdate(transaction, userId, projectId)
 			if (existing.archivedAt !== null && body.archived !== false) {
 				throw new ProjectArchivedError()
 			}
@@ -269,8 +263,7 @@ export const ProjectsService = {
 	): Promise<DeletedProject> => {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
-			const existing = await requireMemberProject(transaction, userId, projectId, { lock: 'update' })
-			await assertProjectMember(transaction, userId, projectId, { lock: 'share' })
+			const existing = await lockMemberProjectForUpdate(transaction, userId, projectId)
 			if (existing.isInbox) {
 				throw new ConflictError('Cannot delete the General project')
 			}

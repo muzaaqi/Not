@@ -263,13 +263,17 @@ export const LinksService = {
 	},
 
 	remove: async (db: Db, userId: string, linkId: string, expectedVersion: number): Promise<DeletedLink> => {
+		const initial = await requireMemberLink(db, userId, linkId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
-			const existing = await requireMemberLink(transaction, userId, linkId, { lock: 'update' })
-			await assertProjectMember(transaction, userId, existing.projectId, {
+			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
 			})
+			const existing = await requireMemberLink(transaction, userId, linkId, { lock: 'update' })
+			if (existing.projectId !== initial.projectId) {
+				throw new ConflictError('Link was moved concurrently')
+			}
 			const [deleted] = await transaction
 				.update(taskNoteLinks)
 				.set({
