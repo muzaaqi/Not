@@ -38,15 +38,9 @@ class NotFloatingNav extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Container(
-            constraints: const BoxConstraints(
-              minHeight: NotSizes.floatingNavHeight,
-            ),
-            padding: const EdgeInsets.all(NotSpacing.xs),
+          child: DecoratedBox(
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(NotRadius.pill),
-              border: Border.all(color: scheme.outlineVariant),
               boxShadow: [
                 BoxShadow(
                   color: shadowColor,
@@ -55,21 +49,37 @@ class NotFloatingNav extends StatelessWidget {
                 ),
               ],
             ),
-            child: Row(
-              children: [
-                for (var index = 0; index < destinations.length; index++)
-                  Expanded(
-                    child: _NavTabItem(
-                      destination: destinations[index],
-                      isSelected: index == selectedIndex,
-                      onTap: () => onSelect(index),
-                      scheme: scheme,
-                      notColors: notColors,
-                      textTheme: textTheme,
-                      duration: duration,
-                    ),
+            child: Material(
+              color: scheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(NotRadius.pill),
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: NotSizes.floatingNavHeight,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(NotSpacing.xs),
+                  child: Row(
+                    children: [
+                      for (var index = 0; index < destinations.length; index++)
+                        Expanded(
+                          child: _NavTabItem(
+                            destination: destinations[index],
+                            isSelected: index == selectedIndex,
+                            onTap: () => onSelect(index),
+                            scheme: scheme,
+                            notColors: notColors,
+                            textTheme: textTheme,
+                            duration: duration,
+                          ),
+                        ),
+                    ],
                   ),
-              ],
+                ),
+              ),
             ),
           ),
         ),
@@ -78,9 +88,7 @@ class NotFloatingNav extends StatelessWidget {
           button: true,
           label: addSemanticLabel,
           excludeSemantics: true,
-          child: Container(
-            width: NotSizes.detachedAddSize,
-            height: NotSizes.detachedAddSize,
+          child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               boxShadow: [
@@ -91,19 +99,23 @@ class NotFloatingNav extends StatelessWidget {
                 ),
               ],
             ),
-            child: Material(
-              color: scheme.primary,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onAddPressed,
-                customBorder: const CircleBorder(),
-                focusColor: scheme.onPrimary.withValues(alpha: 0.16),
-                child: Center(
-                  child: Icon(
-                    LucideIcons.plus,
-                    size: 24,
-                    color: scheme.onPrimary,
+            child: SizedBox(
+              width: NotSizes.detachedAddSize,
+              height: NotSizes.detachedAddSize,
+              child: Material(
+                color: scheme.primary,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onAddPressed,
+                  customBorder: const CircleBorder(),
+                  focusColor: scheme.onPrimary.withValues(alpha: 0.16),
+                  child: Center(
+                    child: Icon(
+                      LucideIcons.plus,
+                      size: 24,
+                      color: scheme.onPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -139,6 +151,7 @@ class _NavTabItem extends StatelessWidget {
     final foreground = isSelected
         ? notColors.primarySoftForeground
         : scheme.onSurfaceVariant;
+    final targetColor = isSelected ? notColors.primarySoft : Colors.transparent;
     final borderRadius = BorderRadius.circular(NotRadius.pill);
 
     return Semantics(
@@ -146,38 +159,51 @@ class _NavTabItem extends StatelessWidget {
       selected: isSelected,
       label: destination.label,
       excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: borderRadius,
-        focusColor: scheme.primary.withValues(alpha: 0.12),
-        child: AnimatedContainer(
-          duration: duration,
-          curve: Curves.easeOut,
-          constraints: const BoxConstraints(minHeight: NotSizes.minTouchTarget),
-          padding: const EdgeInsets.symmetric(
-            horizontal: NotSpacing.xs,
-            vertical: NotSpacing.xs + 2,
-          ),
-          decoration: BoxDecoration(
-            color: isSelected ? notColors.primarySoft : Colors.transparent,
-            borderRadius: borderRadius,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(destination.icon, size: 20, color: foreground),
-              const SizedBox(height: 2),
-              Text(
-                destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.labelSmall?.copyWith(
-                  color: foreground,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                ),
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: targetColor),
+        duration: duration,
+        curve: Curves.easeOut,
+        builder: (context, animatedColor, child) {
+          return Material(
+            color: animatedColor ?? targetColor,
+            shape: RoundedRectangleBorder(borderRadius: borderRadius),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          );
+        },
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: borderRadius,
+          focusColor: scheme.primary.withValues(alpha: 0.12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: NotSizes.minTouchTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NotSpacing.xs,
+                vertical: NotSpacing.xs + 2,
               ),
-            ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(destination.icon, size: 20, color: foreground),
+                  const SizedBox(height: 2),
+                  Text(
+                    destination.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: foreground,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

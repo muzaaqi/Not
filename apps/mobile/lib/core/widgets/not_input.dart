@@ -40,54 +40,57 @@ class NotInput extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: textTheme.labelLarge),
+        ExcludeSemantics(child: Text(label, style: textTheme.labelLarge)),
         const SizedBox(height: NotSpacing.xs + 2),
-        TextField(
-          controller: controller,
-          enabled: enabled,
-          autofocus: autofocus,
-          maxLines: maxLines,
-          textInputAction: textInputAction,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          style: textTheme.bodyMedium,
-          decoration: InputDecoration(
-            hintText: hintText,
-            hintStyle: textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-            helperText: helperText,
-            helperStyle: textTheme.bodySmall,
-            errorText: errorText,
-            errorStyle: textTheme.bodySmall?.copyWith(color: scheme.error),
-            filled: true,
-            fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
-            constraints: const BoxConstraints(
-              minHeight: NotSizes.minTouchTarget,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: NotSpacing.md,
-              vertical: NotSpacing.md,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: borderRadius,
-              borderSide: BorderSide(color: scheme.outline),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: borderRadius,
-              borderSide: BorderSide(color: scheme.outline),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: borderRadius,
-              borderSide: BorderSide(color: scheme.primary, width: 2),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: borderRadius,
-              borderSide: BorderSide(color: scheme.error),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: borderRadius,
-              borderSide: BorderSide(color: scheme.error, width: 2),
+        Semantics(
+          label: label,
+          child: TextField(
+            controller: controller,
+            enabled: enabled,
+            autofocus: autofocus,
+            maxLines: maxLines,
+            textInputAction: textInputAction,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            style: textTheme.bodyMedium,
+            decoration: InputDecoration(
+              hintText: hintText,
+              hintStyle: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+              helperText: helperText,
+              helperStyle: textTheme.bodySmall,
+              errorText: errorText,
+              errorStyle: textTheme.bodySmall?.copyWith(color: scheme.error),
+              filled: true,
+              fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+              constraints: const BoxConstraints(
+                minHeight: NotSizes.minTouchTarget,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: NotSpacing.md,
+                vertical: NotSpacing.md,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: borderRadius,
+                borderSide: BorderSide(color: scheme.outline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: borderRadius,
+                borderSide: BorderSide(color: scheme.outline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: borderRadius,
+                borderSide: BorderSide(color: scheme.primary, width: 2),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: borderRadius,
+                borderSide: BorderSide(color: scheme.error),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: borderRadius,
+                borderSide: BorderSide(color: scheme.error, width: 2),
+              ),
             ),
           ),
         ),

@@ -53,6 +53,16 @@ void main() {
         expect(labelOffset.dy, lessThan(fieldOffset.dy));
         expect(find.text('Title is required'), findsOneWidget);
 
+        final handle = tester.ensureSemantics();
+        try {
+          expect(
+            tester.getSemantics(find.byType(TextField)).label,
+            contains('Task title'),
+          );
+        } finally {
+          handle.dispose();
+        }
+
         await tester.enterText(find.byType(TextField), 'Review PR');
         expect(latest, 'Review PR');
       },
@@ -130,6 +140,13 @@ void main() {
 
         final allSemantics = tester.getSemantics(find.text('All'));
         expect(allSemantics.flagsCollection.isSelected, Tristate.isTrue);
+        expect(
+          find.descendant(
+            of: find.byType(NotFilterBar<String>),
+            matching: find.byType(AnimatedContainer),
+          ),
+          findsNothing,
+        );
 
         await tester.tap(find.text('Agent'));
         await tester.pump();
@@ -178,9 +195,20 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      final segmentInkWells = find.descendant(
+        of: find.byType(NotSegmentedControl<String>),
+        matching: find.byType(InkWell),
+      );
+      expect(segmentInkWells, findsNWidgets(3));
+      for (final element in segmentInkWells.evaluate()) {
+        expect(element.size!.height, greaterThanOrEqualTo(48));
+      }
       expect(
-        tester.getSize(find.byType(NotSegmentedControl<String>)).height,
-        greaterThanOrEqualTo(48),
+        find.descendant(
+          of: find.byType(NotSegmentedControl<String>),
+          matching: find.byType(Material),
+        ),
+        findsWidgets,
       );
 
       await tester.tap(find.text('Source'));

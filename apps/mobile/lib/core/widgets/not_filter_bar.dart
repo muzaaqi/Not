@@ -104,18 +104,24 @@ class _FilterChipItem<T> extends StatelessWidget {
               minWidth: NotSizes.minTouchTarget,
             ),
             child: Center(
-              child: AnimatedContainer(
+              child: TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: background),
                 duration: duration,
                 curve: Curves.easeOut,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: NotSpacing.md,
-                  vertical: NotSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: borderRadius,
-                  border: Border.all(color: borderColor),
-                ),
+                builder: (context, animatedColor, child) {
+                  return Ink(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: NotSpacing.md,
+                      vertical: NotSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: animatedColor ?? background,
+                      borderRadius: borderRadius,
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: child,
+                  );
+                },
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

@@ -40,7 +40,7 @@ class NotButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
-    final isDisabled = !_isInteractive;
+    final isVisuallyDisabled = onPressed == null && !isLoading;
 
     final (background, foreground, borderColor) = switch (variant) {
       NotButtonVariant.primary => (
@@ -70,36 +70,45 @@ class NotButton extends StatelessWidget {
       ),
     };
 
-    final effectiveBackground = isDisabled
-        ? background.withValues(
-            alpha:
-                variant == NotButtonVariant.ghost ||
-                    variant == NotButtonVariant.icon
-                ? 0
-                : 0.48,
-          )
+    final effectiveBackground = isVisuallyDisabled
+        ? (variant == NotButtonVariant.ghost || variant == NotButtonVariant.icon
+              ? Colors.transparent
+              : scheme.surfaceContainerHighest)
         : background;
-    final effectiveForeground = isDisabled
-        ? foreground.withValues(alpha: 0.6)
+    final effectiveForeground = isVisuallyDisabled
+        ? scheme.onSurfaceVariant
         : foreground;
-    final effectiveBorder = isDisabled && borderColor != Colors.transparent
-        ? borderColor.withValues(alpha: 0.48)
+    final effectiveBorder =
+        isVisuallyDisabled &&
+            variant != NotButtonVariant.ghost &&
+            variant != NotButtonVariant.icon
+        ? scheme.outlineVariant
         : borderColor;
+
+    final focusColor = variant == NotButtonVariant.primary
+        ? scheme.onPrimary.withValues(alpha: 0.16)
+        : scheme.primary.withValues(alpha: 0.12);
 
     final borderRadius = BorderRadius.circular(
       variant == NotButtonVariant.icon ? NotRadius.pill : NotRadius.md,
     );
 
-    final content = isLoading
-        ? SizedBox(
+    final idleContent = _buildContent(effectiveForeground, textTheme);
+    final content = Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: isLoading ? 0 : 1, child: idleContent),
+        if (isLoading)
+          SizedBox(
             width: 18,
             height: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(effectiveForeground),
             ),
-          )
-        : _buildContent(effectiveForeground, textTheme);
+          ),
+      ],
+    );
 
     final horizontalPadding = variant == NotButtonVariant.icon
         ? 0.0
@@ -114,7 +123,7 @@ class NotButton extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _isInteractive ? onPressed : null,
-        focusColor: scheme.primary.withValues(alpha: 0.12),
+        focusColor: focusColor,
         borderRadius: borderRadius,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
@@ -136,11 +145,13 @@ class NotButton extends StatelessWidget {
       button = SizedBox(width: double.infinity, child: button);
     }
 
+    final effectiveLabel = semanticLabel ?? label;
+
     return Semantics(
       button: true,
       enabled: _isInteractive,
-      label: semanticLabel ?? label,
-      excludeSemantics: semanticLabel != null,
+      label: effectiveLabel,
+      excludeSemantics: effectiveLabel != null,
       child: button,
     );
   }

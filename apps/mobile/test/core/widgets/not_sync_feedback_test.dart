@@ -70,6 +70,60 @@ void main() {
 
       expect(find.text(AppStrings.conflictUpdatedElsewhere), findsOneWidget);
     });
+
+    testWidgets('prioritizes offline banner over lastError from NetworkError', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const NotOfflineBanner(
+            status: SyncStatus(
+              isOnline: false,
+              pendingCount: 2,
+              lastError: 'No connection. Changes stay on device.',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(LucideIcons.wifiOff), findsOneWidget);
+      expect(find.textContaining(AppStrings.offlineBanner), findsOneWidget);
+      expect(find.textContaining('2'), findsOneWidget);
+      expect(find.textContaining(AppStrings.syncFailedBanner), findsNothing);
+      expect(find.text(AppStrings.retry), findsNothing);
+    });
+
+    testWidgets(
+      'shows lastError text when online with zero failed outbox ops',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            NotOfflineBanner(
+              status: const SyncStatus(
+                isOnline: true,
+                failedCount: 0,
+                lastError: 'Please sign in again to continue.',
+              ),
+              onRetry: () {},
+            ),
+          ),
+        );
+
+        expect(find.text('Please sign in again to continue.'), findsOneWidget);
+        expect(find.text(AppStrings.retry), findsNothing);
+      },
+    );
+
+    testWidgets('hides retry button when failedCount > 0 but onRetry is null', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(const NotOfflineBanner(status: SyncStatus(failedCount: 1))),
+      );
+
+      expect(find.textContaining(AppStrings.syncFailedBanner), findsOneWidget);
+      expect(find.text(AppStrings.retry), findsNothing);
+    });
   });
 
   group('showNotUndoToast', () {

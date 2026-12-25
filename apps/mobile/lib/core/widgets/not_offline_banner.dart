@@ -16,12 +16,17 @@ class NotOfflineBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasFailure = status.failedCount > 0 || status.lastError != null;
-    final hasConflict = status.conflictCount > 0;
+    final hasFailedOps = status.failedCount > 0;
     final isOffline = !status.isOnline;
+    final hasConflict = status.conflictCount > 0;
+    final hasLastError = status.lastError != null;
     final hasPending = status.pendingCount > 0;
 
-    if (!hasFailure && !hasConflict && !isOffline && !hasPending) {
+    if (!hasFailedOps &&
+        !isOffline &&
+        !hasConflict &&
+        !hasLastError &&
+        !hasPending) {
       return const SizedBox.shrink();
     }
 
@@ -29,23 +34,13 @@ class NotOfflineBanner extends StatelessWidget {
     final notColors = context.notColors;
     final textTheme = context.textTheme;
 
-    final (background, foreground, icon, message, showRetry) = hasFailure
+    final (background, foreground, icon, message, showRetry) = hasFailedOps
         ? (
             scheme.errorContainer,
             scheme.onErrorContainer,
             LucideIcons.circleAlert,
-            status.failedCount > 0
-                ? '${AppStrings.syncFailedBanner} (${status.failedCount})'
-                : AppStrings.syncFailedBanner,
+            '${AppStrings.syncFailedBanner} (${status.failedCount})',
             true,
-          )
-        : hasConflict
-        ? (
-            notColors.warningSoft,
-            notColors.warningSoftForeground,
-            LucideIcons.triangleAlert,
-            AppStrings.conflictUpdatedElsewhere,
-            false,
           )
         : isOffline
         ? (
@@ -55,6 +50,22 @@ class NotOfflineBanner extends StatelessWidget {
             hasPending
                 ? '${AppStrings.offlineBanner} (${status.pendingCount} ${AppStrings.pendingChangesLabel.toLowerCase()})'
                 : AppStrings.offlineBanner,
+            false,
+          )
+        : hasConflict
+        ? (
+            notColors.warningSoft,
+            notColors.warningSoftForeground,
+            LucideIcons.triangleAlert,
+            AppStrings.conflictUpdatedElsewhere,
+            false,
+          )
+        : hasLastError
+        ? (
+            scheme.errorContainer,
+            scheme.onErrorContainer,
+            LucideIcons.circleAlert,
+            status.lastError!,
             false,
           )
         : (

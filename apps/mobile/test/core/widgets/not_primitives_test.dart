@@ -84,6 +84,56 @@ void main() {
       expect(tapCount, 0);
     });
 
+    testWidgets(
+      'preserves width and full contrast while loading and avoids doubled semantics',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          final theme = NotTheme.light();
+          await tester.pumpWidget(
+            _wrap(
+              NotButton(label: 'Submit', onPressed: () {}),
+              theme: theme,
+            ),
+          );
+          final idleWidth = tester.getSize(find.byType(NotButton)).width;
+          expect(tester.getSemantics(find.byType(NotButton)).label, 'Submit');
+
+          await tester.pumpWidget(
+            _wrap(
+              NotButton(label: 'Submit', isLoading: true, onPressed: () {}),
+              theme: theme,
+            ),
+          );
+          final loadingWidth = tester.getSize(find.byType(NotButton)).width;
+          expect(loadingWidth, idleWidth);
+
+          final material = tester.widget<Material>(
+            find
+                .descendant(
+                  of: find.byType(NotButton),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
+          expect(material.color, theme.colorScheme.primary);
+
+          final inkWell = tester.widget<InkWell>(
+            find.descendant(
+              of: find.byType(NotButton),
+              matching: find.byType(InkWell),
+            ),
+          );
+          expect(
+            inkWell.focusColor,
+            isNot(equals(theme.colorScheme.primary.withValues(alpha: 0.12))),
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
     testWidgets('icon variant exposes TalkBack semantics label', (
       tester,
     ) async {

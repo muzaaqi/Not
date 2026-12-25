@@ -29,28 +29,30 @@ class NotSegmentedControl<T> extends StatelessWidget {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final duration = disableAnimations ? Duration.zero : NotDuration.fast;
 
-    return Container(
-      constraints: const BoxConstraints(minHeight: NotSizes.minTouchTarget),
-      padding: const EdgeInsets.all(NotSpacing.xs),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
+    return Material(
+      color: scheme.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(NotRadius.pill),
-        border: Border.all(color: scheme.outlineVariant),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
-      child: Row(
-        children: [
-          for (final segment in segments)
-            Expanded(
-              child: _SegmentItem<T>(
-                segment: segment,
-                isSelected: segment.value == selected,
-                onChanged: onChanged,
-                scheme: scheme,
-                textTheme: textTheme,
-                duration: duration,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(NotSpacing.xs),
+        child: Row(
+          children: [
+            for (final segment in segments)
+              Expanded(
+                child: _SegmentItem<T>(
+                  segment: segment,
+                  isSelected: segment.value == selected,
+                  onChanged: onChanged,
+                  scheme: scheme,
+                  textTheme: textTheme,
+                  duration: duration,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -76,6 +78,9 @@ class _SegmentItem<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreground = isSelected ? scheme.onSurface : scheme.onSurfaceVariant;
+    final targetColor = isSelected
+        ? scheme.surfaceContainerLow
+        : Colors.transparent;
     final borderRadius = BorderRadius.circular(NotRadius.pill);
 
     return Semantics(
@@ -83,51 +88,58 @@ class _SegmentItem<T> extends StatelessWidget {
       selected: isSelected,
       label: segment.label,
       excludeSemantics: true,
-      child: InkWell(
-        onTap: () => onChanged(segment.value),
-        borderRadius: borderRadius,
-        focusColor: scheme.primary.withValues(alpha: 0.12),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: NotSizes.minTouchTarget - (NotSpacing.xs * 2),
-          ),
-          child: AnimatedContainer(
-            duration: duration,
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(
-              horizontal: NotSpacing.sm,
-              vertical: NotSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? scheme.surfaceContainerLow
-                  : Colors.transparent,
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: targetColor),
+        duration: duration,
+        curve: Curves.easeOut,
+        builder: (context, animatedColor, child) {
+          return Material(
+            color: animatedColor ?? targetColor,
+            shape: RoundedRectangleBorder(
               borderRadius: borderRadius,
-              border: isSelected
-                  ? Border.all(color: scheme.outlineVariant)
-                  : null,
+              side: isSelected
+                  ? BorderSide(color: scheme.outlineVariant)
+                  : BorderSide.none,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (segment.icon != null) ...[
-                  Icon(segment.icon, size: 15, color: foreground),
-                  const SizedBox(width: NotSpacing.xs),
-                ],
-                Flexible(
-                  child: Text(
-                    segment.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: isSelected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          );
+        },
+        child: InkWell(
+          onTap: () => onChanged(segment.value),
+          borderRadius: borderRadius,
+          focusColor: scheme.primary.withValues(alpha: 0.12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: NotSizes.minTouchTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NotSpacing.sm,
+                vertical: NotSpacing.sm,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (segment.icon != null) ...[
+                    Icon(segment.icon, size: 15, color: foreground),
+                    const SizedBox(width: NotSpacing.xs),
+                  ],
+                  Flexible(
+                    child: Text(
+                      segment.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: foreground,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

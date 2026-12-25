@@ -62,6 +62,20 @@ void main() {
           );
 
           expect(tester.takeException(), isNull);
+          expect(
+            find.descendant(
+              of: find.byType(NotFloatingNav),
+              matching: find.byType(Material),
+            ),
+            findsAtLeastNWidgets(2),
+          );
+          expect(
+            find.descendant(
+              of: find.byType(NotFloatingNav),
+              matching: find.byType(AnimatedContainer),
+            ),
+            findsNothing,
+          );
 
           final projectsIconTop = tester.getTopLeft(
             find.byIcon(LucideIcons.folderKanban),
