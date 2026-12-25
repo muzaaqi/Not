@@ -40,7 +40,7 @@ Phase 0 and Phase 1 are the current focus.
 
 ### Backend
 
-- [ ] **Schema v1** - `[MVP]` modular `snakeCase.table` schema files (`base`, `projects`, `tasks`, `notes`, `links`) are written in `apps/api/src/db/schema/` with partial unique indexes and soft-deletable memberships/links. Still remaining: Better Auth tables (`users`, `sessions`, `accounts`, `verifications`), making `created_by_user_id` NOT NULL once auth exists, and generating + applying the first migration
+- [x] ~~Schema v1~~ (2026-12-25) - Better Auth (`users`, `sessions`, `accounts`, `verifications`, `apikeys`), `note_revisions`, `pinned_at`, agent attribution (`created_by_api_key_id`, `created_by_label`), `created_by_user_id NOT NULL REFERENCES users(id)`, `CHECK` constraints, `tasks_parent_same_project_fkey` (`ON UPDATE CASCADE`), `enforce_task_note_link_same_project` trigger, `tasks_active_idx`, `notes_global_recent_idx`; migrated and invariant-tested on Neon `dev` branch
 - [ ] **Authorization through membership** - `[MVP]` R10: every query scoped by project membership; user B cannot read user A's project (returns not found)
 - [ ] **General project** - `[MVP]` created automatically per user, flagged `is_inbox`, cannot be deleted or shared
 - [ ] **Auth with Better Auth in the API** - `[MVP]` Google sign-in, session or bearer token for mobile (R1)

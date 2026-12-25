@@ -1,13 +1,14 @@
 import { z } from 'zod'
 
-/** Wire format of a project. JSON is snake_case (AGENTS.md rule 5). */
 export const ProjectSchema = z.object({
 	id: z.uuid(),
 	name: z.string(),
 	icon: z.string().nullable(),
 	is_inbox: z.boolean(),
+	pinned_at: z.iso.datetime().nullable(),
 	archived_at: z.iso.datetime().nullable(),
 	created_by: z.enum(['human', 'agent']),
+	created_by_label: z.string().nullable(),
 	created_at: z.iso.datetime(),
 	updated_at: z.iso.datetime(),
 	version: z.number().int(),

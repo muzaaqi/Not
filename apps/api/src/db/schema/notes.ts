@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, snakeCase, text, uuid } from 'drizzle-orm/pg-core'
+import { check, index, snakeCase, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { baseColumns } from './base'
 import { projects } from './projects'
 
@@ -12,10 +12,15 @@ export const notes = snakeCase.table(
 			.references(() => projects.id),
 		title: text().notNull(),
 		bodyMarkdown: text().notNull().default(''),
+		pinnedAt: timestamp({ withTimezone: true }),
 	},
 	(table) => [
+		unique('notes_id_project_unique').on(table.id, table.projectId),
 		index('notes_project_recent_idx')
 			.on(table.projectId, table.updatedAt)
 			.where(sql`${table.deletedAt} IS NULL`),
+		index('notes_global_recent_idx').on(table.updatedAt).where(sql`${table.deletedAt} IS NULL`),
+		check('notes_title_non_empty', sql`length(trim(${table.title})) > 0`),
+		check('notes_version_positive', sql`${table.version} >= 1`),
 	],
 )

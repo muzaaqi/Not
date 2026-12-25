@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
-import { boolean, index, snakeCase, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, index, snakeCase, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { users } from './auth'
 import { baseColumns, memberRole } from './base'
 
 export const projects = snakeCase.table(
@@ -9,19 +10,18 @@ export const projects = snakeCase.table(
 		name: text().notNull(),
 		icon: text(),
 		isInbox: boolean().notNull().default(false),
+		pinnedAt: timestamp({ withTimezone: true }),
 		archivedAt: timestamp({ withTimezone: true }),
 	},
 	(table) => [
 		uniqueIndex('projects_one_inbox_per_user')
 			.on(table.createdByUserId)
 			.where(sql`${table.isInbox} AND ${table.deletedAt} IS NULL`),
+		check('projects_name_non_empty', sql`length(trim(${table.name})) > 0`),
+		check('projects_version_positive', sql`${table.version} >= 1`),
 	],
 )
 
-/**
- * Connects a user to a project with a role (AGENTS.md rule 3).
- * Soft-deletable so removing and re-adding a member does not violate uniqueness.
- */
 export const projectMembers = snakeCase.table(
 	'project_members',
 	{
@@ -29,7 +29,9 @@ export const projectMembers = snakeCase.table(
 		projectId: uuid()
 			.notNull()
 			.references(() => projects.id),
-		userId: text().notNull(),
+		userId: text()
+			.notNull()
+			.references(() => users.id),
 		role: memberRole().notNull().default('owner'),
 	},
 	(table) => [
@@ -37,5 +39,6 @@ export const projectMembers = snakeCase.table(
 			.on(table.projectId, table.userId)
 			.where(sql`${table.deletedAt} IS NULL`),
 		index('project_members_user_idx').on(table.userId).where(sql`${table.deletedAt} IS NULL`),
+		check('project_members_version_positive', sql`${table.version} >= 1`),
 	],
 )

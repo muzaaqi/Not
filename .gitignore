@@ -83,3 +83,4 @@ apps/mobile/android/app/release/
 apps/mobile/android/**/GeneratedPluginRegistrant.java
 **/*.keystore
 **/*.jks
+.neon

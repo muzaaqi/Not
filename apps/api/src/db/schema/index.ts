@@ -1,5 +1,7 @@
+export * from './auth'
 export * from './base'
 export * from './links'
 export * from './notes'
 export * from './projects'
+export * from './revisions'
 export * from './tasks'
