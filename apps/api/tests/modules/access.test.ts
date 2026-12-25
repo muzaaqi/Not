@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'bun:test'
+import type { Db } from '../../src/db/client'
+import {
+	assertProjectMember,
+	ProjectNotFoundError,
+	type ProjectMemberRow,
+} from '../../src/modules/projects/access'
+
+function createFakeAccessDb(rows: ProjectMemberRow[]) {
+	return {
+		select: () => ({
+			from: () => ({
+				innerJoin: () => ({
+					where: () => ({
+						limit: async () => rows,
+					}),
+				}),
+			}),
+		}),
+	} as unknown as Db
+}
+
+describe('assertProjectMember', () => {
+	it('returns the membership row when the user belongs to an active project', async () => {
+		const expected: ProjectMemberRow = {
+			projectId: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0001',
+			userId: 'user-1',
+			role: 'owner',
+		}
+		const membership = await assertProjectMember(createFakeAccessDb([expected]), 'user-1', expected.projectId)
+		expect(membership).toEqual(expected)
+	})
+
+	it('throws ProjectNotFoundError (404) when the user is not a member or project is deleted', async () => {
+		try {
+			await assertProjectMember(createFakeAccessDb([]), 'user-2', '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0001')
+			throw new Error('Expected ProjectNotFoundError')
+		} catch (error) {
+			expect(error).toBeInstanceOf(ProjectNotFoundError)
+			expect((error as ProjectNotFoundError).status).toBe(404)
+		}
+	})
+})
