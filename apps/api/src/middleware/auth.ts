@@ -9,6 +9,28 @@ export type ApiKeyAction = 'read' | 'write'
 export type PermissionRequirement = { resource: ApiKeyResource; action: ApiKeyAction }
 export type ActorPermissions = Partial<Record<ApiKeyResource, ApiKeyAction[]>>
 
+export const PERMISSIONS = {
+	projectsRead: [{ resource: 'projects', action: 'read' }] as PermissionRequirement[],
+	projectsWrite: [{ resource: 'projects', action: 'write' }] as PermissionRequirement[],
+	tasksRead: [{ resource: 'tasks', action: 'read' }] as PermissionRequirement[],
+	tasksWrite: [{ resource: 'tasks', action: 'write' }] as PermissionRequirement[],
+	notesRead: [{ resource: 'notes', action: 'read' }] as PermissionRequirement[],
+	notesWrite: [{ resource: 'notes', action: 'write' }] as PermissionRequirement[],
+	linksRead: [
+		{ resource: 'tasks', action: 'read' },
+		{ resource: 'notes', action: 'read' },
+	] as PermissionRequirement[],
+	linksWrite: [
+		{ resource: 'tasks', action: 'write' },
+		{ resource: 'notes', action: 'write' },
+	] as PermissionRequirement[],
+	projectStateRead: [
+		{ resource: 'projects', action: 'read' },
+		{ resource: 'tasks', action: 'read' },
+		{ resource: 'notes', action: 'read' },
+	] as PermissionRequirement[],
+}
+
 export type ActorContext = {
 	userId: string
 	kind: 'human' | 'agent'
@@ -71,10 +93,10 @@ function resolveRetryAfterSeconds(tryAgainIn: number | undefined): number | unde
 	return Math.max(1, Math.ceil(tryAgainIn / 1000))
 }
 
-function normalizePermissions(raw: Record<string, string[]> | null | undefined): ActorPermissions {
-	if (!raw) return {}
+function normalizePermissions(rawPermissions: Record<string, string[]> | null | undefined): ActorPermissions {
+	if (!rawPermissions) return {}
 	const normalized: ActorPermissions = {}
-	for (const [resource, actions] of Object.entries(raw)) {
+	for (const [resource, actions] of Object.entries(rawPermissions)) {
 		if (!VALID_RESOURCES.has(resource as ApiKeyResource) || !Array.isArray(actions)) continue
 		const allowedActions = actions.filter((action): action is ApiKeyAction =>
 			VALID_ACTIONS.has(action as ApiKeyAction),
@@ -84,6 +106,21 @@ function normalizePermissions(raw: Record<string, string[]> | null | undefined):
 		}
 	}
 	return normalized
+}
+
+export function hasAnyReadPermission(actor: ActorContext): boolean {
+	if (actor.kind === 'human') return true
+	if (!actor.permissions) return false
+	for (const resource of VALID_RESOURCES) {
+		if (actor.permissions[resource]?.includes('read')) return true
+	}
+	return false
+}
+
+export function assertActorHasAnyReadPermission(actor: ActorContext): void {
+	if (!hasAnyReadPermission(actor)) {
+		throw new ForbiddenError()
+	}
 }
 
 export function assertActorPermissions(actor: ActorContext, required: PermissionRequirement[]): void {
@@ -151,17 +188,39 @@ export async function resolveActor(
 	}
 }
 
-function resolveActorStrategy(headers: Headers, options: AuthProviderOptions) {
+type AuthOptions = {
+	permissions?: PermissionRequirement[]
+	requireAnyRead?: boolean
+}
+
+async function resolveActorForRequest(
+	headers: Headers,
+	options: AuthProviderOptions,
+): Promise<(db: Db) => Promise<ActorContext | null>> {
 	const resolveActorOverride = options.resolveActorOverride
 	if (resolveActorOverride) {
-		return async () => (db: Db) => resolveActorOverride(db, headers)
+		return (db: Db) => resolveActorOverride(db, headers)
 	}
-	return async () => {
-		const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
-		if (!authConfig) throw new UnauthorizedError()
-		const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
-		return (db: Db) => resolveActor(db, headers, authConfig, trustedOrigins)
+	const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
+	if (!authConfig) throw new UnauthorizedError()
+	const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
+	return (db: Db) => resolveActor(db, headers, authConfig, trustedOrigins)
+}
+
+async function authenticateActor(
+	db: Db,
+	resolve: (db: Db) => Promise<ActorContext | null>,
+	authOptions: AuthOptions,
+): Promise<ActorContext> {
+	const actor = await resolve(db)
+	if (!actor) throw new UnauthorizedError()
+	if (authOptions.requireAnyRead) {
+		assertActorHasAnyReadPermission(actor)
 	}
+	if (authOptions.permissions) {
+		assertActorPermissions(actor, authOptions.permissions)
+	}
+	return actor
 }
 
 export async function withAuthenticatedDb<Result>(
@@ -169,15 +228,11 @@ export async function withAuthenticatedDb<Result>(
 	headers: Headers,
 	options: AuthProviderOptions,
 	work: (db: Db, actor: ActorContext) => Promise<Result>,
-	authOptions: { permissions?: PermissionRequirement[] } = {},
+	authOptions: AuthOptions = {},
 ): Promise<Result> {
-	const resolve = await resolveActorStrategy(headers, options)()
+	const resolve = await resolveActorForRequest(headers, options)
 	return withDb(acquireDb, async (db) => {
-		const actor = await resolve(db)
-		if (!actor) throw new UnauthorizedError()
-		if (authOptions.permissions) {
-			assertActorPermissions(actor, authOptions.permissions)
-		}
+		const actor = await authenticateActor(db, resolve, authOptions)
 		return work(db, actor)
 	})
 }
@@ -187,9 +242,12 @@ export async function withAuthenticatedStreamingDb(
 	request: Request,
 	options: AuthProviderOptions,
 	work: (db: Db, actor: ActorContext) => Promise<Response>,
-	authOptions: { permissions?: PermissionRequirement[] } = {},
+	authOptions: AuthOptions = {},
 ): Promise<Response> {
-	const resolve = await resolveActorStrategy(request.headers, options)()
+	if (request.signal.aborted) {
+		return new Response(null, { status: 499 })
+	}
+	const resolve = await resolveActorForRequest(request.headers, options)
 	const handle = await acquireDb()
 	let releasePromise: Promise<void> | null = null
 	const releaseOnce = () => {
@@ -200,11 +258,7 @@ export async function withAuthenticatedStreamingDb(
 	}
 
 	try {
-		const actor = await resolve(handle.db)
-		if (!actor) throw new UnauthorizedError()
-		if (authOptions.permissions) {
-			assertActorPermissions(actor, authOptions.permissions)
-		}
+		const actor = await authenticateActor(handle.db, resolve, authOptions)
 		const response = await work(handle.db, actor)
 		const contentType = response.headers.get('content-type') ?? ''
 		if (!contentType.includes('text/event-stream') || response.body === null) {

@@ -15,3 +15,15 @@ export function applySecurityHeaders(headers: Record<string, string | number | s
 		headers[headerName] = headerValue
 	}
 }
+
+export function withSecurityHeaders(response: Response): Response {
+	const headers = new Headers(response.headers)
+	for (const [headerName, headerValue] of Object.entries(SECURITY_HEADERS)) {
+		headers.set(headerName, headerValue)
+	}
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	})
+}

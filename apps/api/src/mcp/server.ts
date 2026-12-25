@@ -8,11 +8,14 @@ export function createNotMcpHandler(db: Db, actor: ActorContext) {
 		() => {
 			const server = new McpServer(
 				{ name: 'not-api', version: '0.1.0' },
-				{ instructions: MCP_TOOL_INSTRUCTIONS },
+				{
+					instructions: MCP_TOOL_INSTRUCTIONS,
+					capabilities: { tools: { listChanged: false } },
+				},
 			)
 			registerReadTools(server, db, actor)
 			return server
 		},
-		{ legacy: 'stateless' },
+		{ legacy: 'stateless', maxSubscriptions: 0 },
 	)
 }

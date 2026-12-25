@@ -4,7 +4,7 @@ import { Elysia } from 'elysia'
 import type { DbProvider } from './db/client'
 import { withDb } from './db/with-db'
 import { createNotMcpHandler } from './mcp/server'
-import { type AuthProviderOptions, withAuthenticatedStreamingDb } from './middleware/auth'
+import { type AuthProviderOptions, UnauthorizedError, withAuthenticatedStreamingDb } from './middleware/auth'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
@@ -14,24 +14,12 @@ import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnprocessableError } from './utils/errors'
 import { toOpenApiSchema } from './utils/openapi-schema'
-import { applySecurityHeaders, SECURITY_HEADERS } from './utils/security-headers'
+import { applySecurityHeaders, withSecurityHeaders } from './utils/security-headers'
 
 export type CreateAppOptions = AuthProviderOptions
 
 const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
 const MCP_OPENAPI_EXCLUDE_PATTERN = /^\/mcp(\/|$)/
-
-function withSecurityHeaders(response: Response): Response {
-	const headers = new Headers(response.headers)
-	for (const [headerName, headerValue] of Object.entries(SECURITY_HEADERS)) {
-		headers.set(headerName, headerValue)
-	}
-	return new Response(response.body, {
-		status: response.status,
-		statusText: response.statusText,
-		headers,
-	})
-}
 
 function resolveErrorStatus(error: unknown): number | undefined {
 	if (typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number') {
@@ -51,8 +39,8 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			cors({
 				origin: (request: Request) => isOriginAllowed(request.headers.get('origin'), getAllowedOrigins()),
 				methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-				allowedHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version'],
-				exposeHeaders: ['set-auth-token'],
+				allowedHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name'],
+				exposeHeaders: ['set-auth-token', 'Retry-After'],
 				credentials: true,
 			}),
 		)
@@ -116,12 +104,20 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		.all('/mcp', ({ request }) => {
 			const origin = request.headers.get('origin')
 			if (origin && !isOriginAllowed(origin, getAllowedOrigins())) {
-				throw new ForbiddenError()
+				const hasCredentials =
+					Boolean(request.headers.get('authorization')) || Boolean(request.headers.get('cookie'))
+				throw hasCredentials ? new ForbiddenError() : new UnauthorizedError()
 			}
-			return withAuthenticatedStreamingDb(acquireDb, request, options, async (db, actor) => {
-				const response = await createNotMcpHandler(db, actor).fetch(request)
-				return withSecurityHeaders(response)
-			})
+			return withAuthenticatedStreamingDb(
+				acquireDb,
+				request,
+				options,
+				async (db, actor) => {
+					const response = await createNotMcpHandler(db, actor).fetch(request)
+					return withSecurityHeaders(response)
+				},
+				{ requireAnyRead: true },
+			)
 		})
 		.use(publicModule())
 		.use(projectsModule(acquireDb, options))

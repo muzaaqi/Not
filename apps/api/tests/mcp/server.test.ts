@@ -1,18 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../../src/app'
 import type { Db, DbProvider } from '../../src/db/client'
-import type { ActorContext } from '../../src/middleware/auth'
 import { TooManyRequestsError } from '../../src/utils/errors'
-import { SECURITY_HEADERS } from '../../src/utils/security-headers'
 import { baseRow } from '../helpers'
-
-const readAllAgent: ActorContext = {
-	userId: 'user-1',
-	kind: 'agent',
-	apiKeyId: 'key-1',
-	label: 'claude',
-	permissions: { projects: ['read'], tasks: ['read'], notes: ['read'] },
-}
+import { expectSecurityHeaders, makeProjectStateFakeDb, parseMcpBody, readAllAgent } from './helpers'
 
 function makeTrackingDbProvider(db: Db): { acquireDb: DbProvider; releaseCount: () => number } {
 	let released = 0
@@ -25,87 +16,6 @@ function makeTrackingDbProvider(db: Db): { acquireDb: DbProvider; releaseCount: 
 	return {
 		acquireDb,
 		releaseCount: () => released,
-	}
-}
-
-function makeProjectStateFakeDb(): {
-	db: Db
-	markReleased: () => void
-	queryAfterRelease: () => boolean
-} {
-	const memberRow = { projectId: baseRow.id, userId: 'user-1', role: 'owner', archivedAt: null }
-	let released = false
-	let usedAfterRelease = false
-	const ensureOpen = async () => {
-		await new Promise((resolve) => setTimeout(resolve, 10))
-		if (released) {
-			usedAfterRelease = true
-			throw new Error('DB handle released before query completed')
-		}
-	}
-	const db = {
-		select: (fields: Record<string, unknown>) => ({
-			from: () => ({
-				innerJoin: () => ({
-					where: () => ({
-						limit: async () => {
-							await ensureOpen()
-							return 'id' in fields ? [baseRow] : [memberRow]
-						},
-					}),
-				}),
-				where: () => {
-					if ('status' in fields && 'total' in fields) {
-						return {
-							groupBy: async () => {
-								await ensureOpen()
-								return [
-									{ status: 'todo', total: 2 },
-									{ status: 'doing', total: 1 },
-									{ status: 'done', total: 3 },
-								]
-							},
-						}
-					}
-					if ('total' in fields) {
-						return ensureOpen().then(() => [{ total: 1 }])
-					}
-					return {
-						orderBy: () => ({
-							limit: async () => {
-								await ensureOpen()
-								return []
-							},
-						}),
-					}
-				},
-			}),
-		}),
-	} as unknown as Db
-	return {
-		db,
-		markReleased: () => {
-			released = true
-		},
-		queryAfterRelease: () => usedAfterRelease,
-	}
-}
-
-async function parseMcpBody(response: Response): Promise<Record<string, unknown>> {
-	const text = await response.text()
-	const contentType = response.headers.get('content-type') ?? ''
-	const jsonText = contentType.includes('text/event-stream')
-		? (text
-				.split('\n')
-				.find((line) => line.startsWith('data: '))
-				?.slice(6) ?? '{}')
-		: text
-	return JSON.parse(jsonText) as Record<string, unknown>
-}
-
-function expectSecurityHeaders(response: Response): void {
-	for (const [headerName, headerValue] of Object.entries(SECURITY_HEADERS)) {
-		expect(response.headers.get(headerName)).toBe(headerValue)
 	}
 }
 
@@ -158,7 +68,7 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		expect(releaseCount()).toBe(1)
 	})
 
-	it('allows MCP-Protocol-Version in CORS preflight and rejects disallowed Origin on /mcp with 403', async () => {
+	it('allows MCP-Protocol-Version, Mcp-Method, and Mcp-Name in CORS preflight and exposes Retry-After', async () => {
 		const { acquireDb, releaseCount } = makeTrackingDbProvider({} as unknown as Db)
 		const app = createApp(acquireDb, {
 			corsOrigins: ['https://not.muzone.my.id'],
@@ -171,12 +81,30 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 				headers: {
 					origin: 'https://not.muzone.my.id',
 					'access-control-request-method': 'POST',
-					'access-control-request-headers': 'Content-Type, Authorization, MCP-Protocol-Version',
+					'access-control-request-headers':
+						'Content-Type, Authorization, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
 				},
 			}),
 		)
 		expect(preflight.headers.get('access-control-allow-origin')).toBe('https://not.muzone.my.id')
 		expect(preflight.headers.get('access-control-allow-headers')).toContain('MCP-Protocol-Version')
+		expect(preflight.headers.get('access-control-allow-headers')).toContain('Mcp-Method')
+		expect(preflight.headers.get('access-control-allow-headers')).toContain('Mcp-Name')
+		expect(preflight.headers.get('access-control-expose-headers')).toContain('Retry-After')
+
+		const unauthenticatedBadOrigin = await app.handle(
+			new Request('http://localhost/mcp', {
+				method: 'POST',
+				headers: {
+					origin: 'https://evil.example',
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream',
+				},
+				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+			}),
+		)
+		expect(unauthenticatedBadOrigin.status).toBe(401)
+		expectSecurityHeaders(unauthenticatedBadOrigin)
 
 		const blocked = await app.handle(
 			new Request('http://localhost/mcp', {
@@ -193,6 +121,68 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		expect(blocked.status).toBe(403)
 		expectSecurityHeaders(blocked)
 		expect(releaseCount()).toBe(0)
+	})
+
+	it('rejects zero-scope agent keys on /mcp with 403 and releases DB handle', async () => {
+		const { acquireDb, releaseCount } = makeTrackingDbProvider({} as unknown as Db)
+		const app = createApp(acquireDb, {
+			resolveActorOverride: async () => ({
+				...readAllAgent,
+				permissions: {},
+			}),
+		})
+
+		const response = await app.handle(
+			new Request('http://localhost/mcp', {
+				method: 'POST',
+				headers: {
+					authorization: 'Bearer not_zero_scope',
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream',
+				},
+				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+			}),
+		)
+		expect(response.status).toBe(403)
+		expectSecurityHeaders(response)
+		expect(releaseCount()).toBe(1)
+	})
+
+	it('rejects modern 2026-07-28 subscriptions/listen without holding an SSE stream or DB handle', async () => {
+		const { acquireDb, releaseCount } = makeTrackingDbProvider({} as unknown as Db)
+		const app = createApp(acquireDb, {
+			resolveActorOverride: async () => readAllAgent,
+		})
+
+		const response = await app.handle(
+			new Request('http://localhost/mcp', {
+				method: 'POST',
+				headers: {
+					authorization: 'Bearer not_valid',
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream',
+					'mcp-protocol-version': '2026-07-28',
+					'mcp-method': 'subscriptions/listen',
+				},
+				body: JSON.stringify({
+					jsonrpc: '2.0',
+					id: 1,
+					method: 'subscriptions/listen',
+					params: {
+						_meta: {
+							'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+							'io.modelcontextprotocol/clientCapabilities': {},
+							'io.modelcontextprotocol/clientInfo': { name: 'test-client', version: '1.0.0' },
+						},
+						notifications: { toolsListChanged: true },
+					},
+				}),
+			}),
+		)
+		const contentType = response.headers.get('content-type') ?? ''
+		expect(contentType.includes('text/event-stream')).toBe(false)
+		expectSecurityHeaders(response)
+		expect(releaseCount()).toBe(1)
 	})
 
 	it('handles initialize and tools/list with all 5 read tools and security headers', async () => {
