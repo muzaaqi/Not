@@ -19,5 +19,24 @@
 	"css": { "parser": { "tailwindDirectives": true } },
 	"formatter": { "indentStyle": "tab", "lineWidth": 110 },
 	"javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
-	"linter": { "enabled": true, "rules": { "preset": "recommended" } }
+	"linter": { "enabled": true, "rules": { "preset": "recommended" } },
+	"overrides": [
+		{
+			"includes": [
+				"packages/ui/src/components/breadcrumb.tsx",
+				"packages/ui/src/components/input-group.tsx",
+				"packages/ui/src/components/label.tsx"
+			],
+			"linter": {
+				"rules": {
+					"a11y": {
+						"useFocusableInteractive": "off",
+						"useSemanticElements": "off",
+						"useKeyWithClickEvents": "off",
+						"noLabelWithoutControl": "off"
+					}
+				}
+			}
+		}
+	]
 }

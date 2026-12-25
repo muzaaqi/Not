@@ -37,6 +37,11 @@ canvas, the countdown splash and the calendar-connect screen.
 
 - **Name by role, not by color.** shadcn names stay as generated. Extensions follow one pattern:
   `{role}`, `{role}-foreground`, `{role}-soft`, `{role}-soft-foreground`.
+- **Restraint and one clear highlight.** Do not color every tile on a screen with equal weight; when every card is
+  saturated or pastel-filled, the primary focus disappears. Keep project and stat tiles on quiet neutral surfaces
+  (`card` with subtle `border`) and put color where it carries meaning: deep `primary` for the single focal element
+  per screen (hero tile, primary CTA, active nav marker, progress fill), status colors inside **chips/badges and
+  indicators**, and `agent` teal strictly for agent-attributed items.
 - **Deep primary** is for buttons, links, active indicators and progress fill. Text on pastel tiles always uses
   `tile-foreground`; never use the deep color for small text on a tile.
 - **Status chips:** todo uses `muted`, doing uses `warning-soft`, done uses `success-soft`. Status is never conveyed by
@@ -303,13 +308,15 @@ Known trade-off: `border` and `input` are intentionally soft (about 1.2:1 agains
 Inputs rely on fill and the focus ring (6.7:1 or more). WCAG 1.4.11 asks for 3:1 on component boundaries, so review
 this before release.
 
-## 3. Typography (draft)
+## 3. Typography
 
-- **UI and body:** Noto Sans (variable), as in the current web preset. Bundle the same font files in Flutter.
-- **Headings:** open decision. The current preset uses Playfair Display (serif); the bento style suggests the same sans.
-  Default for now: the same sans, weight 600-700.
+- **Two distinct fonts** create clear separation between headings and supporting UI/body copy:
+  - **Headings and titles:** Playfair Display (serif, weight 600-700) for screen titles, section headers, and card
+    titles. Bundle the same font files in Flutter.
+  - **UI, body, labels, and numbers:** Noto Sans (variable) for body text, chips, controls, nav labels, and stat
+    numbers (with tabular figures where counts align).
 - **Source mode and code:** system monospace.
-- **Scale (sp):** 11 caption · 13 small · 15 body · 17 subtitle · 20 title · 28-40 stat numbers.
+- **Scale (sp):** 11 caption, 13 small, 15 body, 17 subtitle, 20 title, 28-40 stat numbers.
   Respect system font scaling; screens must hold up at 1.3x.
 
 ## 4. Shape, spacing, elevation
@@ -323,32 +330,47 @@ this before release.
 
 ## 5. Layout patterns
 
-- **Home (bento, two columns):** a hero tile in deep primary ("In progress" count, opens the Active view), two stat
-  tiles (General, Notes), a General card with the stacked-notes motif, then project tiles (the first full width, the
-  rest in pairs). A floating bottom nav holds Projects, Active, Notes and a primary **+** button.
+- **Home (bento, two columns):** one focal hero tile in deep `primary` ("In progress" count, opens the Active view),
+  two stat tiles (General, Notes), and project tiles below (the first full width, the rest in pairs). Keep secondary
+  tiles quiet so the hero and `primary` actions remain clearly highlighted. Use icons beside key labels and actions,
+  and show counts as compact **chips or badges with icons** (never comma-separated strings like `4 todo, 2 doing, 6 done`).
+- **Floating bottom navigation (split pill pattern):** inspired by the Apple Music floating bar. A floating pill holds
+  the three primary destinations (**Projects**, **Active**, **Notes**), each with an **icon and a label below it**.
+  The circular primary **`+`** quick-add button sits **detached beside the pill** (separated by an 8-12 px gap) so
+  primary creation never crowds navigation.
+- **List screens (Active, Notes, Boards):** never ship a bare list. Include a top header with title and quick actions,
+  a **search bar**, a compact **filter chip row** (for example `All`, `Human`, `Agent`, or `With diagrams`),
+  per-item action affordances (status advance or overflow menu), and accessible labels for every icon-only control.
 - **Project board:** status bar (Todo, Doing, Done with counts), one column at a time, full-width compact cards,
   swipe right to advance.
 - **Note:** Read / Edit / Source switch. Markdown is styled with the tokens above; the Mermaid theme is mapped to the
   same tokens in light and dark.
-- **Sheets:** bottom sheets for task detail, quick capture and move to project.
+- **Empty states:** render **directly on the page background with no card or border container**, **centered both
+  vertically and horizontally**, with a clear **icon above the title**, one concise line of helper text, and one
+  primary action button.
+- **Sheets (Quick capture, task detail, move to project):** bottom sheets with rounded top corners and a soft shadow.
+  Every input and selector group carries an **explicit visible label** (for example `Task title` above the input and
+  `Project` above the project selector chips). For first-time users with no custom projects, show `General` clearly
+  as the default inbox (plus a way to create a project) instead of unexplained chips.
 
 ## 6. Components (v0.1 list)
 
-| Component         | Notes                                                                        |
-| ----------------- | ---------------------------------------------------------------------------- |
-| Tile              | Bento surface using `tile-1..3`, `tile-foreground`; hero tile uses `primary` |
-| Card              | `card` surface, 24 px radius, no shadow                                      |
-| Chip              | `*-soft` background with `*-soft-foreground` text                            |
-| Button            | primary, secondary, ghost, destructive; 48 dp minimum height                 |
-| Bottom nav        | floating pill; active item uses `primary-soft`                               |
-| Add button        | circular, `primary`, in the nav pill                                         |
-| Board card        | title, subtask progress, linked-note count, agent badge; compact variant     |
-| Bottom sheet      | rounded top corners, soft shadow                                             |
-| Undo toast        | 5 seconds, appears after delete, move and archive                            |
-| Empty state       | short text plus one next action                                              |
-| Agent badge       | `agent-soft` chip with the agent name                                        |
-| Segmented control | Read / Edit / Source                                                         |
-| Progress bar      | `primary` fill on a muted track                                              |
+| Component         | Notes                                                                           |
+| ----------------- | ------------------------------------------------------------------------------- |
+| Tile              | Bento surface using `tile-1..3`, `tile-foreground`; hero tile uses `primary`    |
+| Card              | `card` surface, 24 px radius, no shadow                                         |
+| Chip              | `*-soft` background with `*-soft-foreground` text                               |
+| Button            | primary, secondary, ghost, destructive; 48 dp minimum height                    |
+| Bottom nav        | floating pill with 3 tabs (icon + label below); active item uses `primary-soft` |
+| Add button        | circular, `primary`, detached beside the nav pill (8-12 px gap)                 |
+| Board card        | title, subtask progress, linked-note count, agent badge; compact variant        |
+| Bottom sheet      | rounded top corners, soft shadow; every input and chip group explicitly labeled |
+| Search and filter | search bar plus filter chip row on list screens (Active, Notes, Boards)         |
+| Undo toast        | 5 seconds, appears after delete, move and archive                               |
+| Empty state       | no container, centered H+V on background, icon above title, text, 1 next action |
+| Agent badge       | `agent-soft` chip with the agent name                                           |
+| Segmented control | Read / Edit / Source                                                            |
+| Progress bar      | `primary` fill on a muted track                                                 |
 
 ## 7. Motion and feedback
 
@@ -369,7 +391,6 @@ One source file (`packages/design-tokens/tokens.json`, OKLCH, light and dark) ge
 
 ## 10. Open questions
 
-- Heading font: Playfair Display or the same sans.
 - Mermaid theme: exact diagram colors in light and dark.
 - App icon and logo, including the monochrome layer for Android themed icons.
 - Style of illustrations for empty states.
