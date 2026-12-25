@@ -53,6 +53,7 @@ void main() {
       ),
     );
     tokenStorage = MockTokenStorage();
+    when(() => tokenStorage.clearToken()).thenAnswer((_) async {});
     googleProvider = MockGoogleIdTokenProvider();
   });
 
@@ -255,6 +256,64 @@ void main() {
         authControllerProvider.future,
       );
       expect(afterUnauthorized, isA<UnauthenticatedState>());
+      expect(
+        await database.watchProjects(includeArchived: true).first,
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'signInWithGoogle does not persist token when user payload is malformed',
+    () async {
+      when(() => tokenStorage.readToken()).thenAnswer((_) async => null);
+      when(() => googleProvider.getIdToken())
+          .thenAnswer((_) async => 'gid_bad');
+
+      final adapter = _FakeAuthAdapter((options) async {
+        return ResponseBody.fromString(
+          jsonEncode({'token': 'tok_should_not_save', 'user': 'invalid'}),
+          200,
+          headers: {
+            'content-type': ['application/json'],
+            'set-auth-token': ['tok_should_not_save'],
+          },
+        );
+      });
+
+      final container = createContainer(adapter);
+      addTearDown(container.dispose);
+
+      await container.read(authControllerProvider.future);
+      await container.read(authControllerProvider.notifier).signInWithGoogle();
+
+      verifyNever(() => tokenStorage.writeToken('tok_should_not_save'));
+    },
+  );
+
+  test(
+    'restoreSession wipes leftover local DB when token is missing',
+    () async {
+      when(() => tokenStorage.readToken()).thenAnswer((_) async => null);
+      final now = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.upsertProject(
+        id: 'proj_leftover',
+        name: 'Leftover',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final adapter = _FakeAuthAdapter(
+        (_) async => ResponseBody.fromString('{}', 200),
+      );
+      final container = createContainer(adapter);
+      addTearDown(container.dispose);
+
+      final state = await container.read(authControllerProvider.future);
+      expect(state, isA<UnauthenticatedState>());
       expect(
         await database.watchProjects(includeArchived: true).first,
         isEmpty,

@@ -7,6 +7,7 @@ import 'package:not_api_client/not_api_client.dart';
 import '../api/api_error.dart';
 import '../database/app_database.dart';
 import '../database/tables.dart';
+import '../strings/app_strings.dart';
 import 'conflict_resolver.dart';
 import 'sync_status.dart';
 
@@ -29,6 +30,16 @@ class SyncEngine {
       StreamController<SyncStatus>.broadcast();
   SyncStatus _currentStatus = const SyncStatus();
   Future<void>? _activeSync;
+  int _sessionGeneration = 0;
+
+  void resetForSignOut() {
+    _sessionGeneration += 1;
+    _activeSync = null;
+    _currentStatus = const SyncStatus();
+    if (!_statusController.isClosed) {
+      _statusController.add(_currentStatus);
+    }
+  }
 
   Stream<SyncStatus> watchStatus() async* {
     yield await _computeStatus();
@@ -53,41 +64,59 @@ class SyncEngine {
   }
 
   Future<void> _performSync() async {
+    final generation = _sessionGeneration;
     final online = await isOnlineReader();
+    if (generation != _sessionGeneration) {
+      return;
+    }
     await _emitStatus(isSyncing: online, isOnline: online, clearError: true);
     if (!online) {
       return;
     }
     try {
-      final halted = await _pushOutboxInternal();
-      if (halted) {
+      final halted = await _pushOutboxInternal(generation);
+      if (halted || generation != _sessionGeneration) {
         return;
       }
-      await pullAll();
+      await _pullAllInternal(generation);
+      if (generation != _sessionGeneration) {
+        return;
+      }
       await _emitStatus(
         isOnline: true,
         lastSyncedAt: DateTime.now().toUtc(),
         clearError: true,
       );
     } on DioException catch (error) {
+      if (generation != _sessionGeneration) {
+        return;
+      }
       final mapped = ApiError.fromDioException(error);
       await _emitStatus(
         isOnline: mapped is! NetworkError,
         lastError: mapped.message,
       );
-    } on Object catch (error) {
-      await _emitStatus(lastError: error.toString());
+    } on Object {
+      if (generation != _sessionGeneration) {
+        return;
+      }
+      await _emitStatus(lastError: AppStrings.errorUnknown);
     } finally {
-      await _emitStatus(isSyncing: false);
+      if (generation == _sessionGeneration) {
+        await _emitStatus(isSyncing: false);
+      }
     }
   }
 
   Future<void> pushOutbox() async {
-    await _pushOutboxInternal();
+    await _pushOutboxInternal(_sessionGeneration);
   }
 
-  Future<bool> _pushOutboxInternal() async {
+  Future<bool> _pushOutboxInternal(int generation) async {
     final online = await isOnlineReader();
+    if (generation != _sessionGeneration) {
+      return true;
+    }
     if (!online) {
       await _emitStatus(isOnline: false);
       return true;
@@ -101,6 +130,9 @@ class SyncEngine {
     var halted = false;
 
     for (final opId in initialIds) {
+      if (generation != _sessionGeneration) {
+        return true;
+      }
       final pending = await database.listPendingOutbox();
       final matches = pending.where((row) => row.id == opId);
       if (matches.isEmpty) {
@@ -120,9 +152,15 @@ class SyncEngine {
       }
 
       try {
-        await _dispatchOperation(operation, payload);
+        await _dispatchOperation(operation, payload, generation);
+        if (generation != _sessionGeneration) {
+          return true;
+        }
         await database.deleteOutboxOperation(operation.id);
       } on DioException catch (error) {
+        if (generation != _sessionGeneration) {
+          return true;
+        }
         final mapped = ApiError.fromDioException(error);
         if (mapped is NetworkError) {
           await _emitStatus(isOnline: false, lastError: mapped.message);
@@ -149,6 +187,9 @@ class SyncEngine {
         blockedEntities.add(entityKey);
         blockedIds.add(operation.entityId);
       } on FormatException catch (error) {
+        if (generation != _sessionGeneration) {
+          return true;
+        }
         await database.markOutboxStatus(
           id: operation.id,
           status: OutboxStatus.failed,
@@ -160,12 +201,21 @@ class SyncEngine {
       }
     }
 
-    await _emitStatus();
+    if (generation == _sessionGeneration) {
+      await _emitStatus();
+    }
     return halted;
   }
 
   Future<void> pullAll() async {
+    await _pullAllInternal(_sessionGeneration);
+  }
+
+  Future<void> _pullAllInternal(int generation) async {
     final online = await isOnlineReader();
+    if (generation != _sessionGeneration) {
+      return;
+    }
     if (!online) {
       await _emitStatus(isOnline: false);
       return;
@@ -182,13 +232,16 @@ class SyncEngine {
         limit: _pageLimit,
         cursor: projectCursor,
       );
+      if (generation != _sessionGeneration) {
+        return;
+      }
       for (final item in page.items) {
         activeProjectIds.add(item.id);
         final locked = await database.hasPendingOutboxForEntity(
           'projects',
           item.id,
         );
-        if (!locked) {
+        if (!locked && generation == _sessionGeneration) {
           await database.upsertProject(
             id: item.id,
             name: item.name,
@@ -218,12 +271,15 @@ class SyncEngine {
           limit: _pageLimit,
           cursor: taskCursor,
         );
+        if (generation != _sessionGeneration) {
+          return;
+        }
         for (final item in page.items) {
           projectTaskIds.add(item.id);
           final locked =
               await database.hasPendingOutboxForEntity('tasks', item.id) ||
               await database.hasPendingTaskReorderContaining(item.id);
-          if (!locked) {
+          if (!locked && generation == _sessionGeneration) {
             await database.upsertTask(
               id: item.id,
               projectId: item.projectId,
@@ -253,13 +309,16 @@ class SyncEngine {
         limit: _pageLimit,
         cursor: noteCursor,
       );
+      if (generation != _sessionGeneration) {
+        return;
+      }
       for (final item in page.items) {
         activeNoteIds.add(item.id);
         final locked = await database.hasPendingOutboxForEntity(
           'notes',
           item.id,
         );
-        if (!locked) {
+        if (!locked && generation == _sessionGeneration) {
           final existing = await database.getNoteById(item.id);
           final cachedBody =
               existing != null && existing.version == item.version
@@ -284,6 +343,9 @@ class SyncEngine {
       noteCursor = page.nextCursor;
     } while (noteCursor != null);
 
+    if (generation != _sessionGeneration) {
+      return;
+    }
     await database.reconcileRemoteDeletions(
       activeProjectIds: activeProjectIds,
       activeTaskIdsByProject: activeTaskIdsByProject,
@@ -295,6 +357,7 @@ class SyncEngine {
   Future<void> _dispatchOperation(
     OutboxOperation op,
     Map<String, Object?> payload,
+    int generation,
   ) async {
     switch ((op.entityType, op.operation)) {
       case ('projects', 'create'):
@@ -305,6 +368,9 @@ class SyncEngine {
             icon: hasIcon ? (value: payload['icon'] as String?) : null,
           ),
         );
+        if (generation != _sessionGeneration) {
+          return;
+        }
         await database.remapEntityId(
           entityType: 'projects',
           oldId: op.entityId,

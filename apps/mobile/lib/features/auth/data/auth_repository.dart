@@ -5,6 +5,7 @@ import '../../../core/api/api_error.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../../core/sync/sync_engine.dart';
 import 'auth_models.dart';
 
 abstract interface class GoogleIdTokenProvider {
@@ -46,12 +47,14 @@ class AuthRepository {
     required this.tokenStorage,
     required this.database,
     required this.googleIdTokenProvider,
+    this.syncEngine,
   });
 
   final Dio dio;
   final TokenStorage tokenStorage;
   final AppDatabase database;
   final GoogleIdTokenProvider googleIdTokenProvider;
+  final SyncEngine? syncEngine;
 
   Future<AuthUser> signInWithGoogle() async {
     final idToken = await googleIdTokenProvider.getIdToken();
@@ -68,6 +71,11 @@ class AuthRepository {
         },
       );
       final data = response.data ?? const <String, Object?>{};
+      final userMap = data['user'];
+      if (userMap is! Map<Object?, Object?>) {
+        throw StateError(AppStrings.signInFailed);
+      }
+      final parsedUser = _parseUser(userMap);
       final token =
           response.headers.value('set-auth-token')?.trim() ??
           (data['token'] is String ? (data['token'] as String).trim() : null);
@@ -75,11 +83,7 @@ class AuthRepository {
         throw StateError(AppStrings.signInFailed);
       }
       await tokenStorage.writeToken(token);
-      final userMap = data['user'];
-      if (userMap is! Map<Object?, Object?>) {
-        throw StateError(AppStrings.signInFailed);
-      }
-      return _parseUser(userMap);
+      return parsedUser;
     } on DioException catch (error) {
       throw ApiError.fromDioException(error);
     }
@@ -88,6 +92,7 @@ class AuthRepository {
   Future<AuthState> restoreSession() async {
     final storedToken = await tokenStorage.readToken();
     if (storedToken == null) {
+      await clearLocalSession();
       return const AuthState.unauthenticated();
     }
     try {
@@ -146,6 +151,7 @@ class AuthRepository {
   }
 
   Future<void> clearLocalSession() async {
+    syncEngine?.resetForSignOut();
     await tokenStorage.clearToken();
     await database.clearAllUserData();
   }

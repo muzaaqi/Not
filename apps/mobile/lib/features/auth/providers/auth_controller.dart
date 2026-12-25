@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/api/api_providers.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/storage/storage_providers.dart';
+import '../../../core/sync/sync_providers.dart';
 import '../data/auth_models.dart';
 import '../data/auth_repository.dart';
 
@@ -23,6 +24,7 @@ AuthRepository authRepository(Ref ref) {
     tokenStorage: ref.watch(tokenStorageProvider),
     database: ref.watch(appDatabaseProvider),
     googleIdTokenProvider: ref.watch(googleIdTokenProviderProvider),
+    syncEngine: ref.watch(syncEngineProvider),
   );
 }
 

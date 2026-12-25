@@ -194,4 +194,42 @@ void main() {
       );
     },
   );
+
+  test(
+    'remapEntityId updates only known ID keys and preserves user text',
+    () async {
+      final now = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.upsertProject(
+        id: 'local_p',
+        name: 'Temp',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.enqueueOutbox(
+        entityType: 'tasks',
+        entityId: 'local_t',
+        operation: 'create',
+        payloadJson:
+            '{"project_id":"local_p","title":"Mentions \\"local_p\\" in text"}',
+        createdAt: now,
+      );
+
+      await database.remapEntityId(
+        entityType: 'projects',
+        oldId: 'local_p',
+        newId: 'srv_p',
+        afterOutboxId: 0,
+      );
+
+      final outbox = await database.listAllOutbox();
+      expect(outbox.single.payloadJson, contains('"project_id":"srv_p"'));
+      expect(
+        outbox.single.payloadJson,
+        contains(r'Mentions \"local_p\" in text'),
+      );
+    },
+  );
 }

@@ -688,4 +688,38 @@ void main() {
     expect(await database.getProjectById('proj_gone'), isNull);
     expect(await database.getTaskById('task_gone'), isNull);
   });
+
+  test('resetForSignOut drops stale in-flight pullAll writes', () async {
+    when(
+      () => apiClient.getProjects(
+        includeArchived: GetProjectsIncludeArchived.true2,
+        limit: 100,
+        cursor: null,
+      ),
+    ).thenAnswer((_) async {
+      syncEngine.resetForSignOut();
+      return GetProjectsResponse200(
+        items: [
+          GetProjectsResponse200ItemsItem(
+            id: 'proj_user_a',
+            name: 'User A Private',
+            icon: null,
+            isInbox: false,
+            pinnedAt: null,
+            archivedAt: null,
+            createdBy: GetProjectsResponse200ItemsItemCreatedBy.human,
+            createdByLabel: null,
+            createdAt: now,
+            updatedAt: now,
+            version: 1,
+          ),
+        ],
+        nextCursor: null,
+      );
+    });
+
+    await syncEngine.pullAll();
+
+    expect(await database.getProjectById('proj_user_a'), isNull);
+  });
 }

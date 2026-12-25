@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
@@ -490,8 +492,19 @@ class AppDatabase extends _$AppDatabase {
             ))
             .get();
     for (final row in rows) {
-      if (row.payloadJson.contains('"$taskId"')) {
-        return true;
+      try {
+        final decoded = jsonDecode(row.payloadJson);
+        if (decoded is Map<Object?, Object?> &&
+            decoded['items'] is List<Object?>) {
+          final items = decoded['items'] as List<Object?>;
+          for (final item in items) {
+            if (item is Map<Object?, Object?> && item['id'] == taskId) {
+              return true;
+            }
+          }
+        }
+      } on FormatException {
+        continue;
       }
     }
     return false;
@@ -579,7 +592,11 @@ class AppDatabase extends _$AppDatabase {
       )..where((table) => table.id.isBiggerThanValue(afterOutboxId))).get();
       for (final row in pendingRows) {
         final nextEntityId = row.entityId == oldId ? newId : row.entityId;
-        final nextPayload = row.payloadJson.replaceAll('"$oldId"', '"$newId"');
+        final nextPayload = _replaceKnownIdFields(
+          row.payloadJson,
+          oldId: oldId,
+          newId: newId,
+        );
         if (nextEntityId != row.entityId || nextPayload != row.payloadJson) {
           await (update(
             outboxOperations,
@@ -592,6 +609,46 @@ class AppDatabase extends _$AppDatabase {
         }
       }
     });
+  }
+
+  String _replaceKnownIdFields(
+    String payloadJson, {
+    required String oldId,
+    required String newId,
+  }) {
+    try {
+      final decoded = jsonDecode(payloadJson);
+      if (decoded is! Map<String, Object?>) {
+        return payloadJson;
+      }
+      var changed = false;
+      for (final key in const [
+        'project_id',
+        'target_project_id',
+        'parent_id',
+        'task_id',
+        'note_id',
+        'local_note_id',
+        'local_link_id',
+      ]) {
+        if (decoded[key] == oldId) {
+          decoded[key] = newId;
+          changed = true;
+        }
+      }
+      final items = decoded['items'];
+      if (items is List<Object?>) {
+        for (final item in items) {
+          if (item is Map<Object?, Object?> && item['id'] == oldId) {
+            item['id'] = newId;
+            changed = true;
+          }
+        }
+      }
+      return changed ? jsonEncode(decoded) : payloadJson;
+    } on FormatException {
+      return payloadJson;
+    }
   }
 
   Future<void> cascadeSoftDeleteProject(

@@ -98,7 +98,7 @@ void main() {
       );
       final dio = createDio(adapter);
 
-      await dio.post<Object?>('/api/auth/sign-in/social');
+      await dio.get<Object?>('/projects');
 
       verify(() => tokenStorage.writeToken('tok_fresh')).called(1);
     },
@@ -121,4 +121,77 @@ void main() {
     verify(() => tokenStorage.clearToken()).called(1);
     expect(unauthorizedCalls, 1);
   });
+
+  test(
+    'does not wipe session on 401 from sign-in endpoint or stale token',
+    () async {
+      when(() => tokenStorage.readToken()).thenAnswer((_) async => 'tok_new');
+      final adapter = _FakeAdapter(
+        (_) => ResponseBody.fromString(
+          jsonEncode({'message': 'Unauthorized'}),
+          401,
+        ),
+      );
+      final dio = createDio(adapter);
+
+      await expectLater(
+        dio.post<Object?>('/api/auth/sign-in/social'),
+        throwsA(isA<DioException>()),
+      );
+      await expectLater(
+        dio.get<Object?>(
+          '/projects',
+          options: Options(headers: {'Authorization': 'Bearer tok_old'}),
+        ),
+        throwsA(isA<DioException>()),
+      );
+
+      verifyNever(() => tokenStorage.clearToken());
+      expect(unauthorizedCalls, 0);
+    },
+  );
+
+  test(
+    'does not attach bearer token or persist set-auth-token on foreign origin',
+    () async {
+      when(() => tokenStorage.readToken())
+          .thenAnswer((_) async => 'tok_secret');
+      final adapter = _FakeAdapter(
+        (_) => ResponseBody.fromString(
+          jsonEncode({'ok': true}),
+          200,
+          headers: {
+            'set-auth-token': ['tok_evil'],
+          },
+        ),
+      );
+      final dio = createDio(adapter);
+
+      await dio.get<Object?>('https://other.example.com/data');
+
+      expect(adapter.lastRequest?.headers['Authorization'], isNull);
+      verifyNever(() => tokenStorage.writeToken('tok_evil'));
+    },
+  );
+
+  test(
+    'does not auto-save set-auth-token on sign-in route before payload check',
+    () async {
+      when(() => tokenStorage.readToken()).thenAnswer((_) async => null);
+      final adapter = _FakeAdapter(
+        (_) => ResponseBody.fromString(
+          jsonEncode({'ok': true}),
+          200,
+          headers: {
+            'set-auth-token': ['tok_unverified'],
+          },
+        ),
+      );
+      final dio = createDio(adapter);
+
+      await dio.post<Object?>('/api/auth/sign-in/social');
+
+      verifyNever(() => tokenStorage.writeToken('tok_unverified'));
+    },
+  );
 }

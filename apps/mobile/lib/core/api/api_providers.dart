@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:not_api_client/not_api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../database/database_provider.dart';
 import '../storage/storage_providers.dart';
 import 'api_config.dart';
 import 'auth_interceptor.dart';
@@ -11,6 +12,9 @@ part 'api_providers.g.dart';
 typedef UnauthorizedHandler = Future<void> Function();
 
 class UnauthorizedCallbackRegistry {
+  UnauthorizedCallbackRegistry({this.fallbackHandler});
+
+  final UnauthorizedHandler? fallbackHandler;
   UnauthorizedHandler? _handler;
 
   void register(UnauthorizedHandler handler) {
@@ -18,7 +22,7 @@ class UnauthorizedCallbackRegistry {
   }
 
   Future<void> notifyUnauthorized() async {
-    final handler = _handler;
+    final handler = _handler ?? fallbackHandler;
     if (handler != null) {
       await handler();
     }
@@ -32,7 +36,10 @@ ApiConfig apiConfig(Ref ref) {
 
 @Riverpod(keepAlive: true)
 UnauthorizedCallbackRegistry unauthorizedCallbackRegistry(Ref ref) {
-  return UnauthorizedCallbackRegistry();
+  final database = ref.watch(appDatabaseProvider);
+  return UnauthorizedCallbackRegistry(
+    fallbackHandler: database.clearAllUserData,
+  );
 }
 
 @Riverpod(keepAlive: true)
@@ -56,7 +63,11 @@ Dio dio(Ref ref) {
     ),
   );
   dio.interceptors.add(
-    AuthInterceptor(tokenStorage: tokenStorage, onUnauthorized: onUnauthorized),
+    AuthInterceptor(
+      tokenStorage: tokenStorage,
+      onUnauthorized: onUnauthorized,
+      baseUrl: config.baseUrl,
+    ),
   );
   ref.onDispose(dio.close);
   return dio;

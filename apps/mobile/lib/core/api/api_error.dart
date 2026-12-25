@@ -14,8 +14,12 @@ sealed class ApiError implements Exception {
       case DioExceptionType.connectionError:
         return const NetworkError(AppStrings.errorNetwork);
       case DioExceptionType.badCertificate:
-      case DioExceptionType.cancel:
       case DioExceptionType.unknown:
+        return UnknownApiError(
+          AppStrings.errorUnknown,
+          statusCode: error.response?.statusCode,
+        );
+      case DioExceptionType.cancel:
         return UnknownApiError(
           error.message ?? AppStrings.errorUnknown,
           statusCode: error.response?.statusCode,

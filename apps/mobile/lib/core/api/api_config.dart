@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class ApiConfig {
   const ApiConfig({required this.baseUrl, this.googleServerClientId});
 
@@ -13,11 +15,29 @@ class ApiConfig {
         ? null
         : rawGoogleClientId.trim();
     return ApiConfig(
-      baseUrl: rawBaseUrl.trim(),
+      baseUrl: validateBaseUrl(rawBaseUrl, isReleaseMode: kReleaseMode),
       googleServerClientId: normalizedClientId,
     );
   }
 
   final String baseUrl;
   final String? googleServerClientId;
+
+  static String validateBaseUrl(
+    String rawBaseUrl, {
+    required bool isReleaseMode,
+  }) {
+    final trimmed = rawBaseUrl.trim();
+    final parsed = Uri.tryParse(trimmed);
+    if (trimmed.isEmpty ||
+        parsed == null ||
+        !parsed.hasScheme ||
+        parsed.host.isEmpty) {
+      throw StateError('NOT_API_BASE_URL must be a valid URL.');
+    }
+    if (isReleaseMode && parsed.scheme != 'https') {
+      throw StateError('NOT_API_BASE_URL must use HTTPS in release builds.');
+    }
+    return trimmed;
+  }
 }

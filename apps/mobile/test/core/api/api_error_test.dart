@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:not_mobile/core/api/api_config.dart';
 import 'package:not_mobile/core/api/api_error.dart';
+import 'package:not_mobile/core/strings/app_strings.dart';
 
 DioException _dioResponseError(int statusCode, {Object? data}) {
   final options = RequestOptions(path: '/projects');
@@ -69,6 +71,33 @@ void main() {
         ),
       ),
       isA<NetworkError>(),
+    );
+  });
+
+  test('hides raw exception message on unknown DioException and enforces HTTPS in release', () {
+    final options = RequestOptions(path: '/projects');
+    final unknown = ApiError.fromDioException(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        message: 'SocketException: internal/host/path',
+      ),
+    );
+    expect(unknown.message, AppStrings.errorUnknown);
+
+    expect(
+      () => ApiConfig.validateBaseUrl(
+        'http://10.0.2.2:3001',
+        isReleaseMode: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      ApiConfig.validateBaseUrl(
+        'https://api.not.muzone.my.id',
+        isReleaseMode: true,
+      ),
+      'https://api.not.muzone.my.id',
     );
   });
 }
