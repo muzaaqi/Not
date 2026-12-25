@@ -179,8 +179,14 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 				}),
 			}),
 		)
+		expect(response.status).toBe(200)
 		const contentType = response.headers.get('content-type') ?? ''
 		expect(contentType.includes('text/event-stream')).toBe(false)
+		const body = await parseMcpBody(response)
+		expect(body.error).toMatchObject({
+			code: -32603,
+			message: 'Subscription limit reached',
+		})
 		expectSecurityHeaders(response)
 		expect(releaseCount()).toBe(1)
 	})
@@ -215,7 +221,11 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		expect(initResponse.status).toBe(200)
 		expectSecurityHeaders(initResponse)
 		const initBody = await parseMcpBody(initResponse)
-		expect(initBody.result).toBeDefined()
+		expect(initBody.result).toMatchObject({
+			capabilities: {
+				tools: { listChanged: false },
+			},
+		})
 
 		const listResponse = await app.handle(
 			new Request('http://localhost/mcp', {
