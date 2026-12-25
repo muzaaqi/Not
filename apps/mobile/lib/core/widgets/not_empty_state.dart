@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/theme.dart';
 import 'not_button.dart';
 
+enum NotEmptyMediaVariant { plain, icon }
+
 class NotEmptyState extends StatelessWidget {
   const NotEmptyState({
     super.key,
     required this.icon,
     required this.title,
     required this.description,
+    this.mediaVariant = NotEmptyMediaVariant.plain,
     this.actionLabel,
     this.onAction,
   });
@@ -16,6 +19,7 @@ class NotEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
   final String description;
+  final NotEmptyMediaVariant mediaVariant;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -23,6 +27,24 @@ class NotEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
+
+    final media = switch (mediaVariant) {
+      NotEmptyMediaVariant.plain => Icon(
+        icon,
+        size: NotIconSize.xxl,
+        color: scheme.onSurfaceVariant,
+      ),
+      NotEmptyMediaVariant.icon => Container(
+        width: NotSizes.emptyMediaSize,
+        height: NotSizes.emptyMediaSize,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(NotRadius.xl),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: NotIconSize.lg, color: scheme.onSurface),
+      ),
+    };
 
     return Center(
       child: SingleChildScrollView(
@@ -35,7 +57,7 @@ class NotEmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 40, color: scheme.onSurfaceVariant),
+              media,
               const SizedBox(height: NotSpacing.lg),
               Text(
                 title,

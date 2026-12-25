@@ -21,28 +21,37 @@ class NotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final borderRadius = BorderRadius.circular(NotRadius.card);
+    final borderRadius = BorderRadius.circular(NotRadius.xl4);
     final hasInteraction = onTap != null || onLongPress != null;
 
     final cardBody = Padding(padding: padding, child: child);
 
-    final material = Material(
-      color: scheme.surfaceContainerLow,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
+    final material = DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: borderRadius,
-        side: BorderSide(color: scheme.outlineVariant),
+        boxShadow: NotShadows.card(scheme),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: hasInteraction
-          ? InkWell(
-              onTap: onTap,
-              onLongPress: onLongPress,
-              borderRadius: borderRadius,
-              focusColor: scheme.primary.withValues(alpha: 0.08),
-              child: cardBody,
-            )
-          : cardBody,
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadius,
+          side: BorderSide(
+            color: NotBorder.ringColor(scheme),
+            width: NotBorder.width,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: hasInteraction
+            ? InkWell(
+                onTap: onTap,
+                onLongPress: onLongPress,
+                borderRadius: borderRadius,
+                focusColor: scheme.primary.withValues(alpha: 0.08),
+                child: cardBody,
+              )
+            : cardBody,
+      ),
     );
 
     if (semanticLabel == null && !hasInteraction) {

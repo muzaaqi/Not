@@ -84,7 +84,7 @@ class _FilterChipItem<T> extends StatelessWidget {
     final borderColor = isSelected
         ? scheme.primary.withValues(alpha: 0.35)
         : scheme.outlineVariant;
-    final borderRadius = BorderRadius.circular(NotRadius.pill);
+    final borderRadius = BorderRadius.circular(NotRadius.full);
 
     return Semantics(
       button: true,
@@ -107,7 +107,7 @@ class _FilterChipItem<T> extends StatelessWidget {
               child: TweenAnimationBuilder<Color?>(
                 tween: ColorTween(end: background),
                 duration: duration,
-                curve: Curves.easeOut,
+                curve: NotCurves.standard,
                 builder: (context, animatedColor, child) {
                   return Ink(
                     padding: const EdgeInsets.symmetric(
@@ -126,10 +126,18 @@ class _FilterChipItem<T> extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (isSelected) ...[
-                      Icon(LucideIcons.check, size: 14, color: foreground),
+                      Icon(
+                        LucideIcons.check,
+                        size: NotIconSize.xs,
+                        color: foreground,
+                      ),
                       const SizedBox(width: NotSpacing.xs),
                     ] else if (option.icon != null) ...[
-                      Icon(option.icon, size: 14, color: foreground),
+                      Icon(
+                        option.icon,
+                        size: NotIconSize.xs,
+                        color: foreground,
+                      ),
                       const SizedBox(width: NotSpacing.xs),
                     ],
                     Text(

@@ -20,7 +20,7 @@ class NotProgressBar extends StatelessWidget {
       label: semanticLabel,
       value: '$percent%',
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(NotRadius.pill),
+        borderRadius: BorderRadius.circular(NotRadius.full),
         child: Container(
           height: NotSizes.progressBarHeight,
           width: double.infinity,
@@ -28,7 +28,7 @@ class NotProgressBar extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: AnimatedFractionallySizedBox(
             duration: duration,
-            curve: Curves.easeOut,
+            curve: NotCurves.standard,
             widthFactor: clamped,
             heightFactor: 1,
             child: ColoredBox(color: scheme.primary),

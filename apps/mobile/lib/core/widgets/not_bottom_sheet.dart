@@ -37,20 +37,23 @@ class NotBottomSheetFrame extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(NotRadius.card),
+          top: Radius.circular(NotRadius.xl4),
         ),
         border: Border(
-          top: BorderSide(color: scheme.outlineVariant),
-          left: BorderSide(color: scheme.outlineVariant),
-          right: BorderSide(color: scheme.outlineVariant),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: 0.14),
-            blurRadius: 24,
-            offset: const Offset(0, -4),
+          top: BorderSide(
+            color: NotBorder.ringColor(scheme),
+            width: NotBorder.width,
           ),
-        ],
+          left: BorderSide(
+            color: NotBorder.ringColor(scheme),
+            width: NotBorder.width,
+          ),
+          right: BorderSide(
+            color: NotBorder.ringColor(scheme),
+            width: NotBorder.width,
+          ),
+        ),
+        boxShadow: NotShadows.sheet(scheme),
       ),
       child: SafeArea(
         top: false,
@@ -67,11 +70,11 @@ class NotBottomSheetFrame extends StatelessWidget {
             children: [
               Center(
                 child: Container(
-                  width: 36,
-                  height: 4,
+                  width: NotSizes.sheetHandleWidth,
+                  height: NotSizes.sheetHandleHeight,
                   decoration: BoxDecoration(
                     color: scheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(NotRadius.pill),
+                    borderRadius: BorderRadius.circular(NotRadius.full),
                   ),
                 ),
               ),

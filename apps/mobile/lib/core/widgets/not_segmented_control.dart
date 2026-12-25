@@ -32,8 +32,11 @@ class NotSegmentedControl<T> extends StatelessWidget {
     return Material(
       color: scheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NotRadius.pill),
-        side: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(NotRadius.full),
+        side: BorderSide(
+          color: NotBorder.ringColor(scheme),
+          width: NotBorder.width,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -81,7 +84,7 @@ class _SegmentItem<T> extends StatelessWidget {
     final targetColor = isSelected
         ? scheme.surfaceContainerLow
         : Colors.transparent;
-    final borderRadius = BorderRadius.circular(NotRadius.pill);
+    final borderRadius = BorderRadius.circular(NotRadius.full);
 
     return Semantics(
       button: true,
@@ -91,14 +94,17 @@ class _SegmentItem<T> extends StatelessWidget {
       child: TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: targetColor),
         duration: duration,
-        curve: Curves.easeOut,
+        curve: NotCurves.standard,
         builder: (context, animatedColor, child) {
           return Material(
             color: animatedColor ?? targetColor,
             shape: RoundedRectangleBorder(
               borderRadius: borderRadius,
               side: isSelected
-                  ? BorderSide(color: scheme.outlineVariant)
+                  ? BorderSide(
+                      color: NotBorder.ringColor(scheme),
+                      width: NotBorder.width,
+                    )
                   : BorderSide.none,
             ),
             clipBehavior: Clip.antiAlias,
@@ -122,7 +128,7 @@ class _SegmentItem<T> extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (segment.icon != null) ...[
-                    Icon(segment.icon, size: 15, color: foreground),
+                    Icon(segment.icon, size: NotIconSize.sm, color: foreground),
                     const SizedBox(width: NotSpacing.xs),
                   ],
                   Flexible(

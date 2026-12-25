@@ -44,7 +44,7 @@ class _NotSearchBarState extends State<NotSearchBar> {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
-    final borderRadius = BorderRadius.circular(NotRadius.pill);
+    final borderRadius = BorderRadius.circular(NotRadius.xl3);
 
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _effectiveController,
@@ -62,17 +62,17 @@ class _NotSearchBarState extends State<NotSearchBar> {
               color: scheme.onSurfaceVariant,
             ),
             filled: true,
-            fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+            fillColor: NotBorder.inputFill(scheme),
             constraints: const BoxConstraints(
               minHeight: NotSizes.minTouchTarget,
             ),
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: NotSpacing.md,
+              horizontal: NotSpacing.lg,
               vertical: NotSpacing.md,
             ),
             prefixIcon: Icon(
               LucideIcons.search,
-              size: 18,
+              size: NotIconSize.md,
               color: scheme.onSurfaceVariant,
             ),
             suffixIcon: hasText
@@ -82,13 +82,13 @@ class _NotSearchBarState extends State<NotSearchBar> {
                     excludeSemantics: true,
                     child: InkResponse(
                       onTap: _handleClear,
-                      radius: 24,
+                      radius: NotSizes.minTouchTarget / 2,
                       child: SizedBox(
                         width: NotSizes.minTouchTarget,
                         height: NotSizes.minTouchTarget,
                         child: Icon(
                           LucideIcons.x,
-                          size: 18,
+                          size: NotIconSize.md,
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
@@ -97,15 +97,18 @@ class _NotSearchBarState extends State<NotSearchBar> {
                 : null,
             border: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: BorderSide(color: scheme.outlineVariant),
+              borderSide: BorderSide.none,
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: BorderSide(color: scheme.outlineVariant),
+              borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: borderRadius,
-              borderSide: BorderSide(color: scheme.primary, width: 2),
+              borderSide: BorderSide(
+                color: scheme.primary,
+                width: NotBorder.focusWidth,
+              ),
             ),
           ),
         );
