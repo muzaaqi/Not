@@ -148,6 +148,22 @@ describe('NotesService', () => {
 			}),
 		).rejects.toBeInstanceOf(NoteNotFoundError)
 
+		const foreignTargetFake = createNotesLinksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Foreign Target' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-2', role: 'owner' },
+			],
+			notes: [baseNoteRow],
+			links: [baseLinkRow],
+		})
+		await expect(
+			NotesService.move(foreignTargetFake.db, 'user-1', baseNoteRow.id, {
+				expected_version: 99,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+
 		await expect(
 			NotesService.move(fake.db, 'user-1', baseNoteRow.id, {
 				expected_version: 1,
@@ -162,6 +178,21 @@ describe('NotesService', () => {
 			}),
 		).rejects.toBeInstanceOf(ConflictError)
 		expect(fake.links[0]?.deletedAt).toBeNull()
+
+		const originalTransaction = fake.db.transaction
+		fake.db.transaction = (async (callback: (transaction: unknown) => Promise<unknown>) => {
+			if (fake.notes[0]) fake.notes[0].version = 2
+			return originalTransaction(callback as never)
+		}) as typeof fake.db.transaction
+		await expect(
+			NotesService.move(fake.db, 'user-1', baseNoteRow.id, {
+				expected_version: 1,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ConflictError)
+		expect(fake.links[0]?.deletedAt).toBeNull()
+		if (fake.notes[0]) fake.notes[0].version = 1
+		fake.db.transaction = originalTransaction
 
 		const moved = await NotesService.move(fake.db, 'user-1', baseNoteRow.id, {
 			expected_version: 1,

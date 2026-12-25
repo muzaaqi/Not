@@ -292,7 +292,7 @@ export function createNotesLinksFakeProvider(options: {
 								(link) => link.taskId === taskId && link.noteId === noteId && link.deletedAt === null,
 							)
 							if (duplicate) {
-								throw { code: '23505', message: 'duplicate key value violates unique constraint' }
+								throw { cause: { code: '23505', message: 'duplicate key value violates unique constraint' } }
 							}
 							const targetTask = storeTasks.find((task) => task.id === taskId && task.deletedAt === null)
 							const targetNote = storeNotes.find((note) => note.id === noteId && note.deletedAt === null)

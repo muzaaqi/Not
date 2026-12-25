@@ -29,11 +29,7 @@ describe('toTaskNoteLink', () => {
 
 describe('LinksService', () => {
 	it('lists active linked notes for a task and active linked tasks for a note', async () => {
-		const deletedNote = {
-			...baseNoteRow,
-			id: OTHER_NOTE_ID,
-			deletedAt: new Date('2026-12-22T00:00:00.000Z'),
-		}
+		const activeUnlinkedNote = { ...baseNoteRow, id: OTHER_NOTE_ID }
 		const deletedLink = {
 			...baseLinkRow,
 			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0402',
@@ -42,7 +38,7 @@ describe('LinksService', () => {
 		}
 		const fake = createNotesLinksFakeProvider({
 			tasks: [baseTaskRow],
-			notes: [baseNoteRow, deletedNote],
+			notes: [baseNoteRow, activeUnlinkedNote],
 			links: [baseLinkRow, deletedLink],
 		})
 
@@ -58,6 +54,19 @@ describe('LinksService', () => {
 		await expect(LinksService.listTasksForNote(fake.db, 'user-2', baseNoteRow.id)).rejects.toBeInstanceOf(
 			NoteNotFoundError,
 		)
+
+		const deletedProjectFake = createNotesLinksFakeProvider({
+			projects: [{ ...baseRow, deletedAt: new Date('2026-12-22T00:00:00.000Z') }],
+			tasks: [baseTaskRow],
+			notes: [baseNoteRow],
+			links: [baseLinkRow],
+		})
+		await expect(
+			LinksService.listNotesForTask(deletedProjectFake.db, 'user-1', baseTaskRow.id),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
+		await expect(
+			LinksService.listTasksForNote(deletedProjectFake.db, 'user-1', baseNoteRow.id),
+		).rejects.toBeInstanceOf(NoteNotFoundError)
 	})
 
 	it('creates a link in the same project and rejects foreign, cross-project, and duplicate links', async () => {
@@ -105,6 +114,29 @@ describe('LinksService', () => {
 			LinksService.create(fake.db, { task_id: otherUserTask.id, note_id: baseNoteRow.id }, baseActor),
 		).rejects.toBeInstanceOf(TaskNotFoundError)
 
+		const foreignNote = {
+			...baseNoteRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0399',
+			projectId: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0099',
+		}
+		const foreignNoteFake = createNotesLinksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0099', name: 'Foreign' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0099', userId: 'user-2', role: 'owner' },
+			],
+			tasks: [baseTaskRow],
+			notes: [foreignNote],
+			links: [],
+		})
+		await expect(
+			LinksService.create(
+				foreignNoteFake.db,
+				{ task_id: baseTaskRow.id, note_id: foreignNote.id },
+				baseActor,
+			),
+		).rejects.toBeInstanceOf(NoteNotFoundError)
+
 		await expect(
 			LinksService.create(
 				fake.db,
@@ -112,6 +144,58 @@ describe('LinksService', () => {
 				{ ...baseActor, userId: 'user-2' },
 			),
 		).rejects.toBeInstanceOf(TaskNotFoundError)
+	})
+
+	it('maps concurrent P0001 trigger errors in create to 409 or 404 instead of 500', async () => {
+		const crossProjectFake = createNotesLinksFakeProvider({
+			tasks: [baseTaskRow],
+			notes: [baseNoteRow],
+			links: [],
+		})
+		crossProjectFake.db.insert = (() => ({
+			values: () => ({
+				returning: async () => {
+					throw {
+						cause: {
+							code: 'P0001',
+							message: 'task and note must belong to the same project as the link',
+						},
+					}
+				},
+			}),
+		})) as unknown as typeof crossProjectFake.db.insert
+		await expect(
+			LinksService.create(
+				crossProjectFake.db,
+				{ task_id: baseTaskRow.id, note_id: baseNoteRow.id },
+				baseActor,
+			),
+		).rejects.toBeInstanceOf(ConflictError)
+
+		const deletedTargetFake = createNotesLinksFakeProvider({
+			tasks: [baseTaskRow],
+			notes: [baseNoteRow],
+			links: [],
+		})
+		deletedTargetFake.db.insert = (() => ({
+			values: () => ({
+				returning: async () => {
+					throw {
+						cause: {
+							code: 'P0001',
+							message: 'task_note_links references missing or deleted task or note',
+						},
+					}
+				},
+			}),
+		})) as unknown as typeof deletedTargetFake.db.insert
+		await expect(
+			LinksService.create(
+				deletedTargetFake.db,
+				{ task_id: baseTaskRow.id, note_id: baseNoteRow.id },
+				baseActor,
+			),
+		).rejects.toBeInstanceOf(LinkNotFoundError)
 	})
 
 	it('creates a note in the task project and links it atomically (R5)', async () => {
@@ -144,6 +228,17 @@ describe('LinksService', () => {
 			),
 		).rejects.toBeInstanceOf(TaskNotFoundError)
 		expect(foreignFake.notes).toHaveLength(0)
+
+		const racingFake = createNotesLinksFakeProvider({ tasks: [baseTaskRow], notes: [], links: [] })
+		const originalTransaction = racingFake.db.transaction
+		racingFake.db.transaction = (async (callback: (transaction: unknown) => Promise<unknown>) => {
+			if (racingFake.tasks[0]) racingFake.tasks[0].deletedAt = new Date('2026-12-22T00:00:00.000Z')
+			return originalTransaction(callback as never)
+		}) as typeof racingFake.db.transaction
+		await expect(
+			LinksService.createNoteFromTask(racingFake.db, baseTaskRow.id, { title: 'Race' }, baseActor),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
+		expect(racingFake.notes).toHaveLength(0)
 	})
 
 	it('soft-deletes a link with membership check and expected_version', async () => {
@@ -178,7 +273,7 @@ describe('links routes', () => {
 			],
 			tasks: [baseTaskRow],
 			notes: [baseNoteRow, otherProjectNote],
-			links: [],
+			links: [baseLinkRow],
 		})
 		const ownerApp = createApp(fake.provider, { resolveActorOverride: async () => baseActor })
 		const foreignApp = createApp(fake.provider, {
@@ -208,6 +303,14 @@ describe('links routes', () => {
 			expect((await anonymousApp.handle(makeRequest())).status).toBe(401)
 			expect((await foreignApp.handle(makeRequest())).status).toBe(404)
 		}
+
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/links/${baseLinkRow.id}?expected_version=1`, { method: 'DELETE' }),
+				)
+			).status,
+		).toBe(200)
 
 		expect((await ownerApp.handle(new Request('http://localhost/tasks/not-a-uuid/notes'))).status).toBe(422)
 		const createLinkResponse = await ownerApp.handle(

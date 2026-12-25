@@ -17,6 +17,8 @@ import type {
 
 const LINKS_LIST_LIMIT = 200
 const UNIQUE_VIOLATION_CODE = '23505'
+const RAISE_EXCEPTION_CODE = 'P0001'
+const MAX_ERROR_CAUSE_DEPTH = 5
 
 export class LinkNotFoundError extends HttpError {
 	constructor(message = 'Link not found') {
@@ -49,11 +51,31 @@ const linkSelect = {
 	version: taskNoteLinks.version,
 }
 
-function isUniqueViolation(error: unknown): boolean {
-	if (typeof error !== 'object' || error === null) return false
-	if ('code' in error && error.code === UNIQUE_VIOLATION_CODE) return true
-	if ('cause' in error) return isUniqueViolation(error.cause)
-	return false
+function findPgError(error: unknown, depth = 0): { code: string; message: string } | null {
+	if (typeof error !== 'object' || error === null || depth > MAX_ERROR_CAUSE_DEPTH) return null
+	if ('code' in error && typeof error.code === 'string') {
+		const message = 'message' in error && typeof error.message === 'string' ? error.message : ''
+		return { code: error.code, message }
+	}
+	if ('cause' in error) return findPgError(error.cause, depth + 1)
+	return null
+}
+
+function mapLinkInsertError(error: unknown): Error | null {
+	const pgError = findPgError(error)
+	if (!pgError) return null
+	if (pgError.code === UNIQUE_VIOLATION_CODE) {
+		return new ConflictError('Link already exists')
+	}
+	if (pgError.code === RAISE_EXCEPTION_CODE) {
+		if (pgError.message.includes('same project')) {
+			return new ConflictError('Task and note must belong to the same project')
+		}
+		if (pgError.message.includes('missing or deleted')) {
+			return new LinkNotFoundError()
+		}
+	}
+	return null
 }
 
 export function toTaskNoteLink(row: TaskNoteLinkWireRow): TaskNoteLink {
@@ -186,9 +208,8 @@ export const LinksService = {
 			if (!created) throw new Error('Failed to create link')
 			return toTaskNoteLink(created)
 		} catch (error) {
-			if (isUniqueViolation(error)) {
-				throw new ConflictError('Link already exists')
-			}
+			const mapped = mapLinkInsertError(error)
+			if (mapped) throw mapped
 			throw error
 		}
 	},
