@@ -1,0 +1,57 @@
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/database/database_provider.dart';
+import '../../../core/sync/sync_providers.dart';
+import '../data/project_model.dart';
+import '../data/projects_repository.dart';
+
+part 'projects_providers.g.dart';
+
+@Riverpod(keepAlive: true)
+ProjectsRepository projectsRepository(Ref ref) {
+  return ProjectsRepository(
+    database: ref.watch(appDatabaseProvider),
+    syncEngine: ref.watch(syncEngineProvider),
+  );
+}
+
+@riverpod
+Stream<List<Project>> projectsStream(Ref ref, {bool includeArchived = false}) {
+  return ref
+      .watch(projectsRepositoryProvider)
+      .watchProjects(includeArchived: includeArchived);
+}
+
+@riverpod
+class ProjectsController extends _$ProjectsController {
+  @override
+  FutureOr<void> build() {}
+
+  Future<Project> createProject({required String name, String? icon}) {
+    return ref
+        .read(projectsRepositoryProvider)
+        .createProject(name: name, icon: icon);
+  }
+
+  Future<void> updateProject({
+    required String projectId,
+    String? name,
+    ({String? value})? icon,
+    bool? pinned,
+    bool? archived,
+  }) {
+    return ref
+        .read(projectsRepositoryProvider)
+        .updateProject(
+          projectId: projectId,
+          name: name,
+          icon: icon,
+          pinned: pinned,
+          archived: archived,
+        );
+  }
+
+  Future<void> deleteProject(String projectId) {
+    return ref.read(projectsRepositoryProvider).deleteProject(projectId);
+  }
+}
