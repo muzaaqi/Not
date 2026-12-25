@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -83,6 +85,7 @@ class AuthRepository {
         throw StateError(AppStrings.signInFailed);
       }
       await tokenStorage.writeToken(token);
+      await _persistCachedUser(parsedUser);
       return parsedUser;
     } on DioException catch (error) {
       throw ApiError.fromDioException(error);
@@ -106,12 +109,20 @@ class AuthRepository {
         await clearLocalSession();
         return const AuthState.unauthenticated();
       }
-      return AuthState.authenticated(_parseUser(userMap));
+      final remoteUser = _parseUser(userMap);
+      final cachedUser = await _readCachedUser();
+      if (cachedUser != null && cachedUser.id != remoteUser.id) {
+        await database.clearAllUserData();
+      }
+      await _persistCachedUser(remoteUser);
+      return AuthState.authenticated(remoteUser);
     } on DioException catch (error) {
       final mapped = ApiError.fromDioException(error);
       if (mapped is NetworkError) {
-        return const AuthState.authenticated(
-          AuthUser(id: 'offline', email: '', name: 'Offline user'),
+        final cachedUser = await _readCachedUser();
+        return AuthState.authenticated(
+          cachedUser ??
+              const AuthUser(id: 'offline', email: '', name: 'Offline user'),
           isOfflineSession: true,
         );
       }
@@ -153,7 +164,35 @@ class AuthRepository {
   Future<void> clearLocalSession() async {
     syncEngine?.resetForSignOut();
     await tokenStorage.clearToken();
+    await tokenStorage.clearCachedUserJson();
     await database.clearAllUserData();
+  }
+
+  Future<void> _persistCachedUser(AuthUser user) {
+    return tokenStorage.writeCachedUserJson(
+      jsonEncode({
+        'id': user.id,
+        'email': user.email,
+        'name': user.name,
+        'image': user.image,
+      }),
+    );
+  }
+
+  Future<AuthUser?> _readCachedUser() async {
+    final raw = await tokenStorage.readCachedUserJson();
+    if (raw == null) {
+      return null;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<Object?, Object?>) {
+        return _parseUser(decoded);
+      }
+      return null;
+    } on Object {
+      return null;
+    }
   }
 
   AuthUser _parseUser(Map<Object?, Object?> map) {

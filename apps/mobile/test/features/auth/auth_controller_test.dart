@@ -54,6 +54,10 @@ void main() {
     );
     tokenStorage = MockTokenStorage();
     when(() => tokenStorage.clearToken()).thenAnswer((_) async {});
+    when(() => tokenStorage.readCachedUserJson()).thenAnswer((_) async => null);
+    when(() => tokenStorage.writeCachedUserJson(any()))
+        .thenAnswer((_) async {});
+    when(() => tokenStorage.clearCachedUserJson()).thenAnswer((_) async {});
     googleProvider = MockGoogleIdTokenProvider();
   });
 
@@ -314,6 +318,85 @@ void main() {
 
       final state = await container.read(authControllerProvider.future);
       expect(state, isA<UnauthenticatedState>());
+      expect(
+        await database.watchProjects(includeArchived: true).first,
+        isEmpty,
+      );
+    },
+  );
+
+  test('offline restoreSession returns cached AuthUser metadata', () async {
+    when(() => tokenStorage.readToken()).thenAnswer((_) async => 'tok_cached');
+    when(() => tokenStorage.readCachedUserJson()).thenAnswer(
+      (_) async => jsonEncode({
+        'id': 'user_42',
+        'email': 'pilot@example.com',
+        'name': 'Zaki Pilot',
+        'image': null,
+      }),
+    );
+
+    final adapter = _FakeAuthAdapter((options) async {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.connectionError,
+      );
+    });
+    final container = createContainer(adapter);
+    addTearDown(container.dispose);
+
+    final state = await container.read(authControllerProvider.future);
+    expect(state, isA<AuthenticatedState>());
+    final auth = state as AuthenticatedState;
+    expect(auth.isOfflineSession, isTrue);
+    expect(auth.user.id, 'user_42');
+    expect(auth.user.name, 'Zaki Pilot');
+    expect(auth.user.email, 'pilot@example.com');
+  });
+
+  test(
+    'online restoreSession wipes local DB when user id mismatches cached owner',
+    () async {
+      when(() => tokenStorage.readToken())
+          .thenAnswer((_) async => 'tok_switch');
+      when(() => tokenStorage.readCachedUserJson()).thenAnswer(
+        (_) async => jsonEncode({
+          'id': 'user_a',
+          'email': 'a@example.com',
+          'name': 'User A',
+        }),
+      );
+      final now = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.upsertProject(
+        id: 'proj_user_a',
+        name: 'User A Data',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final adapter = _FakeAuthAdapter((options) async {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'user': {
+              'id': 'user_b',
+              'email': 'b@example.com',
+              'name': 'User B',
+            },
+          }),
+          200,
+          headers: {
+            'content-type': ['application/json'],
+          },
+        );
+      });
+      final container = createContainer(adapter);
+      addTearDown(container.dispose);
+
+      final state = await container.read(authControllerProvider.future);
+      expect((state as AuthenticatedState).user.id, 'user_b');
       expect(
         await database.watchProjects(includeArchived: true).first,
         isEmpty,
