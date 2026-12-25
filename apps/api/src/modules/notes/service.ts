@@ -1,8 +1,9 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
-import { notes, projectMembers, projects, taskNoteLinks } from '../../db/schema'
+import { notes, projectMembers, projects } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError } from '../../utils/errors'
+import { LinksService } from '../links/service'
 import { assertProjectMember } from '../projects/access'
 import type { CreateNoteBody, DeletedNote, MoveNoteBody, Note, UpdateNoteBody } from './model'
 
@@ -15,7 +16,7 @@ export class NoteNotFoundError extends HttpError {
 	}
 }
 
-export type NoteWireRow = Pick<
+type NoteWireRow = Pick<
 	typeof notes.$inferSelect,
 	| 'id'
 	| 'projectId'
@@ -29,7 +30,7 @@ export type NoteWireRow = Pick<
 	| 'version'
 >
 
-export const noteSelect = {
+const noteSelect = {
 	id: notes.id,
 	projectId: notes.projectId,
 	title: notes.title,
@@ -57,8 +58,13 @@ export function toNote(row: NoteWireRow): Note {
 	}
 }
 
-async function requireMemberNote(db: Db, userId: string, noteId: string): Promise<NoteWireRow> {
-	const [row] = await db
+async function requireMemberNote(
+	db: Db,
+	userId: string,
+	noteId: string,
+	options: { lock?: 'share' | 'update' } = {},
+): Promise<NoteWireRow> {
+	const baseQuery = db
 		.select(noteSelect)
 		.from(notes)
 		.innerJoin(projectMembers, eq(projectMembers.projectId, notes.projectId))
@@ -73,22 +79,75 @@ async function requireMemberNote(db: Db, userId: string, noteId: string): Promis
 			),
 		)
 		.limit(1)
+
+	const [row] = await (options.lock === 'share'
+		? baseQuery.for('share', { of: [notes, projectMembers, projects] })
+		: options.lock === 'update'
+			? baseQuery.for('update', { of: notes })
+			: baseQuery)
 	if (!row) throw new NoteNotFoundError()
 	return row
 }
 
-async function softDeleteActiveLinksForNote(transaction: Db, noteId: string, now: Date): Promise<void> {
-	await transaction
-		.update(taskNoteLinks)
-		.set({
-			deletedAt: now,
-			updatedAt: now,
-			version: sql`${taskNoteLinks.version} + 1`,
+async function insertNoteRow(
+	db: Db,
+	projectId: string,
+	body: CreateNoteBody,
+	actor: ActorContext,
+	now: Date,
+): Promise<Note> {
+	const [created] = await db
+		.insert(notes)
+		.values({
+			projectId,
+			title: body.title,
+			bodyMarkdown: body.body_markdown ?? '',
+			pinnedAt: body.pinned ? now : null,
+			createdBy: actor.kind,
+			createdByUserId: actor.userId,
+			createdByApiKeyId: actor.apiKeyId,
+			createdByLabel: actor.label,
 		})
-		.where(and(eq(taskNoteLinks.noteId, noteId), isNull(taskNoteLinks.deletedAt)))
+		.returning(noteSelect)
+	if (!created) throw new Error('Failed to create note')
+	return toNote(created)
 }
 
 export const NotesService = {
+	getMemberNote: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		options: { lock?: 'share' | 'update' } = {},
+	): Promise<{ id: string; projectId: string }> => {
+		const row = await requireMemberNote(db, userId, noteId, options)
+		return { id: row.id, projectId: row.projectId }
+	},
+
+	listActiveByIdsInProject: async (
+		db: Db,
+		projectId: string,
+		noteIds: string[],
+		limit: number,
+	): Promise<Note[]> => {
+		if (noteIds.length === 0) return []
+		const rows = await db
+			.select(noteSelect)
+			.from(notes)
+			.where(and(eq(notes.projectId, projectId), inArray(notes.id, noteIds), isNull(notes.deletedAt)))
+			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
+			.limit(limit)
+		return rows.map(toNote)
+	},
+
+	createInProject: async (
+		transaction: Db,
+		projectId: string,
+		body: CreateNoteBody,
+		actor: ActorContext,
+		now: Date,
+	): Promise<Note> => insertNoteRow(transaction, projectId, body, actor, now),
+
 	listGlobal: async (
 		db: Db,
 		userId: string,
@@ -109,7 +168,7 @@ export const NotesService = {
 			.innerJoin(projectMembers, eq(projectMembers.projectId, notes.projectId))
 			.innerJoin(projects, eq(projects.id, notes.projectId))
 			.where(and(...conditions))
-			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt))
+			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
 			.limit(GLOBAL_NOTES_LIMIT)
 		return rows.map(toNote)
 	},
@@ -120,7 +179,7 @@ export const NotesService = {
 			.select(noteSelect)
 			.from(notes)
 			.where(and(eq(notes.projectId, projectId), isNull(notes.deletedAt)))
-			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt))
+			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
 			.limit(PROJECT_NOTES_LIMIT)
 		return rows.map(toNote)
 	},
@@ -131,46 +190,44 @@ export const NotesService = {
 	},
 
 	create: async (db: Db, projectId: string, body: CreateNoteBody, actor: ActorContext): Promise<Note> => {
-		await assertProjectMember(db, actor.userId, projectId)
 		const now = new Date()
-		const [created] = await db
-			.insert(notes)
-			.values({
-				projectId,
-				title: body.title,
-				bodyMarkdown: body.body_markdown ?? '',
-				pinnedAt: body.pinned ? now : null,
-				createdBy: actor.kind,
-				createdByUserId: actor.userId,
-				createdByApiKeyId: actor.apiKeyId,
-				createdByLabel: actor.label,
-			})
-			.returning(noteSelect)
-		if (!created) throw new Error('Failed to create note')
-		return toNote(created)
+		return db.transaction(async (transaction) => {
+			await assertProjectMember(transaction, actor.userId, projectId, { lock: 'share' })
+			return insertNoteRow(transaction, projectId, body, actor, now)
+		})
 	},
 
 	update: async (db: Db, userId: string, noteId: string, body: UpdateNoteBody): Promise<Note> => {
-		const existing = await requireMemberNote(db, userId, noteId)
 		const now = new Date()
-		const patch: Omit<Partial<typeof notes.$inferInsert>, 'version'> & {
-			version: ReturnType<typeof sql>
-		} = {
-			updatedAt: now,
-			version: sql`${notes.version} + 1`,
-		}
-		if (body.title !== undefined) patch.title = body.title
-		if (body.body_markdown !== undefined) patch.bodyMarkdown = body.body_markdown
-		if (body.pinned !== undefined) patch.pinnedAt = body.pinned ? (existing.pinnedAt ?? now) : null
+		return db.transaction(async (transaction) => {
+			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
+			await assertProjectMember(transaction, userId, existing.projectId, { lock: 'share' })
+			const patch: Omit<Partial<typeof notes.$inferInsert>, 'version'> & {
+				version: ReturnType<typeof sql>
+			} = {
+				updatedAt: now,
+				version: sql`${notes.version} + 1`,
+			}
+			if (body.title !== undefined) patch.title = body.title
+			if (body.body_markdown !== undefined) patch.bodyMarkdown = body.body_markdown
+			if (body.pinned !== undefined) patch.pinnedAt = body.pinned ? (existing.pinnedAt ?? now) : null
 
-		const [updated] = await db
-			.update(notes)
-			.set(patch)
-			.where(and(eq(notes.id, noteId), isNull(notes.deletedAt), eq(notes.version, body.expected_version)))
-			.returning(noteSelect)
+			const [updated] = await transaction
+				.update(notes)
+				.set(patch)
+				.where(
+					and(
+						eq(notes.id, noteId),
+						eq(notes.projectId, existing.projectId),
+						isNull(notes.deletedAt),
+						eq(notes.version, body.expected_version),
+					),
+				)
+				.returning(noteSelect)
 
-		if (!updated) throw new ConflictError('Version conflict')
-		return toNote(updated)
+			if (!updated) throw new ConflictError('Version conflict')
+			return toNote(updated)
+		})
 	},
 
 	move: async (db: Db, userId: string, noteId: string, body: MoveNoteBody): Promise<Note> => {
@@ -184,19 +241,20 @@ export const NotesService = {
 		}
 
 		const now = new Date()
+		const projectIdsToLock = [current.projectId, body.target_project_id].sort()
 		return db.transaction(async (transaction) => {
-			const [lockedNote] = await transaction
-				.select({ id: notes.id, version: notes.version })
-				.from(notes)
-				.where(and(eq(notes.id, noteId), isNull(notes.deletedAt)))
-				.limit(1)
-				.for('update')
-			if (!lockedNote) throw new NoteNotFoundError()
+			for (const projectIdToLock of projectIdsToLock) {
+				await assertProjectMember(transaction, userId, projectIdToLock, { lock: 'share' })
+			}
+			const lockedNote = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
+			if (lockedNote.projectId !== current.projectId) {
+				throw new ConflictError('Note was moved concurrently')
+			}
 			if (lockedNote.version !== body.expected_version) {
 				throw new ConflictError('Version conflict')
 			}
 
-			await softDeleteActiveLinksForNote(transaction, noteId, now)
+			await LinksService.softDeleteActiveLinksForNote(transaction, noteId, now)
 
 			const [moved] = await transaction
 				.update(notes)
@@ -205,7 +263,14 @@ export const NotesService = {
 					updatedAt: now,
 					version: sql`${notes.version} + 1`,
 				})
-				.where(and(eq(notes.id, noteId), isNull(notes.deletedAt), eq(notes.version, body.expected_version)))
+				.where(
+					and(
+						eq(notes.id, noteId),
+						eq(notes.projectId, lockedNote.projectId),
+						isNull(notes.deletedAt),
+						eq(notes.version, body.expected_version),
+					),
+				)
 				.returning(noteSelect)
 
 			if (!moved) throw new ConflictError('Version conflict')
@@ -214,9 +279,10 @@ export const NotesService = {
 	},
 
 	remove: async (db: Db, userId: string, noteId: string, expectedVersion: number): Promise<DeletedNote> => {
-		await requireMemberNote(db, userId, noteId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
+			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
+			await assertProjectMember(transaction, userId, existing.projectId, { lock: 'share' })
 			const [deleted] = await transaction
 				.update(notes)
 				.set({
@@ -224,7 +290,14 @@ export const NotesService = {
 					updatedAt: now,
 					version: sql`${notes.version} + 1`,
 				})
-				.where(and(eq(notes.id, noteId), isNull(notes.deletedAt), eq(notes.version, expectedVersion)))
+				.where(
+					and(
+						eq(notes.id, noteId),
+						eq(notes.projectId, existing.projectId),
+						isNull(notes.deletedAt),
+						eq(notes.version, expectedVersion),
+					),
+				)
 				.returning({
 					id: notes.id,
 					deletedAt: notes.deletedAt,
@@ -232,7 +305,7 @@ export const NotesService = {
 				})
 
 			if (!deleted?.deletedAt) throw new ConflictError('Version conflict')
-			await softDeleteActiveLinksForNote(transaction, noteId, now)
+			await LinksService.softDeleteActiveLinksForNote(transaction, noteId, now)
 
 			return {
 				id: deleted.id,

@@ -2,11 +2,10 @@ import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { DbProvider } from '../../db/client'
 import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
-import { NoteParamsSchema, NoteSchema } from '../notes/model'
+import { CreateNoteBodySchema, NoteParamsSchema, NoteSchema } from '../notes/model'
 import { TaskParamsSchema, TaskSchema } from '../tasks/model'
 import {
 	CreateLinkBodySchema,
-	CreateNoteFromTaskBodySchema,
 	DeletedLinkSchema,
 	DeleteLinkQuerySchema,
 	ErrorResponseSchema,
@@ -38,7 +37,7 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 			'/tasks/:taskId/notes',
 			{
 				params: TaskParamsSchema,
-				body: CreateNoteFromTaskBodySchema,
+				body: CreateNoteBodySchema,
 				response: {
 					201: NoteFromTaskResultSchema,
 					401: ErrorResponseSchema,

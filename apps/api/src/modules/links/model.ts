@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { MAX_EXPECTED_VERSION } from '../../utils/errors'
-import { CreateNoteBodySchema, NoteSchema } from '../notes/model'
+import { DeletedRecordSchema, ExpectedVersionQuerySchema } from '../../utils/errors'
+import { NoteSchema } from '../notes/model'
 
 export { ErrorResponseSchema } from '../../utils/errors'
 
@@ -21,8 +21,6 @@ export const CreateLinkBodySchema = z.object({
 	note_id: z.uuid(),
 })
 
-export const CreateNoteFromTaskBodySchema = CreateNoteBodySchema
-
 export const NoteFromTaskResultSchema = z.object({
 	note: NoteSchema,
 	link: TaskNoteLinkSchema,
@@ -32,19 +30,12 @@ export const LinkParamsSchema = z.object({
 	linkId: z.uuid(),
 })
 
-export const DeleteLinkQuerySchema = z.object({
-	expected_version: z.coerce.number().int().min(1).max(MAX_EXPECTED_VERSION),
-})
+export const DeleteLinkQuerySchema = ExpectedVersionQuerySchema
 
-export const DeletedLinkSchema = z.object({
-	id: z.uuid(),
-	deleted_at: z.iso.datetime(),
-	version: z.number().int(),
-})
+export const DeletedLinkSchema = DeletedRecordSchema
 
 export type TaskNoteLink = z.infer<typeof TaskNoteLinkSchema>
 export type CreateLinkBody = z.infer<typeof CreateLinkBodySchema>
-export type CreateNoteFromTaskBody = z.infer<typeof CreateNoteFromTaskBodySchema>
 export type NoteFromTaskResult = z.infer<typeof NoteFromTaskResultSchema>
 export type DeleteLinkQuery = z.infer<typeof DeleteLinkQuerySchema>
 export type DeletedLink = z.infer<typeof DeletedLinkSchema>

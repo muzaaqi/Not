@@ -74,10 +74,21 @@ describe('NotesService', () => {
 		expect(await NotesService.listGlobal(fake.db, 'user-2')).toEqual([])
 	})
 
-	it('lists project notes, checks membership, and hides notes in soft-deleted projects', async () => {
-		const fake = createNotesLinksFakeProvider({ notes: [baseNoteRow] })
+	it('lists project notes ordered pinned then recent, checks membership, and hides soft-deleted projects', async () => {
+		const newerUnpinned = {
+			...baseNoteRow,
+			id: NOTE_ID_2,
+			updatedAt: new Date('2026-12-24T00:00:00.000Z'),
+		}
+		const pinnedOlder = {
+			...baseNoteRow,
+			id: NOTE_ID_3,
+			pinnedAt: new Date('2026-12-20T00:00:00.000Z'),
+			updatedAt: new Date('2026-12-18T00:00:00.000Z'),
+		}
+		const fake = createNotesLinksFakeProvider({ notes: [baseNoteRow, newerUnpinned, pinnedOlder] })
 		const list = await NotesService.listByProject(fake.db, 'user-1', baseRow.id)
-		expect(list).toHaveLength(1)
+		expect(list.map((note) => note.id)).toEqual([pinnedOlder.id, newerUnpinned.id, baseNoteRow.id])
 		await expect(NotesService.listByProject(fake.db, 'user-2', baseRow.id)).rejects.toBeInstanceOf(
 			ProjectNotFoundError,
 		)
@@ -89,12 +100,15 @@ describe('NotesService', () => {
 			projects: [{ ...baseRow, deletedAt: new Date('2026-12-22T00:00:00.000Z') }],
 			notes: [baseNoteRow],
 		})
+		await expect(NotesService.listByProject(deletedFake.db, 'user-1', baseRow.id)).rejects.toBeInstanceOf(
+			ProjectNotFoundError,
+		)
 		await expect(NotesService.getById(deletedFake.db, 'user-1', baseNoteRow.id)).rejects.toBeInstanceOf(
 			NoteNotFoundError,
 		)
 	})
 
-	it('creates and updates notes preserving body_markdown verbatim and pinned_at timestamp', async () => {
+	it('creates and updates notes preserving body_markdown verbatim, pinned_at, and unpinning', async () => {
 		const rawMarkdown = '  # Title\n\n  indented line\n'
 		const fake = createNotesLinksFakeProvider({ notes: [] })
 		const agentActor = { userId: 'user-1', kind: 'agent' as const, apiKeyId: 'key-1', label: 'claude' }
@@ -119,6 +133,13 @@ describe('NotesService', () => {
 		expect(updated.pinned_at).toBe(created.pinned_at)
 		expect(updated.version).toBe(2)
 
+		const unpinned = await NotesService.update(fake.db, 'user-1', created.id, {
+			expected_version: 2,
+			pinned: false,
+		})
+		expect(unpinned.pinned_at).toBeNull()
+		expect(unpinned.version).toBe(3)
+
 		await expect(
 			NotesService.update(fake.db, 'user-1', created.id, { expected_version: 1, title: 'Stale' }),
 		).rejects.toBeInstanceOf(ConflictError)
@@ -130,7 +151,7 @@ describe('NotesService', () => {
 		).rejects.toBeInstanceOf(ProjectNotFoundError)
 	})
 
-	it('moves a note after soft-deleting active links and rolls back on stale version', async () => {
+	it('moves a note after soft-deleting active links and rolls back on stale version or project deletion', async () => {
 		const fake = createNotesLinksFakeProvider({
 			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
 			members: [
@@ -180,10 +201,16 @@ describe('NotesService', () => {
 		expect(fake.links[0]?.deletedAt).toBeNull()
 
 		const originalTransaction = fake.db.transaction
-		fake.db.transaction = (async (callback: (transaction: unknown) => Promise<unknown>) => {
+		const interceptTransaction = (mutateBeforeCommit: () => void) => {
+			fake.db.transaction = (async (callback: Parameters<typeof originalTransaction>[0]) => {
+				mutateBeforeCommit()
+				return originalTransaction(callback)
+			}) as typeof fake.db.transaction
+		}
+
+		interceptTransaction(() => {
 			if (fake.notes[0]) fake.notes[0].version = 2
-			return originalTransaction(callback as never)
-		}) as typeof fake.db.transaction
+		})
 		await expect(
 			NotesService.move(fake.db, 'user-1', baseNoteRow.id, {
 				expected_version: 1,
@@ -192,6 +219,18 @@ describe('NotesService', () => {
 		).rejects.toBeInstanceOf(ConflictError)
 		expect(fake.links[0]?.deletedAt).toBeNull()
 		if (fake.notes[0]) fake.notes[0].version = 1
+
+		interceptTransaction(() => {
+			if (fake.projects[1]) fake.projects[1].deletedAt = new Date('2026-12-23T00:00:00.000Z')
+		})
+		await expect(
+			NotesService.move(fake.db, 'user-1', baseNoteRow.id, {
+				expected_version: 1,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+		expect(fake.links[0]?.deletedAt).toBeNull()
+		if (fake.projects[1]) fake.projects[1].deletedAt = null
 		fake.db.transaction = originalTransaction
 
 		const moved = await NotesService.move(fake.db, 'user-1', baseNoteRow.id, {
@@ -227,13 +266,28 @@ describe('NotesService', () => {
 
 describe('notes routes', () => {
 	it('enforces 200/201, 401, 404, 409, 422, snake_case keys, and handle release across all 7 note routes', async () => {
+		const archivedNote = {
+			...baseNoteRow,
+			id: NOTE_ID_2,
+			projectId: ARCHIVED_PROJECT_ID,
+		}
 		const fake = createNotesLinksFakeProvider({
-			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
+			projects: [
+				baseRow,
+				{ ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' },
+				{
+					...baseRow,
+					id: ARCHIVED_PROJECT_ID,
+					name: 'Archived',
+					archivedAt: new Date('2026-12-20T00:00:00.000Z'),
+				},
+			],
 			members: [
 				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
 				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+				{ projectId: ARCHIVED_PROJECT_ID, userId: 'user-1', role: 'owner' },
 			],
-			notes: [baseNoteRow],
+			notes: [baseNoteRow, archivedNote],
 			links: [baseLinkRow],
 		})
 		const ownerApp = createApp(fake.provider, { resolveActorOverride: async () => baseActor })
@@ -274,7 +328,33 @@ describe('notes routes', () => {
 			expect((await foreignApp.handle(makeRequest())).status).toBe(404)
 		}
 
-		expect((await ownerApp.handle(new Request('http://localhost/notes'))).status).toBe(200)
+		const defaultGlobalResponse = await ownerApp.handle(new Request('http://localhost/notes'))
+		expect(defaultGlobalResponse.status).toBe(200)
+		expect((await defaultGlobalResponse.json()).map((note: { id: string }) => note.id)).toEqual([
+			baseNoteRow.id,
+		])
+
+		const falseArchivedResponse = await ownerApp.handle(
+			new Request('http://localhost/notes?include_archived_projects=false'),
+		)
+		expect(falseArchivedResponse.status).toBe(200)
+		expect((await falseArchivedResponse.json()).map((note: { id: string }) => note.id)).toEqual([
+			baseNoteRow.id,
+		])
+
+		const trueArchivedResponse = await ownerApp.handle(
+			new Request('http://localhost/notes?include_archived_projects=true'),
+		)
+		expect(trueArchivedResponse.status).toBe(200)
+		expect((await trueArchivedResponse.json()).map((note: { id: string }) => note.id)).toEqual([
+			archivedNote.id,
+			baseNoteRow.id,
+		])
+
+		expect(
+			(await ownerApp.handle(new Request('http://localhost/notes?include_archived_projects=yes'))).status,
+		).toBe(422)
+
 		expect((await ownerApp.handle(new Request(`http://localhost/projects/${baseRow.id}/notes`))).status).toBe(
 			200,
 		)
@@ -336,6 +416,13 @@ describe('notes routes', () => {
 		expect(
 			(
 				await ownerApp.handle(
+					new Request(`http://localhost/notes/${created.id}?expected_version=0`, { method: 'DELETE' }),
+				)
+			).status,
+		).toBe(422)
+		expect(
+			(
+				await ownerApp.handle(
 					new Request(`http://localhost/notes/${created.id}?expected_version=99`, { method: 'DELETE' }),
 				)
 			).status,
@@ -343,7 +430,7 @@ describe('notes routes', () => {
 		expect(
 			(
 				await ownerApp.handle(
-					new Request(`http://localhost/notes/${created.id}/move`, {
+					new Request(`http://localhost/notes/${baseNoteRow.id}/move`, {
 						method: 'POST',
 						headers: { 'content-type': 'application/json' },
 						body: JSON.stringify({ expected_version: 99, target_project_id: OTHER_PROJECT_ID }),
@@ -351,6 +438,7 @@ describe('notes routes', () => {
 				)
 			).status,
 		).toBe(409)
+		expect(fake.links[0]?.deletedAt).toBeNull()
 		expect(
 			(
 				await ownerApp.handle(
@@ -362,6 +450,7 @@ describe('notes routes', () => {
 				)
 			).status,
 		).toBe(200)
+		expect(fake.links[0]?.deletedAt).not.toBeNull()
 		expect(
 			(
 				await ownerApp.handle(

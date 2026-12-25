@@ -28,3 +28,13 @@ export class UnprocessableError extends HttpError {
 export const ErrorResponseSchema = z.object({
 	error: z.string(),
 })
+
+export const ExpectedVersionQuerySchema = z.object({
+	expected_version: z.coerce.number().int().min(1).max(MAX_EXPECTED_VERSION),
+})
+
+export const DeletedRecordSchema = z.object({
+	id: z.uuid(),
+	deleted_at: z.iso.datetime(),
+	version: z.number().int(),
+})

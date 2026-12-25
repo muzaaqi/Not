@@ -67,6 +67,14 @@ function getEqParam(sqlText: string, params: unknown[], columnSql: string): unkn
 	return params[Number(match[1]) - 1]
 }
 
+function getInParams(sqlText: string, params: unknown[], columnSql: string): unknown[] | undefined {
+	const escaped = columnSql.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+	const match = sqlText.match(new RegExp(`${escaped}\\s+in\\s*\\(([^)]+)\\)`))
+	if (!match?.[1]) return undefined
+	const indices = match[1].match(/\$(\d+)/g) ?? []
+	return indices.map((token) => params[Number(token.slice(1)) - 1])
+}
+
 function hasIsNull(sqlText: string, columnSql: string): boolean {
 	const escaped = columnSql.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 	return new RegExp(`${escaped}\\s+is\\s+null`).test(sqlText)
@@ -76,13 +84,44 @@ function cloneDate(value: Date | null): Date | null {
 	return value ? new Date(value.getTime()) : null
 }
 
-function sortNotes(rows: FakeNoteRow[]): FakeNoteRow[] {
-	return [...rows].sort((left, right) => {
-		const leftPin = left.pinnedAt ? left.pinnedAt.getTime() : -1
-		const rightPin = right.pinnedAt ? right.pinnedAt.getTime() : -1
-		if (leftPin !== rightPin) return rightPin - leftPin
-		return right.updatedAt.getTime() - left.updatedAt.getTime()
-	})
+function compareByOrderClauses(
+	left: Record<string, unknown>,
+	right: Record<string, unknown>,
+	orderSqls: string[],
+): number {
+	for (const orderSql of orderSqls) {
+		const normalized = orderSql.toLowerCase()
+		if (normalized.includes('"pinned_at"') && normalized.includes('desc')) {
+			const leftPin = left.pinnedAt instanceof Date ? left.pinnedAt.getTime() : -1
+			const rightPin = right.pinnedAt instanceof Date ? right.pinnedAt.getTime() : -1
+			if (leftPin !== rightPin) return rightPin - leftPin
+			continue
+		}
+		if (normalized.includes('"updated_at"') && normalized.includes('desc')) {
+			const leftUpdated = left.updatedAt instanceof Date ? left.updatedAt.getTime() : 0
+			const rightUpdated = right.updatedAt instanceof Date ? right.updatedAt.getTime() : 0
+			if (leftUpdated !== rightUpdated) return rightUpdated - leftUpdated
+			continue
+		}
+		if (normalized.includes('"position"') && normalized.includes('asc')) {
+			const leftPos = typeof left.position === 'number' ? left.position : 0
+			const rightPos = typeof right.position === 'number' ? right.position : 0
+			if (leftPos !== rightPos) return leftPos - rightPos
+			continue
+		}
+		if (normalized.includes('"created_at"') && normalized.includes('asc')) {
+			const leftCreated = left.createdAt instanceof Date ? left.createdAt.getTime() : 0
+			const rightCreated = right.createdAt instanceof Date ? right.createdAt.getTime() : 0
+			if (leftCreated !== rightCreated) return leftCreated - rightCreated
+			continue
+		}
+		if (normalized.includes('"id"') && normalized.includes('desc')) {
+			const leftId = String(left.id ?? '')
+			const rightId = String(right.id ?? '')
+			if (leftId !== rightId) return rightId.localeCompare(leftId)
+		}
+	}
+	return 0
 }
 
 function runOnceWrapper(execute: () => unknown[]) {
@@ -100,25 +139,28 @@ function runOnceWrapper(execute: () => unknown[]) {
 	})
 }
 
-function makeSelectResult(rows: Array<Record<string, unknown>>) {
-	const withLock = (items: Array<Record<string, unknown>>) =>
-		Object.assign(Promise.resolve(items), {
-			limit: async (count: number) => items.slice(0, count),
+function makeSelectResult(items: Array<Record<string, unknown>>) {
+	const withLock = (lockedItems: Array<Record<string, unknown>>) =>
+		Object.assign(Promise.resolve(lockedItems), {
+			limit: async (count: number) => lockedItems.slice(0, count),
 			for: () =>
-				Object.assign(Promise.resolve(items), {
-					limit: async (count: number) => items.slice(0, count),
+				Object.assign(Promise.resolve(lockedItems), {
+					limit: async (count: number) => lockedItems.slice(0, count),
 				}),
 		})
-	const makeLimit = (items: Array<Record<string, unknown>>) => (count: number) =>
-		withLock(items.slice(0, count))
-	return Object.assign(Promise.resolve(rows), {
-		limit: makeLimit(rows),
-		for: () => withLock(rows),
-		orderBy: () =>
-			Object.assign(Promise.resolve(rows), {
-				limit: makeLimit(rows),
-				for: () => withLock(rows),
-			}),
+	const makeLimit = (limitedItems: Array<Record<string, unknown>>) => (count: number) =>
+		withLock(limitedItems.slice(0, count))
+	return Object.assign(Promise.resolve(items), {
+		limit: makeLimit(items),
+		for: () => withLock(items),
+		orderBy: (...orderExpressions: SQL[]) => {
+			const orderSqls = orderExpressions.map((expression) => pgDialect.sqlToQuery(expression).sql)
+			const ordered = [...items].sort((left, right) => compareByOrderClauses(left, right, orderSqls))
+			return Object.assign(Promise.resolve(ordered), {
+				limit: makeLimit(ordered),
+				for: () => withLock(ordered),
+			})
+		},
 	})
 }
 
@@ -129,7 +171,7 @@ export function createNotesLinksFakeProvider(options: {
 	notes?: FakeNoteRow[]
 	links?: FakeTaskNoteLinkRow[]
 }) {
-	const storeProjects = (options.projects ?? [baseRow]).map((row) => ({ ...row }))
+	let storeProjects = (options.projects ?? [baseRow]).map((project) => ({ ...project }))
 	const storeMembers: Array<Required<FakeMember>> = (
 		options.members ?? [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }]
 	).map((member) => ({
@@ -140,9 +182,9 @@ export function createNotesLinksFakeProvider(options: {
 		updatedAt: member.updatedAt ?? new Date('2026-12-20T10:00:00.000Z'),
 		version: member.version ?? 1,
 	}))
-	let storeTasks = (options.tasks ?? []).map((row) => ({ ...row }))
-	let storeNotes = (options.notes ?? []).map((row) => ({ ...row }))
-	let storeLinks = (options.links ?? []).map((row) => ({ ...row }))
+	let storeTasks = (options.tasks ?? []).map((task) => ({ ...task }))
+	let storeNotes = (options.notes ?? []).map((note) => ({ ...note }))
+	let storeLinks = (options.links ?? []).map((link) => ({ ...link }))
 	let idCounter = 1
 	const counters = { acquired: 0, released: 0 }
 
@@ -181,12 +223,15 @@ export function createNotesLinksFakeProvider(options: {
 
 		if (table === notes) {
 			const noteIdParam = getEqParam(sqlText, query.params, '"notes"."id"')
+			const noteIdList = getInParams(sqlText, query.params, '"notes"."id"')
 			const noteProjectParam = getEqParam(sqlText, query.params, '"notes"."project_id"')
 			const linkTaskParam = getEqParam(sqlText, query.params, '"task_note_links"."task_id"')
+			const linkProjectParam = getEqParam(sqlText, query.params, '"task_note_links"."project_id"')
 			const hideArchived = hasIsNull(sqlText, '"projects"."archived_at"')
-			let matched = storeNotes.filter((note) => {
+			const matched = storeNotes.filter((note) => {
 				if (hasIsNull(sqlText, '"notes"."deleted_at"') && note.deletedAt !== null) return false
 				if (noteIdParam !== undefined && note.id !== noteIdParam) return false
+				if (noteIdList !== undefined && !noteIdList.includes(note.id)) return false
 				if (noteProjectParam !== undefined && note.projectId !== noteProjectParam) return false
 				if (typeof userIdParam === 'string' && !hasActiveMember(note.projectId, userIdParam, !hideArchived))
 					return false
@@ -195,22 +240,27 @@ export function createNotesLinksFakeProvider(options: {
 						(link) =>
 							link.noteId === note.id &&
 							link.deletedAt === null &&
+							(linkProjectParam === undefined || link.projectId === linkProjectParam) &&
 							(linkTaskParam === undefined || link.taskId === linkTaskParam),
 					)
 					if (!linked) return false
 				}
 				return true
 			})
-			matched = sortNotes(matched)
-			return matched.map((row) => ({ ...row }))
+			return matched.map((note) => ({ ...note }))
 		}
 
 		if (table === tasks) {
 			const taskIdParam = getEqParam(sqlText, query.params, '"tasks"."id"')
+			const taskIdList = getInParams(sqlText, query.params, '"tasks"."id"')
+			const taskProjectParam = getEqParam(sqlText, query.params, '"tasks"."project_id"')
 			const linkNoteParam = getEqParam(sqlText, query.params, '"task_note_links"."note_id"')
+			const linkProjectParam = getEqParam(sqlText, query.params, '"task_note_links"."project_id"')
 			const matched = storeTasks.filter((task) => {
 				if (hasIsNull(sqlText, '"tasks"."deleted_at"') && task.deletedAt !== null) return false
 				if (taskIdParam !== undefined && task.id !== taskIdParam) return false
+				if (taskIdList !== undefined && !taskIdList.includes(task.id)) return false
+				if (taskProjectParam !== undefined && task.projectId !== taskProjectParam) return false
 				if (typeof userIdParam === 'string' && !hasActiveMember(task.projectId, userIdParam, true))
 					return false
 				if (joinedTables.includes(taskNoteLinks)) {
@@ -218,25 +268,32 @@ export function createNotesLinksFakeProvider(options: {
 						(link) =>
 							link.taskId === task.id &&
 							link.deletedAt === null &&
+							(linkProjectParam === undefined || link.projectId === linkProjectParam) &&
 							(linkNoteParam === undefined || link.noteId === linkNoteParam),
 					)
 					if (!linked) return false
 				}
 				return true
 			})
-			return matched.map((row) => ({ ...row }))
+			return matched.map((task) => ({ ...task }))
 		}
 
 		if (table === taskNoteLinks) {
 			const linkIdParam = getEqParam(sqlText, query.params, '"task_note_links"."id"')
+			const linkProjectParam = getEqParam(sqlText, query.params, '"task_note_links"."project_id"')
+			const linkTaskParam = getEqParam(sqlText, query.params, '"task_note_links"."task_id"')
+			const linkNoteParam = getEqParam(sqlText, query.params, '"task_note_links"."note_id"')
 			const matched = storeLinks.filter((link) => {
 				if (hasIsNull(sqlText, '"task_note_links"."deleted_at"') && link.deletedAt !== null) return false
 				if (linkIdParam !== undefined && link.id !== linkIdParam) return false
+				if (linkProjectParam !== undefined && link.projectId !== linkProjectParam) return false
+				if (linkTaskParam !== undefined && link.taskId !== linkTaskParam) return false
+				if (linkNoteParam !== undefined && link.noteId !== linkNoteParam) return false
 				if (typeof userIdParam === 'string' && !hasActiveMember(link.projectId, userIdParam, true))
 					return false
 				return true
 			})
-			return matched.map((row) => ({ ...row }))
+			return matched.map((link) => ({ ...link }))
 		}
 
 		return []
@@ -297,10 +354,20 @@ export function createNotesLinksFakeProvider(options: {
 							const targetTask = storeTasks.find((task) => task.id === taskId && task.deletedAt === null)
 							const targetNote = storeNotes.find((note) => note.id === noteId && note.deletedAt === null)
 							if (!targetTask || !targetNote) {
-								throw new Error('task_note_links references missing or deleted task or note')
+								throw {
+									cause: {
+										code: 'P0001',
+										message: 'task_note_links references missing or deleted task or note',
+									},
+								}
 							}
 							if (targetTask.projectId !== projectId || targetNote.projectId !== projectId) {
-								throw new Error('task and note must belong to the same project as the link')
+								throw {
+									cause: {
+										code: 'P0001',
+										message: 'task and note must belong to the same project as the link',
+									},
+								}
 							}
 							const created: FakeTaskNoteLinkRow = {
 								id: (item.id as string | undefined) ?? `3f2b8c1e-0b5a-4f0e-9d49-6f1c1f40${suffix}`,
@@ -332,13 +399,17 @@ export function createNotesLinksFakeProvider(options: {
 					return runOnceWrapper(() => {
 						if (table === taskNoteLinks) {
 							const idParam = getEqParam(sqlText, query.params, '"task_note_links"."id"')
+							const projectIdParam = getEqParam(sqlText, query.params, '"task_note_links"."project_id"')
 							const noteIdParam = getEqParam(sqlText, query.params, '"task_note_links"."note_id"')
+							const taskIdList = getInParams(sqlText, query.params, '"task_note_links"."task_id"')
 							const versionParam = getEqParam(sqlText, query.params, '"task_note_links"."version"')
 							const updated: FakeTaskNoteLinkRow[] = []
 							for (const link of storeLinks) {
 								if (hasIsNull(sqlText, '"task_note_links"."deleted_at"') && link.deletedAt !== null) continue
 								if (idParam !== undefined && link.id !== idParam) continue
+								if (projectIdParam !== undefined && link.projectId !== projectIdParam) continue
 								if (noteIdParam !== undefined && link.noteId !== noteIdParam) continue
+								if (taskIdList !== undefined && !taskIdList.includes(link.taskId)) continue
 								if (versionParam !== undefined && link.version !== versionParam) continue
 								if ('deletedAt' in values) link.deletedAt = values.deletedAt as Date | null
 								if (values.updatedAt instanceof Date) link.updatedAt = values.updatedAt
@@ -349,11 +420,13 @@ export function createNotesLinksFakeProvider(options: {
 						}
 						if (table === notes) {
 							const idParam = getEqParam(sqlText, query.params, '"notes"."id"')
+							const projectIdParam = getEqParam(sqlText, query.params, '"notes"."project_id"')
 							const versionParam = getEqParam(sqlText, query.params, '"notes"."version"')
 							const updated: FakeNoteRow[] = []
 							for (const note of storeNotes) {
 								if (hasIsNull(sqlText, '"notes"."deleted_at"') && note.deletedAt !== null) continue
 								if (idParam !== undefined && note.id !== idParam) continue
+								if (projectIdParam !== undefined && note.projectId !== projectIdParam) continue
 								if (versionParam !== undefined && note.version !== versionParam) continue
 								if ('projectId' in values && typeof values.projectId === 'string') {
 									const hasActiveLink = storeLinks.some(
@@ -384,29 +457,37 @@ export function createNotesLinksFakeProvider(options: {
 
 	const db = {
 		...queryBuilder,
-		transaction: async <Result>(callback: (transaction: unknown) => Promise<Result>): Promise<Result> => {
-			const tasksSnapshot = storeTasks.map((row) => ({
-				...row,
-				createdAt: new Date(row.createdAt.getTime()),
-				updatedAt: new Date(row.updatedAt.getTime()),
-				deletedAt: cloneDate(row.deletedAt),
+		transaction: async <Result>(callback: (transaction: Db) => Promise<Result>): Promise<Result> => {
+			const projectsSnapshot = storeProjects.map((project) => ({
+				...project,
+				archivedAt: cloneDate(project.archivedAt),
+				createdAt: new Date(project.createdAt.getTime()),
+				updatedAt: new Date(project.updatedAt.getTime()),
+				deletedAt: cloneDate(project.deletedAt),
 			}))
-			const notesSnapshot = storeNotes.map((row) => ({
-				...row,
-				pinnedAt: cloneDate(row.pinnedAt),
-				createdAt: new Date(row.createdAt.getTime()),
-				updatedAt: new Date(row.updatedAt.getTime()),
-				deletedAt: cloneDate(row.deletedAt),
+			const tasksSnapshot = storeTasks.map((task) => ({
+				...task,
+				createdAt: new Date(task.createdAt.getTime()),
+				updatedAt: new Date(task.updatedAt.getTime()),
+				deletedAt: cloneDate(task.deletedAt),
 			}))
-			const linksSnapshot = storeLinks.map((row) => ({
-				...row,
-				createdAt: new Date(row.createdAt.getTime()),
-				updatedAt: new Date(row.updatedAt.getTime()),
-				deletedAt: cloneDate(row.deletedAt),
+			const notesSnapshot = storeNotes.map((note) => ({
+				...note,
+				pinnedAt: cloneDate(note.pinnedAt),
+				createdAt: new Date(note.createdAt.getTime()),
+				updatedAt: new Date(note.updatedAt.getTime()),
+				deletedAt: cloneDate(note.deletedAt),
+			}))
+			const linksSnapshot = storeLinks.map((link) => ({
+				...link,
+				createdAt: new Date(link.createdAt.getTime()),
+				updatedAt: new Date(link.updatedAt.getTime()),
+				deletedAt: cloneDate(link.deletedAt),
 			}))
 			try {
-				return await callback(queryBuilder)
+				return await callback(queryBuilder as unknown as Db)
 			} catch (error) {
+				storeProjects = projectsSnapshot
 				storeTasks = tasksSnapshot
 				storeNotes = notesSnapshot
 				storeLinks = linksSnapshot
@@ -429,6 +510,9 @@ export function createNotesLinksFakeProvider(options: {
 		provider,
 		db,
 		counters,
+		get projects() {
+			return storeProjects
+		},
 		get tasks() {
 			return storeTasks
 		},

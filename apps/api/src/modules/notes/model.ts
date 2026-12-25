@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_EXPECTED_VERSION } from '../../utils/errors'
+import { DeletedRecordSchema, ExpectedVersionQuerySchema, MAX_EXPECTED_VERSION } from '../../utils/errors'
 
 export { ErrorResponseSchema } from '../../utils/errors'
 
@@ -56,15 +56,9 @@ export const MoveNoteBodySchema = z.object({
 	target_project_id: z.uuid(),
 })
 
-export const DeleteNoteQuerySchema = z.object({
-	expected_version: z.coerce.number().int().min(1).max(MAX_EXPECTED_VERSION),
-})
+export const DeleteNoteQuerySchema = ExpectedVersionQuerySchema
 
-export const DeletedNoteSchema = z.object({
-	id: z.uuid(),
-	deleted_at: z.iso.datetime(),
-	version: z.number().int(),
-})
+export const DeletedNoteSchema = DeletedRecordSchema
 
 export type Note = z.infer<typeof NoteSchema>
 export type ListGlobalNotesQuery = z.infer<typeof ListGlobalNotesQuerySchema>
