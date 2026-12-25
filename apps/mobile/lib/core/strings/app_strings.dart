@@ -6,6 +6,18 @@ abstract final class AppStrings {
   static const String sessionExpired = 'Your session expired. Sign in again.';
   static const String signInCancelled = 'Sign in was cancelled.';
   static const String signInFailed = 'Could not sign in right now. Try again.';
+  static const String welcomeSlide1Title = 'Projects and boards';
+  static const String welcomeSlide1Body =
+      'Organize tasks across projects with Todo, Doing, and Done views.';
+  static const String welcomeSlide2Title = 'Linked notes and diagrams';
+  static const String welcomeSlide2Body =
+      'Write Markdown notes with Mermaid diagrams linked straight to tasks.';
+  static const String welcomeSlide3Title = 'Built for humans and agents';
+  static const String welcomeSlide3Body =
+      'AI agents connect through MCP and every change shows who made it.';
+  static const String welcomeSignInHint =
+      'Syncs across devices. Works offline first.';
+  static const String welcomeSlideIndicator = 'Slide';
 
   static const String offlineBanner = 'Offline';
   static const String pendingChangesLabel = 'Pending changes';
@@ -71,6 +83,14 @@ abstract final class AppStrings {
     sessionExpired,
     signInCancelled,
     signInFailed,
+    welcomeSlide1Title,
+    welcomeSlide1Body,
+    welcomeSlide2Title,
+    welcomeSlide2Body,
+    welcomeSlide3Title,
+    welcomeSlide3Body,
+    welcomeSignInHint,
+    welcomeSlideIndicator,
     offlineBanner,
     pendingChangesLabel,
     syncFailedBanner,
