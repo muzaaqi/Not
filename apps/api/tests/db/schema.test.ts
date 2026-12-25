@@ -8,6 +8,7 @@ import {
 	notes,
 	projectMembers,
 	projects,
+	rateLimits,
 	sessions,
 	taskNoteLinks,
 	tasks,
@@ -29,8 +30,8 @@ const SHARED_COLUMNS = [
 ]
 
 describe('schema invariants', () => {
-	it('defines Better Auth and API key tables with snake_case columns and indexes', () => {
-		const authTables = [users, sessions, accounts, verifications, apikeys]
+	it('defines Better Auth, API key, and rate limit tables with snake_case columns and indexes', () => {
+		const authTables = [users, sessions, accounts, verifications, apikeys, rateLimits]
 		for (const table of authTables) {
 			const columnNames = Object.values(getColumns(table)).map((column) => column.name)
 			for (const columnName of columnNames) {

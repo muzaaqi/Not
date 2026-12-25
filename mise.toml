@@ -34,7 +34,7 @@ description = "Generate a Drizzle migration from the schema"
 run = "bun run --cwd apps/api db:generate"
 
 [tasks."db:migrate"]
-description = "Apply migrations (needs API_DATABASE_URL)"
+description = "Apply migrations (needs API_DATABASE_URL_UNPOOLED)"
 run = "bun run --cwd apps/api db:migrate"
 
 [tasks."web:dev"]

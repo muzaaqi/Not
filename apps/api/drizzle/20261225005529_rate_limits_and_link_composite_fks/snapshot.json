@@ -1,0 +1,273 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bd10837a-8ef1-4ab8-b98e-711a343b56e8",
+  "prevIds": [
+    "73d64114-65e4-4b81-8e8e-e2f4176c0311"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "rate_limits"
+      ],
+      "writes": [
+        "s|tbl|public.rate_limits",
+        "n|tbl|public.rate_limits",
+        "e|tbl|public.rate_limits",
+        "n|rel|public.rate_limits",
+        "n|type|public.rate_limits",
+        "n|rel|public.rate_limits_pkey",
+        "n|rel|public.rate_limits_key_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_note_links"
+      ],
+      "writes": [
+        "s|fk|public.task_note_links.task_note_links_task_id_tasks_id_fkey",
+        "n|fk|public.task_note_links.task_note_links_task_id_tasks_id_fkey",
+        "e|fk|public.task_note_links.task_note_links_task_id_tasks_id_fkey",
+        "n|con|public.task_note_links.task_note_links_task_id_tasks_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_note_links",
+        "n|sch|public",
+        "e|col|public.task_note_links.task_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_note_links"
+      ],
+      "writes": [
+        "s|fk|public.task_note_links.task_note_links_note_id_notes_id_fkey",
+        "n|fk|public.task_note_links.task_note_links_note_id_notes_id_fkey",
+        "e|fk|public.task_note_links.task_note_links_note_id_notes_id_fkey",
+        "n|con|public.task_note_links.task_note_links_note_id_notes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_note_links",
+        "n|sch|public",
+        "e|col|public.task_note_links.note_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_note_links"
+      ],
+      "writes": [
+        "s|fk|public.task_note_links.task_note_links_task_same_project_fkey",
+        "n|fk|public.task_note_links.task_note_links_task_same_project_fkey",
+        "e|fk|public.task_note_links.task_note_links_task_same_project_fkey",
+        "n|con|public.task_note_links.task_note_links_task_same_project_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_note_links",
+        "n|sch|public",
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|col|public.task_note_links.task_id",
+        "n|col|public.task_note_links.project_id",
+        "n|col|public.tasks.id",
+        "n|col|public.tasks.project_id",
+        "e|uniqueness|public.tasks.id.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_note_links"
+      ],
+      "writes": [
+        "s|fk|public.task_note_links.task_note_links_note_same_project_fkey",
+        "n|fk|public.task_note_links.task_note_links_note_same_project_fkey",
+        "e|fk|public.task_note_links.task_note_links_note_same_project_fkey",
+        "n|con|public.task_note_links.task_note_links_note_same_project_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_note_links",
+        "n|sch|public",
+        "n|tbl|public.notes",
+        "n|sch|public",
+        "n|col|public.task_note_links.note_id",
+        "n|col|public.task_note_links.project_id",
+        "n|col|public.notes.id",
+        "n|col|public.notes.project_id",
+        "e|uniqueness|public.notes.id.project_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "rate_limits",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limits",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limits",
+        "name": "key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limits",
+        "name": "count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limits",
+        "name": "last_request",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_note_links",
+        "name": "task_note_links_task_same_project_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "task_id",
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tasks",
+        "columnsTo": [
+          "id",
+          "project_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_note_links",
+        "name": "task_note_links_note_same_project_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "note_id",
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "notes",
+        "columnsTo": [
+          "id",
+          "project_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limits",
+        "name": "rate_limits_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limits",
+        "name": "rate_limits_key_key",
+        "nameExplicit": false,
+        "columns": [
+          "key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"task_note_links\",\"task_note_links_task_id_tasks_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"task_note_links\",\"task_note_links_note_id_notes_id_fkey\"]"
+    }
+  ]
+}

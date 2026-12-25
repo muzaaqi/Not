@@ -2,54 +2,65 @@ import { cors } from '@elysia/cors'
 import { openapi } from '@elysia/openapi'
 import { Elysia } from 'elysia'
 import type { DbProvider } from './db/client'
+import { withDb } from './db/with-db'
+import type { AuthProviderOptions } from './middleware/auth'
 import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
+import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
 import { toOpenApiSchema } from './utils/openapi-schema'
-import { SECURITY_HEADERS } from './utils/security-headers'
+import { applySecurityHeaders } from './utils/security-headers'
 
-export type CreateAppOptions = {
-	corsOrigins?: string[]
+export type CreateAppOptions = AuthProviderOptions
+
+const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
+
+function resolveErrorStatus(error: unknown): number | undefined {
+	if (typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number') {
+		return error.status
+	}
+	return undefined
 }
 
-const DEFAULT_CORS_ORIGINS = ['http://localhost:3000']
-
-/**
- * Builds the runtime-agnostic Elysia 2 app. Entry points (src/index.ts, src/worker.ts)
- * decide how the database is reached. Mirrors the MuMu module structure while keeping
- * handlers free of scoped after-response DB cleanup hooks (use withDb inside handlers).
- *
- * Used in: src/index.ts, src/worker.ts, scripts/export-spec.ts, tests/
- */
 export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {}) {
-	const allowedOrigins = options.corsOrigins ?? DEFAULT_CORS_ORIGINS
+	const getAllowedOrigins = (): string[] => options.getCorsOrigins?.() ?? options.corsOrigins ?? []
 
 	return new Elysia()
+		.onRequest(({ set }) => {
+			applySecurityHeaders(set.headers)
+		})
 		.use(
 			cors({
-				origin: (request: Request) => isOriginAllowed(request.headers.get('origin'), allowedOrigins),
+				origin: (request: Request) => isOriginAllowed(request.headers.get('origin'), getAllowedOrigins()),
+				methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+				allowedHeaders: ['Content-Type', 'Authorization'],
+				exposeHeaders: ['set-auth-token'],
 				credentials: true,
 			}),
 		)
 		.onBeforeHandle('global', ({ set }) => {
-			for (const [headerName, headerValue] of Object.entries(SECURITY_HEADERS)) {
-				set.headers[headerName] = headerValue
-			}
+			applySecurityHeaders(set.headers)
 		})
 		.onError('global', ({ error, set }) => {
+			applySecurityHeaders(set.headers)
 			const errorName = error instanceof Error ? error.name : undefined
-			const errorStatus =
-				typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
-					? error.status
-					: undefined
+			const errorStatus = resolveErrorStatus(error)
 
+			if (errorStatus === 401 || errorName === 'UnauthorizedError') {
+				set.status = 401
+				return { error: 'Unauthorized' }
+			}
 			if (errorName === 'ValidationError' || errorStatus === 422) {
 				set.status = 422
 				return { error: 'Validation failed' }
 			}
-			if (errorName === 'NotFoundError' || errorStatus === 404) {
+			if (errorName === 'NotFoundError' || errorName === 'ProjectNotFoundError' || errorStatus === 404) {
 				set.status = 404
 				return { error: 'Not found' }
+			}
+			if (errorStatus === 409) {
+				set.status = 409
+				return { error: 'Conflict' }
 			}
 			console.error(
 				'[API Unhandled Exception]:',
@@ -61,11 +72,20 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		.use(
 			openapi({
 				documentation: { info: { title: 'Not API', version: '0.1.0' } },
+				exclude: { paths: [AUTH_OPENAPI_EXCLUDE_PATTERN] },
 				mapJsonSchema: { zod: toOpenApiSchema },
 			}),
 		)
+		.all('/api/auth/*', async ({ request, set }) => {
+			const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
+			if (!authConfig) {
+				set.status = 503
+				return { error: 'Authentication is not configured' }
+			}
+			return withDb(acquireDb, (db) => createAuth(db, authConfig, getAllowedOrigins()).handler(request))
+		})
 		.use(publicModule())
-		.use(projectsModule(acquireDb))
+		.use(projectsModule(acquireDb, options))
 }
 
 export type App = ReturnType<typeof createApp>

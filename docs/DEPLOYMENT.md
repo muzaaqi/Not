@@ -51,7 +51,7 @@ and on `v*` tags. Health endpoint: `GET /health` (does not touch the database).
 
 Migrations are generated locally (`mise run db:generate`), reviewed, and committed.
 Applying them to production is a manual workflow on purpose: run **Database migrations** from the Actions tab
-(needs the `API_DATABASE_URL` secret on the `production` environment).
+(needs the `API_DATABASE_URL_UNPOOLED` secret on the `production` environment).
 
 ## Web app
 

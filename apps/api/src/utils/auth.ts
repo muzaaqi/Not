@@ -2,20 +2,79 @@ import { apiKey } from '@better-auth/api-key'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
 import { betterAuth } from 'better-auth'
 import { bearer } from 'better-auth/plugins'
-import { drizzle } from 'drizzle-orm/postgres-js'
-import postgres from 'postgres'
+import type { Db } from '../db/client'
+import { accounts, apikeys, rateLimits, sessions, users, verifications } from '../db/schema/auth'
+import { ensureInboxProject } from '../modules/projects/inbox'
+import type { AuthConfig } from './env'
 
-const cliDatabase = drizzle({ client: postgres('postgres://placeholder:placeholder@localhost:5432/not_dev') })
+const DEFAULT_API_KEY_EXPIRATION_SECONDS = 60 * 60 * 24 * 90
 
-export const auth = betterAuth({
-	database: drizzleAdapter(cliDatabase, {
-		provider: 'pg',
-		usePlural: true,
-	}),
-	plugins: [bearer(), apiKey()],
-	advanced: {
-		database: {
-			joins: true,
+const authSchema = {
+	users,
+	sessions,
+	accounts,
+	verifications,
+	apikeys,
+	rateLimits,
+}
+
+export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] = []) {
+	return betterAuth({
+		secret: config.secret,
+		baseURL: config.baseUrl,
+		trustedOrigins,
+		database: drizzleAdapter(db, {
+			provider: 'pg',
+			usePlural: true,
+			schema: authSchema,
+		}),
+		advanced: {
+			ipAddress: {
+				ipAddressHeaders: ['cf-connecting-ip'],
+			},
 		},
-	},
-})
+		rateLimit: {
+			storage: 'database',
+			modelName: 'rateLimit',
+			customRules: {
+				'/api-key/create': {
+					window: 60,
+					max: 5,
+				},
+			},
+		},
+		socialProviders: {
+			google: {
+				clientId: config.googleClientId,
+				clientSecret: config.googleClientSecret,
+			},
+		},
+		plugins: [
+			bearer(),
+			apiKey({
+				defaultPrefix: 'not_',
+				requireName: true,
+				keyExpiration: {
+					defaultExpiresIn: DEFAULT_API_KEY_EXPIRATION_SECONDS,
+					maxExpiresIn: 365,
+				},
+				permissions: {
+					defaultPermissions: {
+						projects: ['read'],
+						tasks: ['read'],
+						notes: ['read'],
+					},
+				},
+			}),
+		],
+		databaseHooks: {
+			user: {
+				create: {
+					after: async (user) => {
+						await ensureInboxProject(db, user.id)
+					},
+				},
+			},
+		},
+	})
+}

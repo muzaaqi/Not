@@ -1,8 +1,9 @@
 import { defineConfig } from 'drizzle-kit'
-import { validateApiConfig } from './src/utils/env'
 
-const migrationDatabaseUrl =
-	process.env.API_DATABASE_URL_UNPOOLED ?? validateApiConfig(process.env).databaseUrl
+const migrationDatabaseUrl = process.env.API_DATABASE_URL_UNPOOLED
+if (!migrationDatabaseUrl) {
+	throw new Error('Missing required environment variable: API_DATABASE_URL_UNPOOLED')
+}
 
 export default defineConfig({
 	dialect: 'postgresql',

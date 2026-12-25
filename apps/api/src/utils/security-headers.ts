@@ -9,3 +9,9 @@ export const SECURITY_HEADERS = {
 	'x-content-type-options': 'nosniff',
 	'referrer-policy': 'strict-origin-when-cross-origin',
 } as const
+
+export function applySecurityHeaders(headers: Record<string, string | number | string[] | undefined>): void {
+	for (const [headerName, headerValue] of Object.entries(SECURITY_HEADERS)) {
+		headers[headerName] = headerValue
+	}
+}

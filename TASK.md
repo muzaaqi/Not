@@ -10,7 +10,6 @@ ordered list of work. References like `R3` point to requirement ids in PRODUCT.m
 
 Phase 0 and Phase 1 are the current focus.
 
-- [ ] **Push `feat/schema-v1` and merge PR** - `[MVP]` push branch `feat/schema-v1` to GitHub, verify CI is green, and merge to `main`
 - [ ] **Diagram acceptance test** - `[MVP]` render 8-10 real diagrams (2+ each: flowchart, ER, class, sequence) with `mermaid_flutter`; compare with official mermaid.js (PRODUCT.md section 9)
   - Done when: all criteria in section 9 pass, or the WebView contingency is chosen and recorded in the decision log
 - [ ] **Confirm Google sign-in on Android** - `[MVP]` OAuth client with the debug and release SHA-1 fingerprints; confirm the ID token reaches Better Auth
@@ -37,9 +36,9 @@ Phase 0 and Phase 1 are the current focus.
 
 ### Backend (in order)
 
-- [ ] **Auth with Better Auth in the API** - `[MVP]` wire `apps/api/src/utils/auth.ts` runtime (Google sign-in, `bearer()` for mobile, `relations-v2`, `@better-auth/api-key`); verify `api:build:worker` and `wrangler dev` immediately (R1)
-- [ ] **Authorization through membership** - `[MVP]` shared `assertProjectMember` helper in `modules/projects/access.ts`; every query scoped by `project_members`; foreign resource returns `404` (R10)
-- [ ] **General project** - `[MVP]` auto-create per user on sign-up, flagged `is_inbox`, cannot be deleted or shared (`projects_one_inbox_per_user` already enforced in DB)
+- [x] ~~Authorization through membership~~ (2026-12-25) - Shared `assertProjectMember` helper in `modules/projects/access.ts`; `projects` scoped by `project_members`; foreign resource returns `404` (R10)
+- [x] ~~General project~~ (2026-12-25) - Idempotent `ensureInboxProject` called from Better Auth `databaseHooks.user.create.after`; `projects_one_inbox_per_user` enforced in DB
+- [x] ~~Auth with Better Auth in the API~~ (2026-12-25) - Per-request `createAuth(db, authConfig, trustedOrigins)` factory (Google OAuth, `bearer()`, `@better-auth/api-key` with `not_` prefix, `requireName`, 90d default expiry, read-only default permissions, DB-backed `rate_limits` storage, `cf-connecting-ip`), `/api/auth/*` mounted via `withDb` and excluded from OpenAPI, Workers `API_CORS_ORIGINS` validation and security headers on all routes/errors, `joins` deferred until Drizzle `relations` are wired, verified in `api:build:worker` and live Neon `dev` (`4` migrations applied); live Google OAuth sign-in awaits real OAuth credentials in `.env.local` (R1)
 - [ ] **Optimistic concurrency** - `[MVP]` reject writes with stale `expected_version` with `409`
 - [ ] **Projects API** - `[MVP]` create, rename, pin (`pinned_at`), archive (`archived_at`), list; protect `General` from delete (R2)
 - [ ] **Tasks API** - `[MVP]` CRUD, status change (`todo`/`doing`/`done`), 2-level subtasks, move to another project (cascades subtasks via DB FK, soft-deletes old links), duplicate, reorder (`position` integer step 1024)
@@ -178,3 +177,5 @@ voice capture · in-app AI writing · graph view · real-time cursors · custom 
 - [x] ~~Postgres/Neon skills installed~~ (2026-12-25) - `supabase-postgres-best-practices`, `neon-postgres`, `postgresql-table-design`, `postgresql-optimization` installed globally via `bunx`
 - [x] ~~Confirm proposed Schema v1 defaults~~ (2026-12-25) - Resolved via `/grill-me`: same-project `task_note_links` trigger, subtask `ON UPDATE CASCADE`, agent attribution snapshot (`created_by_api_key_id`, `created_by_label`), `pinned_at`, `note_revisions`, integer `position` (step 1024), `created_by_user_id NOT NULL REFERENCES users(id)`, `pg_trgm` deferred to Phase 4
 - [x] ~~Schema v1~~ (2026-12-25) - Better Auth (`users`, `sessions`, `accounts`, `verifications`, `apikeys`), `note_revisions`, `pinned_at`, agent attribution, `CHECK` constraints, `tasks_parent_same_project_fkey` (`ON UPDATE CASCADE`), `enforce_task_note_link_same_project` trigger, `tasks_active_idx`, `notes_global_recent_idx`; migrated and live invariant-tested on Neon `dev` branch
+- [x] ~~Push `feat/schema-v1` and merge PR~~ (2026-12-25) - Merged via PR #1 (`ec5ae27`)
+- [x] ~~API auth review fixes and hardening migrations~~ (2026-12-25) - Strict `API_CORS_ORIGINS` validation on Bun and Workers, `rate_limits` table and DB rate-limiting, `task_note_links` composite FKs and active-target trigger (applied and rollback-tested on Neon `dev`), clean OpenAPI spec without `/api/auth/*`, `POST /projects` `201` and trimmed inputs, single-query `getById`, `SECURITY_HEADERS` on `onRequest`/`onBeforeHandle`/`onError` and Worker config errors, `TanStackDevtools` dev-only, Tauri CSP, Android `allowBackup="false"`, and `db-migrate.yml` switched to `API_DATABASE_URL_UNPOOLED`

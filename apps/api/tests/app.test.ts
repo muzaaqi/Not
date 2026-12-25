@@ -1,6 +1,50 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../src/app'
-import { fakeProvider } from './helpers'
+import type { Db, DbProvider } from '../src/db/client'
+import { baseActor, fakeProvider } from './helpers'
+
+const dummyAuthConfig = {
+	secret: 'test-secret-value-at-least-32-chars',
+	baseUrl: 'http://localhost:3001',
+	googleClientId: 'google-client-id',
+	googleClientSecret: 'google-client-secret',
+}
+
+function throwingDbProvider(errorMessage = 'Database exploded') {
+	const counters = { acquired: 0, released: 0 }
+	const throwingDb = {
+		select: () => {
+			throw new Error(errorMessage)
+		},
+		insert: () => {
+			throw new Error(errorMessage)
+		},
+		update: () => {
+			throw new Error(errorMessage)
+		},
+		delete: () => {
+			throw new Error(errorMessage)
+		},
+	} as unknown as Db
+
+	const provider: DbProvider = async () => {
+		counters.acquired += 1
+		return {
+			db: throwingDb,
+			release: async () => {
+				counters.released += 1
+			},
+		}
+	}
+
+	return { provider, counters }
+}
+
+function expectSecurityHeaders(headers: Headers): void {
+	expect(headers.get('x-frame-options')).toBe('DENY')
+	expect(headers.get('x-content-type-options')).toBe('nosniff')
+	expect(headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
+}
 
 describe('app', () => {
 	it('answers health without opening a database handle and sets security headers', async () => {
@@ -9,20 +53,108 @@ describe('app', () => {
 
 		expect(await response.json()).toEqual({ ok: true })
 		expect(counters.acquired).toBe(0)
-		expect(response.headers.get('x-frame-options')).toBe('DENY')
-		expect(response.headers.get('x-content-type-options')).toBe('nosniff')
-		expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
+		expectSecurityHeaders(response.headers)
 	})
 
-	it('exposes the OpenAPI spec with snake_case project fields', async () => {
+	it('returns 503 with security headers for /api/auth/* when authConfig is not provided', async () => {
+		const { provider, counters } = fakeProvider()
+		const response = await createApp(provider).handle(new Request('http://localhost/api/auth/get-session'))
+		expect(response.status).toBe(503)
+		expect(counters.acquired).toBe(0)
+		expectSecurityHeaders(response.headers)
+	})
+
+	it('releases the database handle when /api/auth/* throws inside Better Auth', async () => {
+		const { provider, counters } = throwingDbProvider('Secret database failure')
+		const response = await createApp(provider, { authConfig: dummyAuthConfig }).handle(
+			new Request('http://localhost/api/auth/sign-in/social', {
+				method: 'POST',
+				headers: {
+					'content-type': 'application/json',
+					origin: 'http://localhost:3001',
+				},
+				body: JSON.stringify({ provider: 'google' }),
+			}),
+		)
+		const text = await response.text()
+		expect(counters).toEqual({ acquired: 1, released: 1 })
+		expect(response.status).toBe(500)
+		expect(text).not.toContain('Secret database failure')
+		expectSecurityHeaders(response.headers)
+	})
+
+	it('sets security headers on 422, 404, and 500 error responses', async () => {
+		const { provider } = fakeProvider([], [])
+		const app = createApp(provider, {
+			resolveActorOverride: async () => baseActor,
+		})
+
+		const invalidResponse = await app.handle(new Request('http://localhost/projects/not-a-uuid'))
+		expect(invalidResponse.status).toBe(422)
+		expectSecurityHeaders(invalidResponse.headers)
+
+		const missingResponse = await app.handle(
+			new Request('http://localhost/projects/3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0001'),
+		)
+		expect(missingResponse.status).toBe(404)
+		expectSecurityHeaders(missingResponse.headers)
+
+		const { provider: failingProvider, counters } = throwingDbProvider('Internal boom')
+		const failingApp = createApp(failingProvider, {
+			resolveActorOverride: async () => baseActor,
+		})
+		const serverErrorResponse = await failingApp.handle(new Request('http://localhost/projects'))
+		expect(serverErrorResponse.status).toBe(500)
+		expect(await serverErrorResponse.json()).toEqual({ error: 'Internal server error' })
+		expect(counters).toEqual({ acquired: 1, released: 1 })
+		expectSecurityHeaders(serverErrorResponse.headers)
+	})
+
+	it('sets security headers and enforces exact CORS origins on OPTIONS preflight', async () => {
 		const { provider } = fakeProvider()
-		const response = await createApp(provider).handle(new Request('http://localhost/openapi/json'))
+		const app = createApp(provider, { corsOrigins: ['https://not.muzone.my.id'] })
+
+		const allowed = await app.handle(
+			new Request('http://localhost/projects', {
+				method: 'OPTIONS',
+				headers: {
+					origin: 'https://not.muzone.my.id',
+					'access-control-request-method': 'GET',
+				},
+			}),
+		)
+		expect(allowed.headers.get('access-control-allow-origin')).toBe('https://not.muzone.my.id')
+		expect(allowed.headers.get('access-control-expose-headers')).toBe('set-auth-token')
+		expect(allowed.headers.get('x-frame-options')).toBe('DENY')
+		expect(allowed.headers.get('x-content-type-options')).toBe('nosniff')
+
+		const denied = await app.handle(
+			new Request('http://localhost/projects', {
+				method: 'OPTIONS',
+				headers: {
+					origin: 'http://localhost:3000',
+					'access-control-request-method': 'GET',
+				},
+			}),
+		)
+		expect(denied.headers.get('access-control-allow-origin')).toBeNull()
+	})
+
+	it('exposes a clean OpenAPI spec without /api/auth/* wildcard and with snake_case project fields', async () => {
+		const { provider } = fakeProvider()
+		const response = await createApp(provider, {
+			resolveActorOverride: async () => baseActor,
+		}).handle(new Request('http://localhost/openapi/json'))
 		const spec = await response.json()
+		const paths = Object.keys(spec.paths)
 		const serialized = JSON.stringify(spec)
 
-		expect(Object.keys(spec.paths)).toContain('/projects')
+		expect(paths).toContain('/projects')
+		expect(paths).toContain('/projects/{projectId}')
+		expect(paths.some((path) => path.startsWith('/api/auth'))).toBe(false)
 		expect(serialized).toContain('created_at')
 		expect(serialized).not.toContain('createdAt')
+		expect(serialized).not.toContain('*ApiAuth*')
 	})
 })
 

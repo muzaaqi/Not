@@ -19,4 +19,4 @@ jobs:
       - name: Apply migrations
         run: mise run db:migrate
         env:
-          API_DATABASE_URL: ${{ secrets.API_DATABASE_URL }}
+          API_DATABASE_URL_UNPOOLED: ${{ secrets.API_DATABASE_URL_UNPOOLED }}
