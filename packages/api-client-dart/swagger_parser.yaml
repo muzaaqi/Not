@@ -1,0 +1,7 @@
+swagger_parser:
+  schema_path: ../api-spec/openapi.json
+  output_directory: lib/src
+  generation:
+    http_client: dio
+    serializer: plain
+    generate_docs: false
