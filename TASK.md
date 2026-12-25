@@ -52,8 +52,10 @@ Phase 0 and Phase 1 are the current focus.
 
 ### Mobile (Flutter, Android)
 
-- [ ] **Flutter feature folders and core wiring** - `[MVP]` scaffold and deps installed (`riverpod_lint`, `not_api_client`); add `lib/core/{api,database,sync,router,storage,theme,strings,widgets}` and `lib/features/{auth,projects,tasks,notes}/{data,providers,ui}` plus `test/`; pin Flutter version in `mise.toml` when CI builds mobile
-- [ ] **Sign-in screen and session handling** - `[MVP]` secure token storage (`flutter_secure_storage`), sign out
+- [x] ~~Flutter core and offline-first data layer~~ (2026-12-25) - Merged via PR #9 (`ae5e99e`): `lib/core/{strings,storage,api,database,sync}`, `lib/features/{auth,projects,tasks,notes}/{data,providers}`, `test/`, `mise run mobile:gen`; verified `47/47` tests, `flutter analyze` clean, `dart format` clean, code review and security audit findings resolved (deferred: SQLCipher decision for rooted devices, `link_id` pull sync once API exposes it)
+- [ ] **Flutter UI shell (`router`, `theme`, `widgets`)** - `[MVP]` add `lib/core/{router,theme,widgets}` (Playfair Display + Noto Sans, neutral cards, Slate blue `primary`, teal agent accent, split floating bottom nav) and `lib/features/*/ui`
+- [ ] **Android release checks** - `[MVP]` add `<uses-permission android:name="android.permission.INTERNET"/>` to `main/AndroidManifest.xml`, confirm `minSdk` and `flutter_secure_storage` Android options, and pass `--dart-define=NOT_API_BASE_URL=https://...` in release builds
+- [ ] **Sign-in screen** - `[MVP]` UI on top of completed `AuthController`, `AuthRepository`, `TokenStorage`, and cached `AuthUser` offline ownership checks
 - [ ] **Home: project list** - `[MVP]` General first, then pinned and active projects; pin and archive
 - [ ] **Board screen** - `[MVP]` R3: status bar with counts, one column at a time, full-width cards, floating + button
 - [ ] **Swipe to advance and the → button** - `[MVP]` with haptic feedback
@@ -61,7 +63,7 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **Card long-press menu** - `[MVP]` move, duplicate, archive, delete
 - [ ] **Undo toast** - `[MVP]` after delete, move and archive
 - [ ] **Empty states, sample project on first run** - `[MVP]`
-- [ ] **Offline banner and retry** - `[MVP]` shows offline status, pending outbox sync count, and retry for failed sync operations (v1 is offline-first)
+- [ ] **Offline banner and retry** - `[MVP]` UI wired to completed `syncStatusProvider` and `SyncEngine.retryFailed()` (offline-first v1)
 - [ ] **Dark mode, edge-to-edge, back gesture, TalkBack labels, system font scale** - `[MVP]` baseline Android quality
 
 ## Phase 2: Notes and links
