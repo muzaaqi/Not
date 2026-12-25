@@ -1,0 +1,197 @@
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:not_mobile/core/database/app_database.dart';
+import 'package:not_mobile/core/database/tables.dart';
+
+void main() {
+  late AppDatabase database;
+
+  setUp(() {
+    database = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  test(
+    'orders projects with General first, then pinned, then updated',
+    () async {
+      final baseTime = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.upsertProject(
+        id: 'proj_recent',
+        name: 'Recent',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: baseTime,
+        updatedAt: baseTime.add(const Duration(minutes: 30)),
+      );
+      await database.upsertProject(
+        id: 'proj_pinned',
+        name: 'Pinned',
+        isInbox: false,
+        pinnedAt: baseTime.add(const Duration(minutes: 10)),
+        createdBy: 'human',
+        version: 1,
+        createdAt: baseTime,
+        updatedAt: baseTime.add(const Duration(minutes: 5)),
+      );
+      await database.upsertProject(
+        id: 'proj_inbox',
+        name: 'General',
+        isInbox: true,
+        createdBy: 'human',
+        version: 1,
+        createdAt: baseTime,
+        updatedAt: baseTime,
+      );
+      await database.upsertProject(
+        id: 'proj_archived',
+        name: 'Archived',
+        isInbox: false,
+        archivedAt: baseTime,
+        createdBy: 'human',
+        version: 1,
+        createdAt: baseTime,
+        updatedAt: baseTime.add(const Duration(hours: 1)),
+      );
+      await database.upsertProject(
+        id: 'proj_deleted',
+        name: 'Deleted',
+        isInbox: false,
+        deletedAt: baseTime,
+        createdBy: 'human',
+        version: 1,
+        createdAt: baseTime,
+        updatedAt: baseTime.add(const Duration(hours: 2)),
+      );
+
+      final projects = await database.watchProjects().first;
+      expect(projects.map((project) => project.id).toList(), [
+        'proj_inbox',
+        'proj_pinned',
+        'proj_recent',
+      ]);
+    },
+  );
+
+  test(
+    'watchActiveTasks returns only doing tasks in active projects',
+    () async {
+      final now = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.upsertProject(
+        id: 'proj_active',
+        name: 'Active Project',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertProject(
+        id: 'proj_archived',
+        name: 'Archived Project',
+        isInbox: false,
+        archivedAt: now,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'task_doing',
+        projectId: 'proj_active',
+        title: 'Doing task',
+        status: 'doing',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'task_todo',
+        projectId: 'proj_active',
+        title: 'Todo task',
+        status: 'todo',
+        description: '',
+        position: 2048,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'task_archived_proj',
+        projectId: 'proj_archived',
+        title: 'Hidden task',
+        status: 'doing',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final active = await database.watchActiveTasks().first;
+      expect(active.map((row) => row.task.id).toList(), ['task_doing']);
+      expect(active.first.projectName, 'Active Project');
+    },
+  );
+
+  test(
+    'enqueueOutbox returns operations in FIFO order and clears cleanly',
+    () async {
+      final now = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.enqueueOutbox(
+        entityType: 'tasks',
+        entityId: 'task_1',
+        operation: 'create',
+        payloadJson: '{"title":"First"}',
+        createdAt: now,
+      );
+      await database.enqueueOutbox(
+        entityType: 'tasks',
+        entityId: 'task_1',
+        operation: 'update',
+        payloadJson: '{"title":"Updated"}',
+        expectedVersion: 1,
+        createdAt: now.add(const Duration(seconds: 1)),
+      );
+
+      final queued = await database.listPendingOutbox();
+      expect(queued.map((op) => op.operation).toList(), ['create', 'update']);
+      expect(
+        await database.hasPendingOutboxForEntity('tasks', 'task_1'),
+        isTrue,
+      );
+
+      await database.upsertProject(
+        id: 'proj_1',
+        name: 'Sample',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        syncState: SyncState.synced,
+      );
+      await database.clearAllUserData();
+
+      expect(await database.listPendingOutbox(), isEmpty);
+      expect(
+        await database.watchProjects(includeArchived: true).first,
+        isEmpty,
+      );
+    },
+  );
+}
