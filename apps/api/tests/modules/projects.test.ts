@@ -576,4 +576,53 @@ describe('ProjectsService', () => {
 		await Promise.resolve()
 		expect(members[0]?.version).toBe(2)
 	})
+
+	it('acquires FOR UPDATE on projects before FOR SHARE on project_members to prevent lock-upgrade deadlocks', async () => {
+		const lockOrder: Array<{ strength: string; ofTables: number }> = []
+		const recordLock = (strength: string, config?: { of?: unknown }) => {
+			const ofValue = config?.of
+			lockOrder.push({ strength, ofTables: Array.isArray(ofValue) ? ofValue.length : ofValue ? 1 : 0 })
+		}
+		const baseRows = [
+			{
+				...baseRow,
+				projectId: baseRow.id,
+				userId: 'user-1',
+				role: 'owner' as const,
+			},
+		]
+		const fakeTx = {
+			select: () => ({
+				from: () => ({
+					innerJoin: () => ({
+						where: () => ({
+							limit: () => ({
+								for: async (strength: string, config?: { of?: unknown }) => {
+									recordLock(strength, config)
+									return baseRows
+								},
+							}),
+						}),
+					}),
+				}),
+			}),
+			update: () => ({
+				set: () => ({
+					where: () => ({
+						returning: async () => [{ ...baseRow, version: 4, deletedAt: new Date() }],
+					}),
+				}),
+			}),
+		}
+		const fakeDb = {
+			transaction: async <Result>(callback: (transaction: unknown) => Promise<Result>) => callback(fakeTx),
+		} as unknown as Parameters<typeof ProjectsService.update>[0]
+
+		await ProjectsService.update(fakeDb, 'user-1', baseRow.id, { expected_version: 3, name: 'No deadlock' })
+		expect(lockOrder[0]?.strength).toBe('update')
+
+		lockOrder.length = 0
+		await ProjectsService.remove(fakeDb, 'user-1', baseRow.id, 3)
+		expect(lockOrder[0]?.strength).toBe('update')
+	})
 })

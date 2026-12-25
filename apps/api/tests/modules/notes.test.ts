@@ -3,6 +3,7 @@ import { createApp } from '../../src/app'
 import { NoteNotFoundError, NotesService, toNote } from '../../src/modules/notes/service'
 import { ProjectArchivedError, ProjectNotFoundError } from '../../src/modules/projects/access'
 import { ConflictError, UnprocessableError } from '../../src/utils/errors'
+import { decodeCursor, PinnedUpdatedIdCursorSchema } from '../../src/utils/pagination'
 import { baseActor, baseRow } from '../helpers'
 import { baseLinkRow, baseNoteRow, createNotesLinksFakeProvider } from '../notes-links-helpers'
 
@@ -100,6 +101,53 @@ describe('NotesService', () => {
 
 		const detail = await NotesService.getById(fake.db, 'user-1', baseNoteRow.id)
 		expect(detail.body_markdown).toBe(longBody)
+	})
+
+	it('preserves full microsecond timestamps in next_cursor without losing precision from Date.toISOString', async () => {
+		const microUpdated = '2026-12-21T11:30:00.123456Z'
+		const microPinned = '2026-12-22T08:00:00.654321Z'
+		const fakeRows = [
+			{
+				...baseNoteRow,
+				id: NOTE_ID_2,
+				bodyPreview: 'first',
+				pinnedAt: new Date(microPinned),
+				updatedAt: new Date(microUpdated),
+				pinnedAtCursor: microPinned,
+				updatedAtCursor: microUpdated,
+			},
+			{
+				...baseNoteRow,
+				id: NOTE_ID_3,
+				bodyPreview: 'second',
+				pinnedAt: null,
+				updatedAt: new Date('2026-12-20T00:00:00.000Z'),
+				pinnedAtCursor: null,
+				updatedAtCursor: '2026-12-20T00:00:00.000000Z',
+			},
+		]
+		const fakeDb = {
+			select: () => ({
+				from: () => ({
+					innerJoin: () => ({
+						innerJoin: () => ({
+							where: () => ({
+								orderBy: () => ({
+									limit: async () => fakeRows,
+								}),
+							}),
+						}),
+					}),
+				}),
+			}),
+		} as unknown as Parameters<typeof NotesService.listGlobal>[0]
+
+		const page = await NotesService.listGlobal(fakeDb, 'user-1', { limit: 1 })
+		expect(page.next_cursor).not.toBeNull()
+		const decoded = decodeCursor(page.next_cursor ?? '', PinnedUpdatedIdCursorSchema)
+		expect(decoded.pinned_at).toBe(microPinned)
+		expect(decoded.updated_at).toBe(microUpdated)
+		expect(page.items[0]?.updated_at).toBe('2026-12-21T11:30:00.123Z')
 	})
 
 	it('enforces archived project read-only on note mutations and move while keeping foreign 404', async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { z } from 'zod'
 import { UnprocessableError } from '../../src/utils/errors'
 import {
+	CursorTimestampSchema,
 	DEFAULT_PAGE_LIMIT,
 	decodeCursor,
 	encodeCursor,
@@ -81,5 +82,10 @@ describe('pagination utility', () => {
 		expect(ResponseSchema.safeParse({ items: [{ id: 'a' }], next_cursor: null }).success).toBe(true)
 		expect(ResponseSchema.safeParse({ items: [{ id: 'a' }], next_cursor: 'abc' }).success).toBe(true)
 		expect(ResponseSchema.safeParse([{ id: 'a' }]).success).toBe(false)
+	})
+
+	it('rejects year 0000 timestamps while accepting 6-digit microsecond UTC timestamps', () => {
+		expect(CursorTimestampSchema.safeParse('0000-01-01T00:00:00.000Z').success).toBe(false)
+		expect(CursorTimestampSchema.safeParse('2026-12-21T11:30:00.123456Z').success).toBe(true)
 	})
 })

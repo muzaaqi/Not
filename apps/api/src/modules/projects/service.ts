@@ -8,6 +8,8 @@ import {
 	buildPinnedUpdatedIdCursorCondition,
 	decodeCursor,
 	encodeCursor,
+	formatNullablePgTimestampCursorSql,
+	formatPgTimestampCursorSql,
 	PinnedUpdatedIdCursorSchema,
 	resolvePageLimit,
 	slicePage,
@@ -139,7 +141,11 @@ export const ProjectsService = {
 			conditions.push(buildProjectCursorCondition(options.cursor))
 		}
 		const rows = await db
-			.select(projectSelect)
+			.select({
+				...projectSelect,
+				pinnedAtCursor: formatNullablePgTimestampCursorSql(projects.pinnedAt),
+				updatedAtCursor: formatPgTimestampCursorSql(projects.updatedAt),
+			})
 			.from(projects)
 			.innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
 			.where(and(...conditions))
@@ -150,15 +156,18 @@ export const ProjectsService = {
 				desc(projects.id),
 			)
 			.limit(limit + 1)
-		const mapped = rows.map(toProject)
-		return slicePage(mapped, limit, (lastProject) =>
+		const page = slicePage(rows, limit, (lastProject) =>
 			encodeCursor({
-				is_inbox: lastProject.is_inbox,
-				pinned_at: lastProject.pinned_at,
-				updated_at: lastProject.updated_at,
+				is_inbox: lastProject.isInbox,
+				pinned_at: lastProject.pinnedAtCursor ?? lastProject.pinnedAt?.toISOString() ?? null,
+				updated_at: lastProject.updatedAtCursor ?? lastProject.updatedAt.toISOString(),
 				id: lastProject.id,
 			}),
 		)
+		return {
+			items: page.items.map(toProject),
+			next_cursor: page.next_cursor,
+		}
 	},
 
 	getById: async (db: Db, userId: string, projectId: string): Promise<Project> => {
@@ -212,8 +221,8 @@ export const ProjectsService = {
 	update: async (db: Db, userId: string, projectId: string, body: UpdateProjectBody): Promise<Project> => {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
-			await assertProjectMember(transaction, userId, projectId, { lock: 'share' })
 			const existing = await requireMemberProject(transaction, userId, projectId, { lock: 'update' })
+			await assertProjectMember(transaction, userId, projectId, { lock: 'share' })
 			if (existing.archivedAt !== null && body.archived !== false) {
 				throw new ProjectArchivedError()
 			}
@@ -260,8 +269,8 @@ export const ProjectsService = {
 	): Promise<DeletedProject> => {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
-			await assertProjectMember(transaction, userId, projectId, { lock: 'share' })
 			const existing = await requireMemberProject(transaction, userId, projectId, { lock: 'update' })
+			await assertProjectMember(transaction, userId, projectId, { lock: 'share' })
 			if (existing.isInbox) {
 				throw new ConflictError('Cannot delete the General project')
 			}

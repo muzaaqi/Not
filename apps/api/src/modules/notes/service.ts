@@ -7,6 +7,8 @@ import {
 	buildPinnedUpdatedIdCursorCondition,
 	decodeCursor,
 	encodeCursor,
+	formatNullablePgTimestampCursorSql,
+	formatPgTimestampCursorSql,
 	PinnedUpdatedIdCursorSchema,
 	resolvePageLimit,
 	slicePage,
@@ -44,7 +46,11 @@ type NoteBaseWireRow = Pick<
 >
 
 type NoteWireRow = NoteBaseWireRow & Pick<typeof notes.$inferSelect, 'bodyMarkdown'>
-type NoteSummaryWireRow = NoteBaseWireRow & { bodyPreview: string }
+type NoteSummaryWireRow = NoteBaseWireRow & {
+	bodyPreview: string
+	pinnedAtCursor?: string | null
+	updatedAtCursor?: string
+}
 
 const noteBaseSelect = {
 	id: notes.id,
@@ -66,6 +72,8 @@ const noteSelect = {
 const noteSummarySelect = {
 	...noteBaseSelect,
 	bodyPreview: sql<string>`left(${notes.bodyMarkdown}, ${NOTE_BODY_PREVIEW_LENGTH})`,
+	pinnedAtCursor: formatNullablePgTimestampCursorSql(notes.pinnedAt),
+	updatedAtCursor: formatPgTimestampCursorSql(notes.updatedAt),
 }
 
 export function toNote(row: NoteWireRow): Note {
@@ -98,12 +106,21 @@ function toNoteSummary(row: NoteSummaryWireRow): NoteSummary {
 	}
 }
 
-function encodeNoteCursor(note: NoteSummary): string {
+function encodeNoteCursor(note: NoteSummaryWireRow): string {
 	return encodeCursor({
-		pinned_at: note.pinned_at,
-		updated_at: note.updated_at,
+		pinned_at:
+			note.pinnedAtCursor !== undefined ? note.pinnedAtCursor : (note.pinnedAt?.toISOString() ?? null),
+		updated_at: note.updatedAtCursor ?? note.updatedAt.toISOString(),
 		id: note.id,
 	})
+}
+
+function paginateNoteSummaries(rows: NoteSummaryWireRow[], limit: number): PaginatedNoteSummaries {
+	const page = slicePage(rows, limit, encodeNoteCursor)
+	return {
+		items: page.items.map(toNoteSummary),
+		next_cursor: page.next_cursor,
+	}
 }
 
 function buildNoteCursorCondition(rawCursor: string): SQL {
@@ -202,7 +219,7 @@ export const NotesService = {
 			.where(and(...conditions))
 			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
 			.limit(limit + 1)
-		return slicePage(rows.map(toNoteSummary), limit, encodeNoteCursor)
+		return paginateNoteSummaries(rows, limit)
 	},
 
 	createInProject: async (
@@ -239,7 +256,7 @@ export const NotesService = {
 			.where(and(...conditions))
 			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
 			.limit(limit + 1)
-		return slicePage(rows.map(toNoteSummary), limit, encodeNoteCursor)
+		return paginateNoteSummaries(rows, limit)
 	},
 
 	listByProject: async (
@@ -260,7 +277,7 @@ export const NotesService = {
 			.where(and(...conditions))
 			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt), desc(notes.id))
 			.limit(limit + 1)
-		return slicePage(rows.map(toNoteSummary), limit, encodeNoteCursor)
+		return paginateNoteSummaries(rows, limit)
 	},
 
 	getById: async (db: Db, userId: string, noteId: string): Promise<Note> => {

@@ -16,9 +16,23 @@ export const PaginationQuerySchema = z.object({
 	cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
 })
 
+export const CursorTimestampSchema = z.iso
+	.datetime()
+	.refine((value) => !value.startsWith('0000-'), { message: 'Invalid cursor timestamp' })
+
+export function formatPgTimestampCursorSql(column: PgColumn) {
+	return sql<string>`to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
+}
+
+export function formatNullablePgTimestampCursorSql(column: PgColumn) {
+	return sql<
+		string | null
+	>`CASE WHEN ${column} IS NULL THEN NULL ELSE to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') END`
+}
+
 export const PinnedUpdatedIdCursorSchema = z.object({
-	pinned_at: z.iso.datetime().nullable(),
-	updated_at: z.iso.datetime(),
+	pinned_at: CursorTimestampSchema.nullable(),
+	updated_at: CursorTimestampSchema,
 	id: z.uuid(),
 })
 

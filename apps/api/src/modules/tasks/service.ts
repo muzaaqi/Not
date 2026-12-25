@@ -4,7 +4,14 @@ import type { Db } from '../../db/client'
 import { projectMembers, projects, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError, MAX_PG_INT, UnprocessableError } from '../../utils/errors'
-import { decodeCursor, encodeCursor, resolvePageLimit, slicePage } from '../../utils/pagination'
+import {
+	CursorTimestampSchema,
+	decodeCursor,
+	encodeCursor,
+	formatPgTimestampCursorSql,
+	resolvePageLimit,
+	slicePage,
+} from '../../utils/pagination'
 import { LinksService } from '../links/service'
 import { assertProjectMember } from '../projects/access'
 import type {
@@ -46,13 +53,13 @@ type TaskWireRow = Pick<
 >
 
 const TaskPositionCursorSchema = z.object({
-	position: z.number().int(),
-	created_at: z.iso.datetime(),
+	position: z.number().int().min(0).max(MAX_PG_INT),
+	created_at: CursorTimestampSchema,
 	id: z.uuid(),
 })
 
 const ActiveTaskCursorSchema = z.object({
-	updated_at: z.iso.datetime(),
+	updated_at: CursorTimestampSchema,
 	id: z.uuid(),
 })
 
@@ -121,10 +128,10 @@ function buildActiveTaskCursorCondition(rawCursor: string): SQL {
 	) as SQL
 }
 
-function encodeTaskPositionCursor(task: Task): string {
+function encodeTaskPositionCursor(task: TaskWireRow & { createdAtCursor?: string }): string {
 	return encodeCursor({
 		position: task.position,
-		created_at: task.created_at,
+		created_at: task.createdAtCursor ?? task.createdAt.toISOString(),
 		id: task.id,
 	})
 }
@@ -217,12 +224,19 @@ export const TasksService = {
 			conditions.push(buildTaskPositionCursorCondition(options.cursor))
 		}
 		const rows = await db
-			.select(taskSelect)
+			.select({
+				...taskSelect,
+				createdAtCursor: formatPgTimestampCursorSql(tasks.createdAt),
+			})
 			.from(tasks)
 			.where(and(...conditions))
 			.orderBy(asc(tasks.position), asc(tasks.createdAt), asc(tasks.id))
 			.limit(limit + 1)
-		return slicePage(rows.map(toTask), limit, encodeTaskPositionCursor)
+		const page = slicePage(rows, limit, encodeTaskPositionCursor)
+		return {
+			items: page.items.map(toTask),
+			next_cursor: page.next_cursor,
+		}
 	},
 
 	list: async (
@@ -252,12 +266,19 @@ export const TasksService = {
 			conditions.push(buildTaskPositionCursorCondition(filters.cursor))
 		}
 		const rows = await db
-			.select(taskSelect)
+			.select({
+				...taskSelect,
+				createdAtCursor: formatPgTimestampCursorSql(tasks.createdAt),
+			})
 			.from(tasks)
 			.where(and(...conditions))
 			.orderBy(asc(tasks.position), asc(tasks.createdAt), asc(tasks.id))
 			.limit(limit + 1)
-		return slicePage(rows.map(toTask), limit, encodeTaskPositionCursor)
+		const page = slicePage(rows, limit, encodeTaskPositionCursor)
+		return {
+			items: page.items.map(toTask),
+			next_cursor: page.next_cursor,
+		}
 	},
 
 	listActive: async (
@@ -278,19 +299,26 @@ export const TasksService = {
 			conditions.push(buildActiveTaskCursorCondition(options.cursor))
 		}
 		const rows = await db
-			.select(activeTaskSelect)
+			.select({
+				...activeTaskSelect,
+				updatedAtCursor: formatPgTimestampCursorSql(tasks.updatedAt),
+			})
 			.from(tasks)
 			.innerJoin(projectMembers, eq(projectMembers.projectId, tasks.projectId))
 			.innerJoin(projects, eq(projects.id, tasks.projectId))
 			.where(and(...conditions))
 			.orderBy(desc(tasks.updatedAt), desc(tasks.id))
 			.limit(limit + 1)
-		return slicePage(rows.map(toActiveTask), limit, (lastTask) =>
+		const page = slicePage(rows, limit, (lastTask) =>
 			encodeCursor({
-				updated_at: lastTask.updated_at,
+				updated_at: lastTask.updatedAtCursor ?? lastTask.updatedAt.toISOString(),
 				id: lastTask.id,
 			}),
 		)
+		return {
+			items: page.items.map(toActiveTask),
+			next_cursor: page.next_cursor,
+		}
 	},
 
 	getById: async (db: Db, userId: string, taskId: string): Promise<Task> => {

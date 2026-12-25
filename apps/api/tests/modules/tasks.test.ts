@@ -3,6 +3,7 @@ import { createApp } from '../../src/app'
 import { ProjectArchivedError, ProjectNotFoundError } from '../../src/modules/projects/access'
 import { POSITION_STEP, TaskNotFoundError, TasksService, toTask } from '../../src/modules/tasks/service'
 import { ConflictError, MAX_PG_INT, UnprocessableError } from '../../src/utils/errors'
+import { encodeCursor } from '../../src/utils/pagination'
 import {
 	baseActor,
 	baseRow,
@@ -76,6 +77,22 @@ describe('TasksService CRUD', () => {
 
 		await expect(
 			TasksService.list(db, 'user-1', baseRow.id, { cursor: 'bad-cursor' }),
+		).rejects.toBeInstanceOf(UnprocessableError)
+		const overflowCursor = encodeCursor({
+			position: MAX_PG_INT + 1,
+			created_at: '2026-12-20T10:00:00.000Z',
+			id: baseTaskRow.id,
+		})
+		await expect(
+			TasksService.list(db, 'user-1', baseRow.id, { cursor: overflowCursor }),
+		).rejects.toBeInstanceOf(UnprocessableError)
+		const zeroYearCursor = encodeCursor({
+			position: 1024,
+			created_at: '0000-01-01T00:00:00.000Z',
+			id: baseTaskRow.id,
+		})
+		await expect(
+			TasksService.list(db, 'user-1', baseRow.id, { cursor: zeroYearCursor }),
 		).rejects.toBeInstanceOf(UnprocessableError)
 
 		const withSubtasks = await TasksService.list(db, 'user-1', baseRow.id, { includeSubtasks: true })
