@@ -1,4 +1,5 @@
 import { z } from 'zod'
+export { ErrorResponseSchema } from '../../utils/errors'
 
 export const ProjectSchema = z.object({
 	id: z.uuid(),
@@ -21,10 +22,6 @@ export const ProjectParamsSchema = z.object({
 export const CreateProjectBodySchema = z.object({
 	name: z.string().trim().min(1).max(120),
 	icon: z.string().trim().min(1).max(32).nullable().optional(),
-})
-
-export const ErrorResponseSchema = z.object({
-	error: z.string(),
 })
 
 export type Project = z.infer<typeof ProjectSchema>

@@ -1,6 +1,8 @@
-import type { Db } from '../db/client'
+import type { Db, DbProvider } from '../db/client'
+import { withDb } from '../db/with-db'
 import { createAuth } from '../utils/auth'
 import type { AuthConfig } from '../utils/env'
+import { HttpError } from '../utils/errors'
 
 export type ActorContext = {
 	userId: string
@@ -15,16 +17,6 @@ export type AuthProviderOptions = {
 	corsOrigins?: string[]
 	getCorsOrigins?: () => string[]
 	resolveActorOverride?: (db: Db, headers: Headers) => Promise<ActorContext | null>
-}
-
-export class HttpError extends Error {
-	readonly status: number
-
-	constructor(status: number, message: string, name: string) {
-		super(message)
-		this.status = status
-		this.name = name
-	}
 }
 
 export class UnauthorizedError extends HttpError {
@@ -49,4 +41,28 @@ export async function resolveActor(
 		apiKeyId: null,
 		label: null,
 	}
+}
+
+export async function withAuthenticatedDb<Result>(
+	acquireDb: DbProvider,
+	headers: Headers,
+	options: AuthProviderOptions,
+	work: (db: Db, actor: ActorContext) => Promise<Result>,
+): Promise<Result> {
+	const resolveActorOverride = options.resolveActorOverride
+	if (resolveActorOverride) {
+		return withDb(acquireDb, async (db) => {
+			const actor = await resolveActorOverride(db, headers)
+			if (!actor) throw new UnauthorizedError()
+			return work(db, actor)
+		})
+	}
+	const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
+	if (!authConfig) throw new UnauthorizedError()
+	const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
+	return withDb(acquireDb, async (db) => {
+		const actor = await resolveActor(db, headers, authConfig, trustedOrigins)
+		if (!actor) throw new UnauthorizedError()
+		return work(db, actor)
+	})
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../src/app'
 import type { Db, DbProvider } from '../src/db/client'
+import { ConflictError } from '../src/utils/errors'
 import { baseActor, fakeProvider } from './helpers'
 
 const dummyAuthConfig = {
@@ -108,6 +109,20 @@ describe('app', () => {
 		expect(await serverErrorResponse.json()).toEqual({ error: 'Internal server error' })
 		expect(counters).toEqual({ acquired: 1, released: 1 })
 		expectSecurityHeaders(serverErrorResponse.headers)
+	})
+
+	it('returns 409 with ConflictError message and security headers', async () => {
+		const { provider, counters } = fakeProvider()
+		const app = createApp(provider, {
+			resolveActorOverride: async () => {
+				throw new ConflictError('Version conflict')
+			},
+		})
+		const response = await app.handle(new Request('http://localhost/projects'))
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ error: 'Version conflict' })
+		expect(counters).toEqual({ acquired: 1, released: 1 })
+		expectSecurityHeaders(response.headers)
 	})
 
 	it('sets security headers and enforces exact CORS origins on OPTIONS preflight', async () => {
