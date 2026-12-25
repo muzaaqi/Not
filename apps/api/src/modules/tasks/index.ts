@@ -1,7 +1,7 @@
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
+import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
 import {
 	CreateTaskBodySchema,
 	DeletedTaskSchema,
@@ -19,9 +19,6 @@ import {
 	UpdateTaskBodySchema,
 } from './model'
 import { TasksService } from './service'
-
-const TASKS_READ = [{ resource: 'tasks' as const, action: 'read' as const }]
-const TASKS_WRITE = [{ resource: 'tasks' as const, action: 'write' as const }]
 
 export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions = {}) =>
 	new Elysia()
@@ -52,7 +49,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							cursor: query.cursor,
 							limit: query.limit,
 						}),
-					{ permissions: TASKS_READ },
+					{ permissions: PERMISSIONS.tasksRead },
 				),
 		)
 		.get(
@@ -77,7 +74,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							cursor: query.cursor,
 							limit: query.limit,
 						}),
-					{ permissions: TASKS_READ },
+					{ permissions: PERMISSIONS.tasksRead },
 				),
 		)
 		.post(
@@ -105,7 +102,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						set.status = 201
 						return task
 					},
-					{ permissions: TASKS_WRITE },
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.post(
@@ -129,7 +126,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => TasksService.reorder(db, actor.userId, params.projectId, body),
-					{ permissions: TASKS_WRITE },
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.get(
@@ -151,7 +148,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => TasksService.getById(db, actor.userId, params.taskId),
-					{ permissions: TASKS_READ },
+					{ permissions: PERMISSIONS.tasksRead },
 				),
 		)
 		.patch(
@@ -175,7 +172,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => TasksService.update(db, actor.userId, params.taskId, body),
-					{ permissions: TASKS_WRITE },
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.delete(
@@ -199,7 +196,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => TasksService.remove(db, actor.userId, params.taskId, query.expected_version),
-					{ permissions: TASKS_WRITE },
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.post(
@@ -223,7 +220,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => TasksService.move(db, actor.userId, params.taskId, body),
-					{ permissions: TASKS_WRITE },
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
 		.post(
@@ -250,6 +247,6 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						set.status = 201
 						return task
 					},
-					{ permissions: TASKS_WRITE },
+					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)

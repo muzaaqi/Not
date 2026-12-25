@@ -12,12 +12,13 @@ import { ProjectNotFoundError } from '../../src/modules/projects/access'
 import { TasksService } from '../../src/modules/tasks/service'
 import { baseActor, baseRow, baseTaskRow } from '../helpers'
 import { baseNoteRow } from '../notes-links-helpers'
+import { parseMcpBody, readAllAgent } from './helpers'
 
 async function callMcpTool(
 	db: Db,
 	actor: ActorContext,
 	toolName: string,
-	args: Record<string, unknown>,
+	toolArguments: Record<string, unknown>,
 	services?: McpToolServices,
 ) {
 	const handler = createMcpHandler(
@@ -42,19 +43,12 @@ async function callMcpTool(
 				jsonrpc: '2.0',
 				id: 1,
 				method: 'tools/call',
-				params: { name: toolName, arguments: args },
+				params: { name: toolName, arguments: toolArguments },
 			}),
 		}),
 	)
-	const text = await response.text()
-	const contentType = response.headers.get('content-type') ?? ''
-	const jsonText = contentType.includes('text/event-stream')
-		? (text
-				.split('\n')
-				.find((line) => line.startsWith('data: '))
-				?.slice(6) ?? '{}')
-		: text
-	return JSON.parse(jsonText).result as {
+	const body = await parseMcpBody(response)
+	return body.result as {
 		isError?: boolean
 		content: Array<{ type: string; text: string }>
 	}
@@ -134,13 +128,6 @@ function makeStubServices(overrides: Partial<McpToolServices> = {}): McpToolServ
 }
 
 const dummyDb = {} as unknown as Db
-const readAllAgent: ActorContext = {
-	userId: 'user-1',
-	kind: 'agent',
-	apiKeyId: 'key-1',
-	label: 'claude',
-	permissions: { projects: ['read'], tasks: ['read'], notes: ['read'] },
-}
 
 describe('MCP read tools', () => {
 	it('frames task and note content as untrusted data in server instructions', () => {
@@ -251,7 +238,7 @@ describe('MCP read tools', () => {
 		expect(emojiPayload.note.body_markdown).toHaveLength(MAX_MCP_NOTE_BODY_CHARS - 1)
 	})
 
-	it('documents dual and triple scope requirements in MCP tool descriptions', async () => {
+	it('documents numeric limits and required scopes in all 5 MCP tool descriptions', async () => {
 		const handler = createMcpHandler(
 			() => {
 				const server = new McpServer(
@@ -273,12 +260,9 @@ describe('MCP read tools', () => {
 				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
 			}),
 		)
-		const text = await response.text()
-		const jsonText = text
-			.split('\n')
-			.find((line) => line.startsWith('data: '))
-			?.slice(6)
-		const tools = (JSON.parse(jsonText ?? '{}').result?.tools ?? []) as Array<{
+		const body = await parseMcpBody(response)
+		const tools = ((body.result as { tools?: Array<{ name: string; description: string }> })?.tools ??
+			[]) as Array<{
 			name: string
 			description: string
 		}>
@@ -286,10 +270,118 @@ describe('MCP read tools', () => {
 		expect(byName.get_project_state).toContain('projects:read')
 		expect(byName.get_project_state).toContain('tasks:read')
 		expect(byName.get_project_state).toContain('notes:read')
+		expect(byName.get_project_state).toContain('15')
+		expect(byName.get_project_state).toContain('20')
+		expect(byName.get_project_state).toContain('10')
+		expect(byName.get_project_state).toContain('240')
+		expect(byName.list_projects).toContain('20')
+		expect(byName.list_projects).toContain('50')
+		expect(byName.list_tasks).toContain('20')
+		expect(byName.list_tasks).toContain('50')
+		expect(byName.list_tasks).toContain('240')
 		expect(byName.get_task).toContain('tasks:read')
 		expect(byName.get_task).toContain('notes:read')
+		expect(byName.get_task).toContain('50')
+		expect(byName.get_task).toContain('20')
+		expect(byName.get_task).toContain('240')
 		expect(byName.get_note).toContain('notes:read')
 		expect(byName.get_note).toContain('tasks:read')
+		expect(byName.get_note).toContain('24,000')
+		expect(byName.get_note).toContain('20')
+		expect(byName.get_note).toContain('240')
+	})
+
+	it('projects oversized task descriptions to UTF-16-safe previews outside get_task.task', async () => {
+		const oversizedDescription = `${'d'.repeat(239)}😀${'z'.repeat(9760)}`
+		const services = makeStubServices({
+			getBoardSnapshot: async () => ({
+				counts: { todo: 1, doing: 1, done: 0, open_subtasks: 1 },
+				in_progress: {
+					items: [makeWireTask({ status: 'doing', description: oversizedDescription })],
+					next_cursor: null,
+				},
+				next_tasks: {
+					items: [makeWireTask({ description: oversizedDescription })],
+					next_cursor: null,
+				},
+				open_subtasks: {
+					items: [makeWireTask({ parent_id: baseTaskRow.id, description: oversizedDescription })],
+					next_cursor: null,
+				},
+			}),
+			listTasks: async () => ({
+				items: [makeWireTask({ description: oversizedDescription })],
+				next_cursor: null,
+			}),
+			getTask: async () => makeWireTask({ description: oversizedDescription }),
+			listTasksForNote: async () => ({
+				items: [makeWireTask({ description: oversizedDescription })],
+				next_cursor: null,
+			}),
+		})
+
+		const statePayload = JSON.parse(
+			(await callMcpTool(dummyDb, readAllAgent, 'get_project_state', { project_id: baseRow.id }, services))
+				.content[0]?.text ?? '{}',
+		)
+		for (const item of [
+			...statePayload.in_progress,
+			...statePayload.next_tasks,
+			...statePayload.open_subtasks,
+		]) {
+			expect('description' in item).toBe(false)
+			expect(item.description_truncated).toBe(true)
+			expect(item.description_preview).toHaveLength(239)
+		}
+
+		const listPayload = JSON.parse(
+			(await callMcpTool(dummyDb, readAllAgent, 'list_tasks', { project_id: baseRow.id }, services))
+				.content[0]?.text ?? '{}',
+		)
+		expect('description' in listPayload.items[0]).toBe(false)
+		expect(listPayload.items[0].description_truncated).toBe(true)
+		expect(listPayload.items[0].description_preview).toHaveLength(239)
+
+		const taskPayload = JSON.parse(
+			(await callMcpTool(dummyDb, readAllAgent, 'get_task', { task_id: baseTaskRow.id }, services)).content[0]
+				?.text ?? '{}',
+		)
+		expect(taskPayload.task.description).toBe(oversizedDescription)
+		expect('description' in taskPayload.subtasks[0]).toBe(false)
+		expect(taskPayload.subtasks[0].description_truncated).toBe(true)
+
+		const notePayload = JSON.parse(
+			(await callMcpTool(dummyDb, readAllAgent, 'get_note', { note_id: baseNoteRow.id }, services)).content[0]
+				?.text ?? '{}',
+		)
+		expect('description' in notePayload.linked_tasks[0]).toBe(false)
+		expect(notePayload.linked_tasks[0].description_truncated).toBe(true)
+	})
+
+	it('returns sanitized Internal error for unexpected non-HttpError tool failures', async () => {
+		const originalConsoleError = console.error
+		let logged = false
+		console.error = () => {
+			logged = true
+		}
+		try {
+			const result = await callMcpTool(
+				dummyDb,
+				readAllAgent,
+				'get_project_state',
+				{ project_id: baseRow.id },
+				makeStubServices({
+					getProject: async () => {
+						throw new Error('Sensitive database password leak')
+					},
+				}),
+			)
+			expect(result.isError).toBe(true)
+			expect(result.content[0]?.text).toBe('Internal error')
+			expect(logged).toBe(true)
+		} finally {
+			console.error = originalConsoleError
+		}
 	})
 
 	it('returns task detail with subtasks, linked notes, and truncation flags from get_task', async () => {

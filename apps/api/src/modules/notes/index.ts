@@ -1,6 +1,6 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
+import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
 import {
 	CreateNoteBodySchema,
 	DeletedNoteSchema,
@@ -16,9 +16,6 @@ import {
 	UpdateNoteBodySchema,
 } from './model'
 import { NotesService } from './service'
-
-const NOTES_READ = [{ resource: 'notes' as const, action: 'read' as const }]
-const NOTES_WRITE = [{ resource: 'notes' as const, action: 'write' as const }]
 
 export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions = {}) =>
 	new Elysia()
@@ -45,7 +42,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							cursor: query.cursor,
 							limit: query.limit,
 						}),
-					{ permissions: NOTES_READ },
+					{ permissions: PERMISSIONS.notesRead },
 				),
 		)
 		.get(
@@ -72,7 +69,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							cursor: query.cursor,
 							limit: query.limit,
 						}),
-					{ permissions: NOTES_READ },
+					{ permissions: PERMISSIONS.notesRead },
 				),
 		)
 		.post(
@@ -100,7 +97,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						set.status = 201
 						return note
 					},
-					{ permissions: NOTES_WRITE },
+					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)
 		.get(
@@ -122,7 +119,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => NotesService.getById(db, actor.userId, params.noteId),
-					{ permissions: NOTES_READ },
+					{ permissions: PERMISSIONS.notesRead },
 				),
 		)
 		.patch(
@@ -146,7 +143,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => NotesService.update(db, actor.userId, params.noteId, body),
-					{ permissions: NOTES_WRITE },
+					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)
 		.delete(
@@ -170,7 +167,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => NotesService.remove(db, actor.userId, params.noteId, query.expected_version),
-					{ permissions: NOTES_WRITE },
+					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)
 		.post(
@@ -194,6 +191,6 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => NotesService.move(db, actor.userId, params.noteId, body),
-					{ permissions: NOTES_WRITE },
+					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)

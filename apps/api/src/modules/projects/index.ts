@@ -1,6 +1,6 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
+import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
 import {
 	CreateProjectBodySchema,
 	DeletedProjectSchema,
@@ -13,9 +13,6 @@ import {
 	UpdateProjectBodySchema,
 } from './model'
 import { ProjectsService } from './service'
-
-const PROJECTS_READ = [{ resource: 'projects' as const, action: 'read' as const }]
-const PROJECTS_WRITE = [{ resource: 'projects' as const, action: 'write' as const }]
 
 export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptions = {}) =>
 	new Elysia({ prefix: '/projects' })
@@ -42,7 +39,7 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 							cursor: query.cursor,
 							limit: query.limit,
 						}),
-					{ permissions: PROJECTS_READ },
+					{ permissions: PERMISSIONS.projectsRead },
 				),
 		)
 		.get(
@@ -64,7 +61,7 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					request.headers,
 					options,
 					(db, actor) => ProjectsService.getById(db, actor.userId, params.projectId),
-					{ permissions: PROJECTS_READ },
+					{ permissions: PERMISSIONS.projectsRead },
 				),
 		)
 		.post(
@@ -89,7 +86,7 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 						set.status = 201
 						return project
 					},
-					{ permissions: PROJECTS_WRITE },
+					{ permissions: PERMISSIONS.projectsWrite },
 				),
 		)
 		.patch(
@@ -113,7 +110,7 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					request.headers,
 					options,
 					(db, actor) => ProjectsService.update(db, actor.userId, params.projectId, body),
-					{ permissions: PROJECTS_WRITE },
+					{ permissions: PERMISSIONS.projectsWrite },
 				),
 		)
 		.delete(
@@ -137,6 +134,6 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					request.headers,
 					options,
 					(db, actor) => ProjectsService.remove(db, actor.userId, params.projectId, query.expected_version),
-					{ permissions: PROJECTS_WRITE },
+					{ permissions: PERMISSIONS.projectsWrite },
 				),
 		)

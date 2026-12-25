@@ -1,6 +1,6 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
+import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
 import { PaginationQuerySchema } from '../../utils/pagination'
 import { CreateNoteBodySchema, NoteParamsSchema, PaginatedNoteSummariesSchema } from '../notes/model'
 import { PaginatedTasksSchema, TaskParamsSchema } from '../tasks/model'
@@ -14,15 +14,6 @@ import {
 	TaskNoteLinkSchema,
 } from './model'
 import { LinksService } from './service'
-
-const LINKS_READ = [
-	{ resource: 'tasks' as const, action: 'read' as const },
-	{ resource: 'notes' as const, action: 'read' as const },
-]
-const LINKS_WRITE = [
-	{ resource: 'tasks' as const, action: 'write' as const },
-	{ resource: 'notes' as const, action: 'write' as const },
-]
 
 export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions = {}) =>
 	new Elysia()
@@ -50,7 +41,7 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							cursor: query.cursor,
 							limit: query.limit,
 						}),
-					{ permissions: LINKS_READ },
+					{ permissions: PERMISSIONS.linksRead },
 				),
 		)
 		.post(
@@ -78,7 +69,7 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						set.status = 201
 						return result
 					},
-					{ permissions: LINKS_WRITE },
+					{ permissions: PERMISSIONS.linksWrite },
 				),
 		)
 		.get(
@@ -105,7 +96,7 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							cursor: query.cursor,
 							limit: query.limit,
 						}),
-					{ permissions: LINKS_READ },
+					{ permissions: PERMISSIONS.linksRead },
 				),
 		)
 		.post(
@@ -132,7 +123,7 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						set.status = 201
 						return link
 					},
-					{ permissions: LINKS_WRITE },
+					{ permissions: PERMISSIONS.linksWrite },
 				),
 		)
 		.delete(
@@ -156,6 +147,6 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					(db, actor) => LinksService.remove(db, actor.userId, params.linkId, query.expected_version),
-					{ permissions: LINKS_WRITE },
+					{ permissions: PERMISSIONS.linksWrite },
 				),
 		)

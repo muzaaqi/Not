@@ -154,11 +154,6 @@ export const taskQueries = {
 		return queryTasksInProject(db, projectId, filters)
 	},
 
-	countByStatus: async (db: Db, userId: string, projectId: string): Promise<TaskStatusCounts> => {
-		await assertProjectMember(db, userId, projectId)
-		return queryStatusCountsInProject(db, projectId)
-	},
-
 	getProjectBoardSnapshot: async (
 		db: Db,
 		userId: string,
@@ -176,7 +171,6 @@ export const taskQueries = {
 			limit: limits.nextTasksLimit,
 		})
 		const openSubtasks = await queryTasksInProject(db, projectId, {
-			includeSubtasks: true,
 			onlySubtasks: true,
 			excludeStatus: 'done',
 			limit: limits.openSubtasksLimit,
