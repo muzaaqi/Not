@@ -65,6 +65,21 @@ run = "bun run --cwd apps/desktop typecheck"
 description = "Type-check the shared @not/ui package"
 run = "bun run --cwd packages/ui typecheck"
 
+[tasks."mobile:api-gen"]
+description = "Generate the Dart API client from packages/api-spec/openapi.json"
+run = "dart run swagger_parser"
+dir = "packages/api-client-dart"
+
+[tasks."dart-client:analyze"]
+description = "Run Dart static analysis on packages/api-client-dart"
+run = "dart analyze"
+dir = "packages/api-client-dart"
+
+[tasks."dart-client:test"]
+description = "Run smoke tests for packages/api-client-dart"
+run = "dart test"
+dir = "packages/api-client-dart"
+
 [tasks."mobile:analyze"]
 description = "Run Flutter static analysis"
 run = "flutter analyze"
@@ -90,9 +105,9 @@ depends = ["api:test"]
 run = "echo 'tests passed'"
 
 [tasks.gen]
-description = "Regenerate the OpenAPI spec (Dart client generation is added with apps/mobile)"
-depends = ["api:spec"]
-run = "echo 'spec generated'"
+description = "Regenerate the OpenAPI spec and Dart API client"
+depends = ["api:spec", "mobile:api-gen"]
+run = "echo 'spec and Dart client generated'"
 
 [tasks.check]
 description = "Everything CI checks, locally"

@@ -1,0 +1,15 @@
+name: not_api_client
+description: Generated Dart API client for Not
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  dio: ^5.11.1
+
+dev_dependencies:
+  lints: ^6.0.0
+  swagger_parser: ^2.4.0
+  test: ^1.25.0

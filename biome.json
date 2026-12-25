@@ -9,6 +9,7 @@
 			"!apps/api/drizzle",
 			"!apps/desktop/src-tauri",
 			"!apps/mobile",
+			"!packages/api-client-dart",
 			"!docs/tools",
 			"!**/src/routeTree.gen.ts",
 			"!packages/api-spec/openapi.json",
