@@ -104,6 +104,7 @@ apps/mobile/
 ### Task 1: `lucide_icons_flutter`, Bundled Offline Fonts, and Theme Layer (`lib/core/theme/`)
 
 **Files:**
+
 - Modify: `apps/mobile/pubspec.yaml`
 - Create: `apps/mobile/assets/fonts/*.ttf` (6 official Google Fonts static `.ttf` files)
 - Create: `apps/mobile/lib/core/theme/not_tokens.dart`
@@ -114,6 +115,7 @@ apps/mobile/
 - Test: `apps/mobile/test/core/theme/not_theme_test.dart`
 
 **Interfaces:**
+
 - Produces:
   - `abstract final class NotSpacing` (`xs = 4`, `sm = 8`, `md = 12`, `lg = 16`, `xl = 24`, `xxl = 32`), `NotRadius` (`sm = 8`, `md = 12`, `base = 14`, `card = 24`, `pill = 999`), `NotSizes` (`minTouchTarget = 48`, `floatingNavHeight = 64`, `detachedAddSize = 56`), `NotDuration` (`fast = 150ms`, `normal = 220ms`, `toast = 5s`)
   - `@immutable class NotColors extends ThemeExtension<NotColors>` (`primarySoft`, `primarySoftForeground`, `tile1`, `tile2`, `tile3`, `tileForeground`, `success`, `successForeground`, `successSoft`, `successSoftForeground`, `warning`, `warningForeground`, `warningSoft`, `warningSoftForeground`, `agent`, `agentForeground`, `agentSoft`, `agentSoftForeground`)
@@ -124,6 +126,7 @@ apps/mobile/
 - [ ] **Step 1: Add `lucide_icons_flutter` via Flutter CLI and bundle static font files**
 
 Run inside `apps/mobile`:
+
 ```powershell
 flutter pub add lucide_icons_flutter
 ```
@@ -132,6 +135,7 @@ Download the 6 official static `.ttf` weights (`PlayfairDisplay-SemiBold.ttf`, `
 - [ ] **Step 2: Write the failing test `apps/mobile/test/core/theme/not_theme_test.dart`**
 
 Assert:
+
 - `NotTheme.light()` and `NotTheme.dark()` both attach `NotColors` `ThemeExtension` and verify exact `DESIGN.md` primary colors (`Color(0xFF3A5A8C)` light, `Color(0xFFC8D3EA)` dark) and agent colors (`Color(0xFF207070)` light, `Color(0xFF65D2D2)` dark).
 - `textTheme.headlineMedium?.fontFamily == 'PlayfairDisplay'` and `textTheme.bodyMedium?.fontFamily == 'NotoSans'`.
 - `NotColors.lerp(NotColors.light, NotColors.dark, 0.5)` returns a valid interpolated `NotColors`.
@@ -163,6 +167,7 @@ git commit -m "feat(mobile): add bundled fonts, lucide icons, and DESIGN.md Ligh
 ### Task 2: Action and Surface Primitives (`NotButton`, `NotCard`, `NotBadge`, `NotProgressBar`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/core/widgets/not_button.dart`
 - Create: `apps/mobile/lib/core/widgets/not_card.dart`
 - Create: `apps/mobile/lib/core/widgets/not_badge.dart`
@@ -170,6 +175,7 @@ git commit -m "feat(mobile): add bundled fonts, lucide icons, and DESIGN.md Ligh
 - Test: `apps/mobile/test/core/widgets/not_primitives_test.dart`
 
 **Interfaces:**
+
 - Consumes: `lib/core/theme/theme.dart`, `lucide_icons_flutter`.
 - Produces:
   - `enum NotButtonVariant { primary, secondary, ghost, destructive, icon }`
@@ -182,6 +188,7 @@ git commit -m "feat(mobile): add bundled fonts, lucide icons, and DESIGN.md Ligh
 - [ ] **Step 1: Write the failing test `apps/mobile/test/core/widgets/not_primitives_test.dart`**
 
 Test:
+
 - All 5 `NotButtonVariant` render with height >= `48.0` dp; tapping fires `onPressed`; `isLoading: true` shows `CircularProgressIndicator` and ignores taps; `onPressed: null` disables taps; `NotButtonVariant.icon` renders `Semantics` with `semanticLabel` (Review Focus #4).
 - `NotCard` uses `Theme.of(context).colorScheme.surfaceContainerLow`, has `0` elevation, and fires `onTap` and `onLongPress`.
 - `NotBadge` renders both leading `Icon` and `Text` label across `todo`, `doing`, `done`, `agent`, and `neutral` variants.
@@ -213,6 +220,7 @@ git commit -m "feat(mobile): add NotButton, NotCard, NotBadge, and NotProgressBa
 ### Task 3: Input, Search, Filter, and Segmented Controls (`NotInput`, `NotSearchBar`, `NotFilterBar`, `NotSegmentedControl`)
 
 **Files:**
+
 - Modify: `apps/mobile/lib/core/strings/app_strings.dart` (add `searchHint`, `clearSearchLabel`, `navProjects`, `navActive`, `navNotes`, `quickAddLabel` if absent)
 - Create: `apps/mobile/lib/core/widgets/not_input.dart`
 - Create: `apps/mobile/lib/core/widgets/not_search_bar.dart`
@@ -221,6 +229,7 @@ git commit -m "feat(mobile): add NotButton, NotCard, NotBadge, and NotProgressBa
 - Test: `apps/mobile/test/core/widgets/not_controls_test.dart`
 
 **Interfaces:**
+
 - Consumes: `lib/core/theme/theme.dart`, `AppStrings`, `lucide_icons_flutter`.
 - Produces:
   - `class NotInput extends StatelessWidget` (`label`, `controller`, `hintText`, `helperText`, `errorText`, `maxLines`, `onChanged`, `onSubmitted`, `autofocus`, `textInputAction`)
@@ -231,6 +240,7 @@ git commit -m "feat(mobile): add NotButton, NotCard, NotBadge, and NotProgressBa
 - [ ] **Step 1: Write the failing test `apps/mobile/test/core/widgets/not_controls_test.dart`**
 
 Test:
+
 - `NotInput` renders visible `label` above the `TextField` (Review Focus #3), displays `errorText` when set, and forwards text changes.
 - `NotSearchBar` hides clear button when empty, shows clear button (`48 x 48` target) once text is typed, and clears controller + calls `onClear` when tapped.
 - `NotFilterBar` renders all options, marks selected chip with `Semantics(selected: true)` + check/bold cue, and calls `onSelected` on tap.
@@ -262,12 +272,14 @@ git commit -m "feat(mobile): add NotInput, NotSearchBar, NotFilterBar, and NotSe
 ### Task 4: Split Floating Navigation, Containerless Empty State, and Bottom Sheet (`NotFloatingNav`, `NotEmptyState`, `NotBottomSheet`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/core/widgets/not_floating_nav.dart`
 - Create: `apps/mobile/lib/core/widgets/not_empty_state.dart`
 - Create: `apps/mobile/lib/core/widgets/not_bottom_sheet.dart`
 - Test: `apps/mobile/test/core/widgets/not_navigation_and_overlays_test.dart`
 
 **Interfaces:**
+
 - Consumes: `lib/core/theme/theme.dart`, `NotButton`, `lucide_icons_flutter`.
 - Produces:
   - `class NotNavDestination` (`label`, `icon`) and `class NotFloatingNav extends StatelessWidget` (`destinations`, `selectedIndex`, `onSelect`, `onAddPressed`, `addSemanticLabel`)
@@ -277,6 +289,7 @@ git commit -m "feat(mobile): add NotInput, NotSearchBar, NotFilterBar, and NotSe
 - [ ] **Step 1: Write the failing test `apps/mobile/test/core/widgets/not_navigation_and_overlays_test.dart`**
 
 Test:
+
 - `NotFloatingNav`: renders 3 tabs (`Projects`, `Active`, `Notes`) with **icon above label** inside the floating pill and a **detached** circular `+` button (`>= 48 dp`, `Semantics(label: addSemanticLabel)`) beside the pill; tapping each tab fires `onSelect(index)`, tapping `+` fires `onAddPressed`; holds up at `360 px` with `1.3x` text scaling without overflow (Review Focus #1, #4).
 - `NotEmptyState`: renders centered icon above title, description, and CTA button directly on the scaffold background with **zero `NotCard` or bordered box wrapper** (Review Focus #3), and fires `onAction` when tapped.
 - `showNotBottomSheet`: opens modal sheet with drag handle, `PlayfairDisplay` title, child content, and keyboard `viewInsets.bottom` padding (Review Focus #5), and closes cleanly when popped.
@@ -307,11 +320,13 @@ git commit -m "feat(mobile): add split-pill NotFloatingNav, containerless NotEmp
 ### Task 5: Offline Sync Banner and Undo Toast (`NotOfflineBanner`, `NotUndoToast`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/core/widgets/not_offline_banner.dart`
 - Create: `apps/mobile/lib/core/widgets/not_undo_toast.dart`
 - Test: `apps/mobile/test/core/widgets/not_sync_feedback_test.dart`
 
 **Interfaces:**
+
 - Consumes: `lib/core/theme/theme.dart`, `AppStrings`, `SyncStatus`, `syncStatusProvider`, `syncEngineProvider`, `NotButton`.
 - Produces:
   - `class NotOfflineBanner extends StatelessWidget` (`status`, `onRetry`)
@@ -321,6 +336,7 @@ git commit -m "feat(mobile): add split-pill NotFloatingNav, containerless NotEmp
 - [ ] **Step 1: Write the failing test `apps/mobile/test/core/widgets/not_sync_feedback_test.dart`**
 
 Test:
+
 - `NotOfflineBanner`: renders nothing (`SizedBox.shrink`) when online with zero pending/failed/conflict items and `lastError == null`; shows offline icon + `AppStrings.offlineBanner` + pending count when `isOnline == false`; shows `AppStrings.retry` button and invokes `onRetry` when `failedCount > 0` or `lastError != null`; shows conflict message when `conflictCount > 0`.
 - `showNotUndoToast`: shows floating snackbar with message + `AppStrings.undo` action, invokes `onUndo` on tap, and defaults duration to 5 seconds.
 
@@ -350,21 +366,24 @@ git commit -m "feat(mobile): add NotOfflineBanner, NotSyncStatusBanner, and NotU
 ### Task 6: Barrel Exports and Cross-Mode / `1.3x` Resilience Gate
 
 **Files:**
+
 - Create: `apps/mobile/lib/core/widgets/widgets.dart`
 - Test: `apps/mobile/test/core/widgets/ui_kit_resilience_test.dart`
 
 **Interfaces:**
+
 - Consumes: All widgets from Tasks 2-5 and themes from Task 1.
 - Produces: Single import `package:not_mobile/core/widgets/widgets.dart` and `package:not_mobile/core/theme/theme.dart`.
 
 - [ ] **Step 1: Write the failing test `apps/mobile/test/core/widgets/ui_kit_resilience_test.dart`**
 
 Mount a showcase harness rendering every exported primitive (`NotButton`, `NotCard`, `NotBadge`, `NotProgressBar`, `NotInput`, `NotSearchBar`, `NotFilterBar`, `NotSegmentedControl`, `NotEmptyState`, `NotOfflineBanner`, `NotFloatingNav`) across **all 4 combinations**:
+
 - `NotTheme.light()` + `360 x 800` + `TextScaler.linear(1.3)`
 - `NotTheme.dark()` + `360 x 800` + `TextScaler.linear(1.3)`
 - `NotTheme.light()` + `disableAnimations: true`
 - `NotTheme.dark()` + `disableAnimations: true`
-Assert zero `FlutterError` layout overflows (`RenderFlex overflowed`) and clean pump/settle (Review Focus #1, #5).
+  Assert zero `FlutterError` layout overflows (`RenderFlex overflowed`) and clean pump/settle (Review Focus #1, #5).
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -378,6 +397,7 @@ Export all 13 widget files cleanly in alphabetical order.
 - [ ] **Step 4: Run full mobile quality gates**
 
 Run from repo root / `apps/mobile`:
+
 ```powershell
 Push-Location apps/mobile
 dart format --set-exit-if-changed lib test

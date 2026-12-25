@@ -355,12 +355,12 @@ this before release.
 
 ## 6. Components (v0.1 list)
 
-| Component         | Notes                                                                        |
-| ----------------- | ---------------------------------------------------------------------------- |
-| Tile              | Bento surface using `tile-1..3`, `tile-foreground`; hero tile uses `primary` |
-| Card              | `card` surface, 24 px radius, no shadow                                      |
-| Chip              | `*-soft` background with `*-soft-foreground` text                            |
-| Button            | primary, secondary, ghost, destructive; 48 dp minimum height                 |
+| Component         | Notes                                                                           |
+| ----------------- | ------------------------------------------------------------------------------- |
+| Tile              | Bento surface using `tile-1..3`, `tile-foreground`; hero tile uses `primary`    |
+| Card              | `card` surface, 24 px radius, no shadow                                         |
+| Chip              | `*-soft` background with `*-soft-foreground` text                               |
+| Button            | primary, secondary, ghost, destructive; 48 dp minimum height                    |
 | Bottom nav        | floating pill with 3 tabs (icon + label below); active item uses `primary-soft` |
 | Add button        | circular, `primary`, detached beside the nav pill (8-12 px gap)                 |
 | Board card        | title, subtask progress, linked-note count, agent badge; compact variant        |
@@ -368,9 +368,9 @@ this before release.
 | Search and filter | search bar plus filter chip row on list screens (Active, Notes, Boards)         |
 | Undo toast        | 5 seconds, appears after delete, move and archive                               |
 | Empty state       | no container, centered H+V on background, icon above title, text, 1 next action |
-| Agent badge       | `agent-soft` chip with the agent name                                        |
-| Segmented control | Read / Edit / Source                                                         |
-| Progress bar      | `primary` fill on a muted track                                              |
+| Agent badge       | `agent-soft` chip with the agent name                                           |
+| Segmented control | Read / Edit / Source                                                            |
+| Progress bar      | `primary` fill on a muted track                                                 |
 
 ## 7. Motion and feedback
 

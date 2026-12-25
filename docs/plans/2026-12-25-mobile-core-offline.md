@@ -104,17 +104,20 @@ mise.toml                                                (modify: add mobile:gen
 ### Task 1: Dependencies, `mobile:gen` Task, and Centralized Strings
 
 **Files:**
+
 - Modify: `apps/mobile/pubspec.yaml` (via `flutter pub add` after pilot confirmation)
 - Modify: `mise.toml` (add `mobile:gen` task)
 - Create: `apps/mobile/lib/core/strings/app_strings.dart`
 - Test: `apps/mobile/test/core/strings/app_strings_test.dart`
 
 **Interfaces:**
+
 - Produces: `abstract final class AppStrings` with grouped `static const String` constants for auth, sync/offline banner, errors, projects, tasks, and notes; `mise run mobile:gen` command running `dart run build_runner build --delete-conflicting-outputs` inside `apps/mobile`.
 
 - [ ] **Step 1: Confirm new dependencies with pilot and install via official Flutter CLI**
 
 Run inside `apps/mobile`:
+
 ```powershell
 flutter pub add drift drift_flutter path_provider connectivity_plus uuid
 flutter pub add --dev drift_dev
@@ -169,11 +172,13 @@ git commit -m "chore(mobile): add offline-first deps, mobile:gen task, and centr
 ### Task 2: Secure Token Storage (`lib/core/storage/`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/core/storage/token_storage.dart`
 - Create: `apps/mobile/lib/core/storage/storage_providers.dart`
 - Test: `apps/mobile/test/core/storage/token_storage_test.dart`
 
 **Interfaces:**
+
 - Produces:
   - `abstract interface class TokenStorage { Future<String?> readToken(); Future<void> writeToken(String token); Future<void> clearToken(); }`
   - `class SecureTokenStorage implements TokenStorage` wrapping `FlutterSecureStorage` with key `'not_session_bearer_token'`
@@ -249,6 +254,7 @@ git commit -m "feat(mobile): add secure bearer token storage and provider"
 ### Task 3: API Error Mapping, Auth Interceptor, and `ApiClient` Wiring (`lib/core/api/`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/core/api/api_config.dart`
 - Create: `apps/mobile/lib/core/api/api_error.dart`
 - Create: `apps/mobile/lib/core/api/auth_interceptor.dart`
@@ -257,6 +263,7 @@ git commit -m "feat(mobile): add secure bearer token storage and provider"
 - Test: `apps/mobile/test/core/api/auth_interceptor_test.dart`
 
 **Interfaces:**
+
 - Consumes: `TokenStorage` (`tokenStorageProvider`), `ApiClient` from `package:not_api_client/not_api_client.dart`.
 - Produces:
   - `class ApiConfig { const ApiConfig({required this.baseUrl, this.googleServerClientId}); factory ApiConfig.fromEnvironment(); }`
@@ -267,6 +274,7 @@ git commit -m "feat(mobile): add secure bearer token storage and provider"
 - [ ] **Step 1: Write failing tests `api_error_test.dart` and `auth_interceptor_test.dart`**
 
 Cover:
+
 - `ApiError.fromDioException`: maps `401 -> UnauthorizedError`, `403 -> ForbiddenError`, `404 -> NotFoundError`, `409 -> ConflictError` (extracting server `message`), `422 -> ValidationError`, `429 -> RateLimitedError`, `500 -> ServerError`, `DioExceptionType.connectionError` / `connectionTimeout -> NetworkError`.
 - `AuthInterceptor`:
   - attaches `Authorization: Bearer tok_abc` when `TokenStorage.readToken()` returns `'tok_abc'`
@@ -300,12 +308,14 @@ git commit -m "feat(mobile): wire Dio, AuthInterceptor, ApiError mapping, and Ap
 ### Task 4: Offline-First SQLite Database with Drift (`lib/core/database/`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/core/database/tables.dart`
 - Create: `apps/mobile/lib/core/database/app_database.dart`
 - Create: `apps/mobile/lib/core/database/database_provider.dart`
 - Test: `apps/mobile/test/core/database/app_database_test.dart`
 
 **Interfaces:**
+
 - Produces:
   - Drift tables: `LocalProjects`, `LocalTasks`, `LocalNotes`, `LocalTaskNoteLinks`, `OutboxOperations`
   - `enum SyncState { synced, pending, conflict }` (stored as text)
@@ -315,6 +325,7 @@ git commit -m "feat(mobile): wire Dio, AuthInterceptor, ApiError mapping, and Ap
 - [ ] **Step 1: Write the failing test `apps/mobile/test/core/database/app_database_test.dart`**
 
 Using `AppDatabase(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true))`, assert:
+
 - `watchProjects(includeArchived: false)` orders `isInbox == true` first, then `pinnedAt DESC`, then `updatedAt DESC`, and excludes rows with `deletedAt != null` or `archivedAt != null`.
 - `watchActiveTasks()` returns only `status == 'doing'` tasks from active, non-archived, non-deleted projects.
 - `enqueueOutbox` + `listPendingOutbox()` returns entries in strict `id ASC` FIFO order.
@@ -346,6 +357,7 @@ git commit -m "feat(mobile): add Drift offline-first SQLite schema and outbox qu
 ### Task 5: Connectivity, Conflict Resolver, and Sync Engine (`lib/core/sync/`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/core/sync/connectivity_provider.dart`
 - Create: `apps/mobile/lib/core/sync/conflict_resolver.dart`
 - Create: `apps/mobile/lib/core/sync/sync_status.dart`
@@ -354,6 +366,7 @@ git commit -m "feat(mobile): add Drift offline-first SQLite schema and outbox qu
 - Test: `apps/mobile/test/core/sync/sync_engine_test.dart`
 
 **Interfaces:**
+
 - Consumes: `AppDatabase`, `ApiClient`, `ApiError`.
 - Produces:
   - `@Riverpod(keepAlive: true) Stream<bool> connectivityStatus(Ref ref)`
@@ -365,6 +378,7 @@ git commit -m "feat(mobile): add Drift offline-first SQLite schema and outbox qu
 - [ ] **Step 1: Write the failing test `apps/mobile/test/core/sync/sync_engine_test.dart`**
 
 Using in-memory `AppDatabase` + `MockApiClient`, test all five critical scenarios:
+
 - **FIFO push:** Two queued operations execute in order; successful ops update local `version` and `syncState = synced`, then remove the outbox row.
 - **Causal entity blocking (Review Focus #2):** When op #1 on task `T1` fails with `409 Conflict`, op #2 on `T1` is skipped while op #3 on project `P1` still succeeds.
 - **409 Conflict preservation:** `ConflictResolver` fetches the latest server entity, updates the local cache with the server version, and marks the outbox op `conflict` (preserving `payloadJson` and `lastError`) instead of deleting the user's queued edit.
@@ -397,12 +411,14 @@ git commit -m "feat(mobile): add offline sync engine, connectivity stream, and 4
 ### Task 6: Auth Feature — Data & Providers (`lib/features/auth/`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/features/auth/data/auth_models.dart`
 - Create: `apps/mobile/lib/features/auth/data/auth_repository.dart`
 - Create: `apps/mobile/lib/features/auth/providers/auth_controller.dart`
 - Test: `apps/mobile/test/features/auth/auth_controller_test.dart`
 
 **Interfaces:**
+
 - Consumes: `TokenStorage`, `Dio`, `AppDatabase`, `ApiError`.
 - Produces:
   - `@freezed sealed class AuthUser` (`id`, `email`, `name`, `image`)
@@ -413,6 +429,7 @@ git commit -m "feat(mobile): add offline sync engine, connectivity stream, and 4
 - [ ] **Step 1: Write the failing test `apps/mobile/test/features/auth/auth_controller_test.dart`**
 
 Cover:
+
 - `signInWithGoogle()` exchanges Google `idToken` via `POST /api/auth/sign-in/social` with `{ 'provider': 'google', 'idToken': { 'token': idToken } }`, stores `set-auth-token` in `TokenStorage`, and emits `AuthState.authenticated`.
 - **Offline session survival (Review Focus #1):** When `TokenStorage.readToken()` returns a token and `GET /api/auth/get-session` throws `NetworkError`, `AuthController.build()` stays `authenticated(..., isOfflineSession: true)` and does NOT clear `TokenStorage` or `AppDatabase`.
 - **Explicit `signOut()` and `401` wipe (Review Focus #1):** Calls `POST /api/auth/sign-out` (best-effort), clears `TokenStorage`, calls `AppDatabase.clearAllUserData()`, and transitions to `AuthState.unauthenticated`.
@@ -443,12 +460,14 @@ git commit -m "feat(mobile): add Google sign-in auth repository and Riverpod con
 ### Task 7: Projects Feature — Data & Providers (`lib/features/projects/`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/features/projects/data/project_model.dart`
 - Create: `apps/mobile/lib/features/projects/data/projects_repository.dart`
 - Create: `apps/mobile/lib/features/projects/providers/projects_providers.dart`
 - Test: `apps/mobile/test/features/projects/projects_repository_test.dart`
 
 **Interfaces:**
+
 - Consumes: `AppDatabase`, `SyncEngine`, `Uuid`.
 - Produces:
   - `@freezed sealed class Project` (`id`, `name`, `icon`, `isInbox`, `pinnedAt`, `archivedAt`, `createdBy`, `createdByLabel`, `version`, `createdAt`, `updatedAt`, `hasPendingSync`)
@@ -458,6 +477,7 @@ git commit -m "feat(mobile): add Google sign-in auth repository and Riverpod con
 - [ ] **Step 1: Write the failing test `apps/mobile/test/features/projects/projects_repository_test.dart`**
 
 Cover:
+
 - `createProject` writes immediately to Drift (`syncState = pending`), enqueues a `projects/create` outbox op, and triggers `syncEngine.syncNow()`.
 - **Nullable `icon` clearing (Review Focus #4):** `updateProject(projectId: id, icon: (value: null))` clears `icon` in Drift and serializes explicit `{"icon": null}` in `payloadJson` so `SyncEngine` sends `PatchProjectsByProjectIdRequest(icon: (value: null), expectedVersion: ...)`.
 - **`General` protection (Review Focus #5):** Calling `updateProject(archived: true)` or `deleteProject` on `isInbox == true` throws `StateError(AppStrings.generalProtectedError)` without modifying Drift or enqueuing an outbox op.
@@ -488,6 +508,7 @@ git commit -m "feat(mobile): add offline-first projects repository and Riverpod 
 ### Task 8: Tasks and Notes Features — Data, Links & Providers (`lib/features/{tasks,notes}/`)
 
 **Files:**
+
 - Create: `apps/mobile/lib/features/tasks/data/task_model.dart`
 - Create: `apps/mobile/lib/features/tasks/data/tasks_repository.dart`
 - Create: `apps/mobile/lib/features/tasks/providers/tasks_providers.dart`
@@ -498,6 +519,7 @@ git commit -m "feat(mobile): add offline-first projects repository and Riverpod 
 - Test: `apps/mobile/test/features/notes/notes_repository_test.dart`
 
 **Interfaces:**
+
 - Consumes: `AppDatabase`, `SyncEngine`, `ApiClient` (for on-demand full note detail fetch when only `bodyPreview` is cached), `Uuid`.
 - Produces:
   - `@freezed sealed class Task`, `enum TaskStatus { todo, doing, done }`, `@freezed sealed class ActiveTask`
@@ -509,6 +531,7 @@ git commit -m "feat(mobile): add offline-first projects repository and Riverpod 
 - [ ] **Step 1: Write failing tests `tasks_repository_test.dart` and `notes_repository_test.dart`**
 
 Cover:
+
 - `TasksRepository`: offline `createTask` (gap `position` step `1024`), `advanceStatus` (`todo -> doing -> done`), `watchActiveTasks()` filtering, and **`moveTask` atomically soft-deleting local `task_note_links` and updating subtask `projectId` in the same Drift transaction (Review Focus #5)**.
 - `NotesRepository`: `createNoteFromTask` atomically creates local note + link + single `tasks/create_note` outbox op; `getNoteDetail` returns cached `bodyMarkdown` when present or fetches via `ApiClient.getNotesByNoteId` and caches it; `moveNote` soft-deletes local links in the same transaction.
 
@@ -524,12 +547,14 @@ Keep repositories strictly offline-first with transactional Drift + outbox write
 - [ ] **Step 4: Run full mobile verification suite**
 
 Run from repo root:
+
 ```powershell
 mise run mobile:gen
 mise run mobile:analyze
 mise run mobile:test
 ```
 And in `apps/mobile`:
+
 ```powershell
 dart format --set-exit-if-changed lib test
 ```
