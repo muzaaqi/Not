@@ -21,6 +21,7 @@ dependencies:
   google_sign_in: ^7.2.0
   intl: ^0.20.3
   json_annotation: ^4.12.0
+  lucide_icons_flutter: ^4.0.5
   material_ui: ^1.1.0
   mermaid_flutter: 0.8.0
   not_api_client:
@@ -43,3 +44,20 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlayfairDisplay-Bold.ttf
+          weight: 700
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
