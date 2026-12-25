@@ -52,13 +52,13 @@ class NotBadge extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(NotRadius.pill),
+        borderRadius: BorderRadius.circular(NotRadius.full),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: foreground),
+            Icon(icon, size: NotIconSize.xs, color: foreground),
             const SizedBox(width: NotSpacing.xs),
           ],
           Flexible(

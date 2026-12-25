@@ -51,7 +51,7 @@ class NotButton extends StatelessWidget {
       NotButtonVariant.secondary => (
         scheme.secondaryContainer,
         scheme.onSecondaryContainer,
-        scheme.outlineVariant,
+        Colors.transparent,
       ),
       NotButtonVariant.ghost => (
         Colors.transparent,
@@ -89,9 +89,7 @@ class NotButton extends StatelessWidget {
         ? scheme.onPrimary.withValues(alpha: 0.16)
         : scheme.primary.withValues(alpha: 0.12);
 
-    final borderRadius = BorderRadius.circular(
-      variant == NotButtonVariant.icon ? NotRadius.pill : NotRadius.md,
-    );
+    final borderRadius = BorderRadius.circular(NotRadius.full);
 
     final idleContent = _buildContent(effectiveForeground, textTheme);
     final content = Stack(
@@ -158,7 +156,7 @@ class NotButton extends StatelessWidget {
 
   Widget _buildContent(Color foreground, TextTheme textTheme) {
     if (variant == NotButtonVariant.icon) {
-      return Icon(icon, size: 20, color: foreground);
+      return Icon(icon, size: NotIconSize.lg, color: foreground);
     }
 
     final textWidget = label == null
@@ -174,7 +172,7 @@ class NotButton extends StatelessWidget {
       return textWidget ?? const SizedBox.shrink();
     }
 
-    final iconWidget = Icon(icon, size: 18, color: foreground);
+    final iconWidget = Icon(icon, size: NotIconSize.md, color: foreground);
     if (textWidget == null) {
       return iconWidget;
     }

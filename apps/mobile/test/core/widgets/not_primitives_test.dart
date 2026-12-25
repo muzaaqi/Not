@@ -5,6 +5,7 @@ import 'package:not_mobile/core/theme/theme.dart';
 import 'package:not_mobile/core/widgets/not_badge.dart';
 import 'package:not_mobile/core/widgets/not_button.dart';
 import 'package:not_mobile/core/widgets/not_card.dart';
+import 'package:not_mobile/core/widgets/not_empty_state.dart';
 import 'package:not_mobile/core/widgets/not_progress_bar.dart';
 
 Widget _wrap(Widget child, {ThemeData? theme}) {
@@ -31,6 +32,24 @@ void main() {
             ),
           ),
         );
+
+        final material = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(NotButton),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        final shape = material.shape! as RoundedRectangleBorder;
+        expect(
+          shape.borderRadius,
+          BorderRadius.circular(NotRadius.full),
+          reason: '$variant should use full pill radius',
+        );
+        if (variant == NotButtonVariant.secondary) {
+          expect(shape.side.color, Colors.transparent);
+        }
 
         final size = tester.getSize(find.byType(NotButton));
         expect(
@@ -186,6 +205,9 @@ void main() {
       );
       expect(material.color, theme.colorScheme.surfaceContainerLow);
       expect(material.elevation, 0);
+      final shape = material.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(NotRadius.xl4));
+      expect(shape.side.color, NotBorder.ringColor(theme.colorScheme));
 
       await tester.tap(find.byType(NotCard));
       await tester.pump();
@@ -215,6 +237,42 @@ void main() {
         expect(find.text(variant.name), findsOneWidget);
         expect(find.byIcon(LucideIcons.circleCheck), findsOneWidget);
       }
+    });
+  });
+
+  group('NotEmptyState', () {
+    testWidgets('supports plain and icon media variants', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          const NotEmptyState(
+            icon: LucideIcons.plus,
+            title: 'No items',
+            description: 'Create your first item.',
+          ),
+        ),
+      );
+      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      expect(tester.widget<Icon>(find.byIcon(LucideIcons.plus)).size, 40);
+
+      await tester.pumpWidget(
+        _wrap(
+          const NotEmptyState(
+            icon: LucideIcons.plus,
+            title: 'No items',
+            description: 'Create your first item.',
+            mediaVariant: NotEmptyMediaVariant.icon,
+          ),
+        ),
+      );
+      expect(tester.widget<Icon>(find.byIcon(LucideIcons.plus)).size, 20);
+      final container = tester.widget<Container>(
+        find.ancestor(
+          of: find.byIcon(LucideIcons.plus),
+          matching: find.byType(Container),
+        ),
+      );
+      final decoration = container.decoration! as BoxDecoration;
+      expect(decoration.borderRadius, BorderRadius.circular(NotRadius.xl));
     });
   });
 

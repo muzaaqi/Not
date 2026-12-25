@@ -35,14 +35,17 @@ abstract final class NotTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NotRadius.card),
-          side: BorderSide(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(NotRadius.xl4),
+          side: BorderSide(
+            color: NotBorder.ringColor(scheme),
+            width: NotBorder.width,
+          ),
         ),
       ),
       dividerTheme: DividerThemeData(
         color: scheme.outlineVariant,
-        thickness: 1,
-        space: 1,
+        thickness: NotBorder.width,
+        space: NotBorder.width,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -52,7 +55,7 @@ abstract final class NotTheme {
         ),
         actionTextColor: scheme.inversePrimary,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NotRadius.base),
+          borderRadius: BorderRadius.circular(NotRadius.xl2),
         ),
       ),
       appBarTheme: AppBarTheme(

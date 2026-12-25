@@ -34,14 +34,17 @@ class NotInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
-    final borderRadius = BorderRadius.circular(NotRadius.md);
+    final isMultiline = maxLines == null || maxLines! > 1;
+    final borderRadius = BorderRadius.circular(
+      isMultiline ? NotRadius.xl2 : NotRadius.xl3,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         ExcludeSemantics(child: Text(label, style: textTheme.labelLarge)),
-        const SizedBox(height: NotSpacing.xs + 2),
+        const SizedBox(height: NotSpacing.xs + NotSpacing.xxs),
         Semantics(
           label: label,
           child: TextField(
@@ -63,33 +66,42 @@ class NotInput extends StatelessWidget {
               errorText: errorText,
               errorStyle: textTheme.bodySmall?.copyWith(color: scheme.error),
               filled: true,
-              fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+              fillColor: NotBorder.inputFill(scheme),
               constraints: const BoxConstraints(
                 minHeight: NotSizes.minTouchTarget,
               ),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: NotSpacing.md,
+                horizontal: NotSpacing.lg,
                 vertical: NotSpacing.md,
               ),
               border: OutlineInputBorder(
                 borderRadius: borderRadius,
-                borderSide: BorderSide(color: scheme.outline),
+                borderSide: BorderSide.none,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: borderRadius,
-                borderSide: BorderSide(color: scheme.outline),
+                borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: borderRadius,
-                borderSide: BorderSide(color: scheme.primary, width: 2),
+                borderSide: BorderSide(
+                  color: scheme.primary,
+                  width: NotBorder.focusWidth,
+                ),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: borderRadius,
-                borderSide: BorderSide(color: scheme.error),
+                borderSide: BorderSide(
+                  color: scheme.error,
+                  width: NotBorder.width,
+                ),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: borderRadius,
-                borderSide: BorderSide(color: scheme.error, width: 2),
+                borderSide: BorderSide(
+                  color: scheme.error,
+                  width: NotBorder.focusWidth,
+                ),
               ),
             ),
           ),

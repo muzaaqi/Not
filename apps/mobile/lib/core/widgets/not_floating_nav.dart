@@ -33,27 +33,24 @@ class NotFloatingNav extends StatelessWidget {
     final textTheme = context.textTheme;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final duration = disableAnimations ? Duration.zero : NotDuration.fast;
-    final shadowColor = scheme.shadow.withValues(alpha: 0.12);
+    final shadows = NotShadows.floating(scheme);
 
     return Row(
       children: [
         Expanded(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(NotRadius.pill),
-              boxShadow: [
-                BoxShadow(
-                  color: shadowColor,
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(NotRadius.full),
+              boxShadow: shadows,
             ),
             child: Material(
               color: scheme.surfaceContainerLow,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(NotRadius.pill),
-                side: BorderSide(color: scheme.outlineVariant),
+                borderRadius: BorderRadius.circular(NotRadius.full),
+                side: BorderSide(
+                  color: NotBorder.ringColor(scheme),
+                  width: NotBorder.width,
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
@@ -91,13 +88,7 @@ class NotFloatingNav extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: shadowColor,
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+              boxShadow: shadows,
             ),
             child: SizedBox(
               width: NotSizes.detachedAddSize,
@@ -113,7 +104,7 @@ class NotFloatingNav extends StatelessWidget {
                   child: Center(
                     child: Icon(
                       LucideIcons.plus,
-                      size: 24,
+                      size: NotIconSize.xl,
                       color: scheme.onPrimary,
                     ),
                   ),
@@ -152,7 +143,7 @@ class _NavTabItem extends StatelessWidget {
         ? notColors.primarySoftForeground
         : scheme.onSurfaceVariant;
     final targetColor = isSelected ? notColors.primarySoft : Colors.transparent;
-    final borderRadius = BorderRadius.circular(NotRadius.pill);
+    final borderRadius = BorderRadius.circular(NotRadius.full);
 
     return Semantics(
       button: true,
@@ -162,7 +153,7 @@ class _NavTabItem extends StatelessWidget {
       child: TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: targetColor),
         duration: duration,
-        curve: Curves.easeOut,
+        curve: NotCurves.standard,
         builder: (context, animatedColor, child) {
           return Material(
             color: animatedColor ?? targetColor,
@@ -182,14 +173,18 @@ class _NavTabItem extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: NotSpacing.xs,
-                vertical: NotSpacing.xs + 2,
+                vertical: NotSpacing.xs + NotSpacing.xxs,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(destination.icon, size: 20, color: foreground),
-                  const SizedBox(height: 2),
+                  Icon(
+                    destination.icon,
+                    size: NotIconSize.lg,
+                    color: foreground,
+                  ),
+                  const SizedBox(height: NotSpacing.xxs),
                   Text(
                     destination.label,
                     maxLines: 1,

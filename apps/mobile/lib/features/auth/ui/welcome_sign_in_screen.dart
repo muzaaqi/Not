@@ -288,13 +288,13 @@ class _NotesPreviewCard extends StatelessWidget {
             padding: const EdgeInsets.all(NotSpacing.md),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(NotRadius.md),
+              borderRadius: BorderRadius.circular(NotRadius.xl2),
             ),
             child: Row(
               children: [
                 Icon(
                   LucideIcons.gitBranch,
-                  size: 16,
+                  size: NotIconSize.sm,
                   color: scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: NotSpacing.sm),
@@ -406,7 +406,7 @@ class _SlideDots extends StatelessWidget {
             excludeSemantics: true,
             child: InkWell(
               onTap: () => onSelect(index),
-              borderRadius: BorderRadius.circular(NotRadius.pill),
+              borderRadius: BorderRadius.circular(NotRadius.full),
               focusColor: scheme.primary.withValues(alpha: 0.12),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -416,14 +416,14 @@ class _SlideDots extends StatelessWidget {
                 child: Center(
                   child: AnimatedContainer(
                     duration: duration,
-                    curve: Curves.easeOut,
+                    curve: NotCurves.standard,
                     width: index == activeIndex ? 24 : 8,
                     height: 8,
                     decoration: BoxDecoration(
                       color: index == activeIndex
                           ? scheme.primary
                           : scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(NotRadius.pill),
+                      borderRadius: BorderRadius.circular(NotRadius.full),
                     ),
                   ),
                 ),
@@ -454,16 +454,17 @@ class _AuthErrorBanner extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(NotRadius.base),
+          borderRadius: BorderRadius.circular(NotRadius.xl2),
           border: Border.all(
-            color: scheme.onErrorContainer.withValues(alpha: 0.2),
+            color: scheme.onErrorContainer.withValues(alpha: 0.12),
+            width: NotBorder.width,
           ),
         ),
         child: Row(
           children: [
             Icon(
               LucideIcons.circleAlert,
-              size: 18,
+              size: NotIconSize.md,
               color: scheme.onErrorContainer,
             ),
             const SizedBox(width: NotSpacing.sm),

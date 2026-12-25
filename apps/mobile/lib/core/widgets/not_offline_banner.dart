@@ -86,12 +86,15 @@ class NotOfflineBanner extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(NotRadius.base),
-          border: Border.all(color: foreground.withValues(alpha: 0.2)),
+          borderRadius: BorderRadius.circular(NotRadius.xl2),
+          border: Border.all(
+            color: foreground.withValues(alpha: 0.12),
+            width: NotBorder.width,
+          ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: foreground),
+            Icon(icon, size: NotIconSize.md, color: foreground),
             const SizedBox(width: NotSpacing.sm),
             Expanded(
               child: Text(
