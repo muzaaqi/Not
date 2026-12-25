@@ -50,18 +50,17 @@ export async function withAuthenticatedDb<Result>(
 	work: (db: Db, actor: ActorContext) => Promise<Result>,
 ): Promise<Result> {
 	const resolveActorOverride = options.resolveActorOverride
+	let resolve: (db: Db) => Promise<ActorContext | null>
 	if (resolveActorOverride) {
-		return withDb(acquireDb, async (db) => {
-			const actor = await resolveActorOverride(db, headers)
-			if (!actor) throw new UnauthorizedError()
-			return work(db, actor)
-		})
+		resolve = (db) => resolveActorOverride(db, headers)
+	} else {
+		const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
+		if (!authConfig) throw new UnauthorizedError()
+		const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
+		resolve = (db) => resolveActor(db, headers, authConfig, trustedOrigins)
 	}
-	const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
-	if (!authConfig) throw new UnauthorizedError()
-	const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
 	return withDb(acquireDb, async (db) => {
-		const actor = await resolveActor(db, headers, authConfig, trustedOrigins)
+		const actor = await resolve(db)
 		if (!actor) throw new UnauthorizedError()
 		return work(db, actor)
 	})

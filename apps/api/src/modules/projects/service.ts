@@ -21,6 +21,8 @@ type ProjectWireRow = Pick<
 	| 'version'
 >
 
+const DEFAULT_LIST_LIMIT = 100
+
 const projectSelect = {
 	id: projects.id,
 	name: projects.name,
@@ -35,13 +37,19 @@ const projectSelect = {
 	version: projects.version,
 }
 
-async function requireMemberProject(
-	db: Db,
-	userId: string,
-	projectId: string,
-): Promise<{ isInbox: boolean }> {
+type MemberProjectState = {
+	isInbox: boolean
+	pinnedAt: Date | null
+	archivedAt: Date | null
+}
+
+async function requireMemberProject(db: Db, userId: string, projectId: string): Promise<MemberProjectState> {
 	const [row] = await db
-		.select({ isInbox: projects.isInbox })
+		.select({
+			isInbox: projects.isInbox,
+			pinnedAt: projects.pinnedAt,
+			archivedAt: projects.archivedAt,
+		})
 		.from(projects)
 		.innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
 		.where(
@@ -89,6 +97,7 @@ export const ProjectsService = {
 			.innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
 			.where(and(...conditions))
 			.orderBy(desc(projects.isInbox), sql`${projects.pinnedAt} DESC NULLS LAST`, desc(projects.updatedAt))
+			.limit(DEFAULT_LIST_LIMIT)
 		return rows.map(toProject)
 	},
 
@@ -155,19 +164,22 @@ export const ProjectsService = {
 		}
 		if (body.name !== undefined) patch.name = body.name
 		if (body.icon !== undefined) patch.icon = body.icon
-		if (body.pinned !== undefined) patch.pinnedAt = body.pinned ? now : null
-		if (body.archived !== undefined) patch.archivedAt = body.archived ? now : null
+		if (body.pinned !== undefined) patch.pinnedAt = body.pinned ? (existing.pinnedAt ?? now) : null
+		if (body.archived !== undefined) patch.archivedAt = body.archived ? (existing.archivedAt ?? now) : null
+
+		const whereConditions = [
+			eq(projects.id, projectId),
+			isNull(projects.deletedAt),
+			eq(projects.version, body.expected_version),
+		]
+		if (body.archived === true) {
+			whereConditions.push(eq(projects.isInbox, false))
+		}
 
 		const [updated] = await db
 			.update(projects)
 			.set(patch)
-			.where(
-				and(
-					eq(projects.id, projectId),
-					isNull(projects.deletedAt),
-					eq(projects.version, body.expected_version),
-				),
-			)
+			.where(and(...whereConditions))
 			.returning(projectSelect)
 
 		if (!updated) throw new ConflictError('Version conflict')

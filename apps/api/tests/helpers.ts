@@ -13,20 +13,37 @@ export const baseActor: ActorContext = {
 	label: null,
 }
 
-export const baseRow = {
+export type FakeProjectRow = {
+	id: string
+	name: string
+	icon: string | null
+	isInbox: boolean
+	pinnedAt: Date | null
+	archivedAt: Date | null
+	createdBy: 'human' | 'agent'
+	createdByUserId: string
+	createdByApiKeyId: string | null
+	createdByLabel: string | null
+	createdAt: Date
+	updatedAt: Date
+	deletedAt: Date | null
+	version: number
+}
+
+export const baseRow: FakeProjectRow = {
 	id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0001',
 	name: 'Basis Data',
-	icon: null as string | null,
+	icon: null,
 	isInbox: false,
-	pinnedAt: null as Date | null,
-	archivedAt: null as Date | null,
-	createdBy: 'human' as const,
+	pinnedAt: null,
+	archivedAt: null,
+	createdBy: 'human',
 	createdByUserId: 'user-1',
-	createdByApiKeyId: null as string | null,
-	createdByLabel: null as string | null,
+	createdByApiKeyId: null,
+	createdByLabel: null,
 	createdAt: new Date('2026-12-20T10:00:00.000Z'),
 	updatedAt: new Date('2026-12-21T11:30:00.000Z'),
-	deletedAt: null as Date | null,
+	deletedAt: null,
 	version: 3,
 }
 
@@ -45,7 +62,7 @@ function matchesMemberWhere(
 	sqlText: string,
 	params: unknown[],
 ): boolean {
-	if (member.deletedAt != null) return false
+	if (member.deletedAt !== null && member.deletedAt !== undefined) return false
 	if (member.projectId !== row.id) return false
 	if (sqlText.includes('"archived_at" is null') && row.archivedAt !== null) return false
 	if (params.length === 0) return true
@@ -90,8 +107,11 @@ export function fakeProvider(
 						)
 						const sorted = [...result].sort(compareProjectRows)
 						return Object.assign(Promise.resolve(result), {
-							limit: async () => result.slice(0, 1),
-							orderBy: () => sorted,
+							limit: async (count?: number) => (count === undefined ? result : result.slice(0, count)),
+							orderBy: () =>
+								Object.assign(Promise.resolve(sorted), {
+									limit: async (count?: number) => (count === undefined ? sorted : sorted.slice(0, count)),
+								}),
 						})
 					},
 				}),

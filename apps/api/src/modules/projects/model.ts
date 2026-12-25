@@ -2,7 +2,10 @@ import { z } from 'zod'
 
 export { ErrorResponseSchema } from '../../utils/errors'
 
-const MAX_PG_INT = 2_147_483_647
+const MAX_EXPECTED_VERSION = 2_147_483_646
+
+const ProjectNameSchema = z.string().trim().min(1).max(120)
+const ProjectIconSchema = z.string().trim().min(1).max(32).nullable().optional()
 
 export const ProjectSchema = z.object({
 	id: z.uuid(),
@@ -27,29 +30,29 @@ export const ListProjectsQuerySchema = z.object({
 })
 
 export const CreateProjectBodySchema = z.object({
-	name: z.string().trim().min(1).max(120),
-	icon: z.string().trim().min(1).max(32).nullable().optional(),
+	name: ProjectNameSchema,
+	icon: ProjectIconSchema,
 })
 
 export const UpdateProjectBodySchema = z
 	.object({
-		expected_version: z.number().int().min(1).max(MAX_PG_INT),
-		name: z.string().trim().min(1).max(120).optional(),
-		icon: z.string().trim().min(1).max(32).nullable().optional(),
+		expected_version: z.number().int().min(1).max(MAX_EXPECTED_VERSION),
+		name: ProjectNameSchema.optional(),
+		icon: ProjectIconSchema,
 		pinned: z.boolean().optional(),
 		archived: z.boolean().optional(),
 	})
 	.refine(
-		(value) =>
-			value.name !== undefined ||
-			value.icon !== undefined ||
-			value.pinned !== undefined ||
-			value.archived !== undefined,
+		(payload) =>
+			payload.name !== undefined ||
+			payload.icon !== undefined ||
+			payload.pinned !== undefined ||
+			payload.archived !== undefined,
 		{ message: 'At least one field must be provided for update' },
 	)
 
 export const DeleteProjectQuerySchema = z.object({
-	expected_version: z.coerce.number().int().min(1).max(MAX_PG_INT),
+	expected_version: z.coerce.number().int().min(1).max(MAX_EXPECTED_VERSION),
 })
 
 export const DeletedProjectSchema = z.object({
