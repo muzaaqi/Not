@@ -145,13 +145,7 @@ export const LinksService = {
 			.select(noteSelect)
 			.from(notes)
 			.innerJoin(taskNoteLinks, eq(taskNoteLinks.noteId, notes.id))
-			.where(
-				and(
-					eq(taskNoteLinks.taskId, taskId),
-					isNull(taskNoteLinks.deletedAt),
-					isNull(notes.deletedAt),
-				),
-			)
+			.where(and(eq(taskNoteLinks.taskId, taskId), isNull(taskNoteLinks.deletedAt), isNull(notes.deletedAt)))
 			.orderBy(sql`${notes.pinnedAt} DESC NULLS LAST`, desc(notes.updatedAt))
 			.limit(LINKS_LIST_LIMIT)
 		return rows.map(toNote)
@@ -163,13 +157,7 @@ export const LinksService = {
 			.select(taskSelect)
 			.from(tasks)
 			.innerJoin(taskNoteLinks, eq(taskNoteLinks.taskId, tasks.id))
-			.where(
-				and(
-					eq(taskNoteLinks.noteId, noteId),
-					isNull(taskNoteLinks.deletedAt),
-					isNull(tasks.deletedAt),
-				),
-			)
+			.where(and(eq(taskNoteLinks.noteId, noteId), isNull(taskNoteLinks.deletedAt), isNull(tasks.deletedAt)))
 			.orderBy(asc(tasks.position), asc(tasks.createdAt))
 			.limit(LINKS_LIST_LIMIT)
 		return rows.map(toTask)
