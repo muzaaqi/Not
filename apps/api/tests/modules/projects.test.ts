@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../../src/app'
-import { toProject } from '../../src/modules/projects/service'
+import { ProjectNotFoundError } from '../../src/modules/projects/access'
+import { ProjectsService, toProject } from '../../src/modules/projects/service'
+import { ConflictError } from '../../src/utils/errors'
 import { baseActor, baseRow, fakeProvider } from '../helpers'
 
 describe('toProject', () => {
@@ -137,5 +139,130 @@ describe('projects routes', () => {
 			)
 			expect(response.status).toBe(422)
 		}
+	})
+})
+
+describe('ProjectsService', () => {
+	const inboxRow = {
+		...baseRow,
+		id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0010',
+		name: 'General',
+		isInbox: true,
+		updatedAt: new Date('2026-12-19T10:00:00.000Z'),
+	}
+	const pinnedRow = {
+		...baseRow,
+		id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0011',
+		name: 'Pinned',
+		pinnedAt: new Date('2026-12-22T10:00:00.000Z'),
+		updatedAt: new Date('2026-12-20T10:00:00.000Z'),
+	}
+	const archivedRow = {
+		...baseRow,
+		id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0012',
+		name: 'Archived',
+		archivedAt: new Date('2026-12-23T10:00:00.000Z'),
+		updatedAt: new Date('2026-12-23T10:00:00.000Z'),
+	}
+
+	it('filters archived projects by default, includes them when requested, and orders General then pinned then recent', async () => {
+		const rows = [baseRow, archivedRow, pinnedRow, inboxRow]
+		const members = rows.map((row) => ({ projectId: row.id, userId: 'user-1', role: 'owner' as const }))
+		const { db } = fakeProvider(rows, members)
+
+		const activeList = await ProjectsService.list(db, 'user-1')
+		expect(activeList.map((project) => project.id)).toEqual([inboxRow.id, pinnedRow.id, baseRow.id])
+
+		const allList = await ProjectsService.list(db, 'user-1', { includeArchived: true })
+		expect(allList.map((project) => project.id)).toEqual([
+			inboxRow.id,
+			pinnedRow.id,
+			archivedRow.id,
+			baseRow.id,
+		])
+
+		const directArchived = await ProjectsService.getById(db, 'user-1', archivedRow.id)
+		expect(directArchived.id).toBe(archivedRow.id)
+		expect(directArchived.archived_at).toBe('2026-12-23T10:00:00.000Z')
+	})
+
+	it('updates rename, icon, pinned, and archived fields while incrementing version', async () => {
+		const { db } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
+
+		const renamed = await ProjectsService.update(db, 'user-1', baseRow.id, {
+			expected_version: 3,
+			name: 'Sistem Operasi',
+			icon: 'folder',
+			pinned: true,
+			archived: true,
+		})
+		expect(renamed.name).toBe('Sistem Operasi')
+		expect(renamed.icon).toBe('folder')
+		expect(renamed.pinned_at).not.toBeNull()
+		expect(renamed.archived_at).not.toBeNull()
+		expect(renamed.version).toBe(4)
+
+		const cleared = await ProjectsService.update(db, 'user-1', baseRow.id, {
+			expected_version: 4,
+			icon: null,
+			pinned: false,
+			archived: false,
+		})
+		expect(cleared.icon).toBeNull()
+		expect(cleared.pinned_at).toBeNull()
+		expect(cleared.archived_at).toBeNull()
+		expect(cleared.version).toBe(5)
+	})
+
+	it('returns 404 on foreign update or delete even with stale expected_version', async () => {
+		const { db } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
+
+		await expect(
+			ProjectsService.update(db, 'user-2', baseRow.id, { expected_version: 99, name: 'Hijack' }),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+
+		await expect(ProjectsService.remove(db, 'user-2', baseRow.id, 99)).rejects.toBeInstanceOf(
+			ProjectNotFoundError,
+		)
+	})
+
+	it('rejects stale expected_version with ConflictError on update and delete', async () => {
+		const { db } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
+
+		await expect(
+			ProjectsService.update(db, 'user-1', baseRow.id, { expected_version: 2, name: 'Stale' }),
+		).rejects.toBeInstanceOf(ConflictError)
+
+		await expect(ProjectsService.remove(db, 'user-1', baseRow.id, 2)).rejects.toBeInstanceOf(ConflictError)
+	})
+
+	it('protects General project from archiving and deletion with ConflictError', async () => {
+		const { db } = fakeProvider([inboxRow], [{ projectId: inboxRow.id, userId: 'user-1', role: 'owner' }])
+
+		await expect(
+			ProjectsService.update(db, 'user-1', inboxRow.id, {
+				expected_version: inboxRow.version,
+				archived: true,
+			}),
+		).rejects.toBeInstanceOf(ConflictError)
+
+		await expect(ProjectsService.remove(db, 'user-1', inboxRow.id, inboxRow.version)).rejects.toBeInstanceOf(
+			ConflictError,
+		)
+	})
+
+	it('soft-deletes project and active memberships inside a transaction', async () => {
+		const { db, rows, members } = fakeProvider(
+			[baseRow],
+			[{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }],
+		)
+
+		const deleted = await ProjectsService.remove(db, 'user-1', baseRow.id, baseRow.version)
+		expect(deleted.id).toBe(baseRow.id)
+		expect(deleted.version).toBe(baseRow.version + 1)
+		expect(Number.isNaN(Date.parse(deleted.deleted_at))).toBe(false)
+		expect(rows[0]?.deletedAt).not.toBeNull()
+		expect(members[0]?.deletedAt).not.toBeNull()
+		expect(members[0]?.version).toBe(2)
 	})
 })
