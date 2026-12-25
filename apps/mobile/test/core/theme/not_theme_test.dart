@@ -43,17 +43,17 @@ void main() {
       expect(darkExtension!.agent, const Color(0xFF65D2D2));
     });
 
-    test('uses PlusJakartaSans for headings and NotoSans for body copy', () {
+    test('uses PlusJakartaSans for headings and body copy', () {
       final light = NotTheme.light();
       final dark = NotTheme.dark();
 
       expect(light.textTheme.headlineMedium?.fontFamily, 'PlusJakartaSans');
       expect(light.textTheme.titleLarge?.fontFamily, 'PlusJakartaSans');
-      expect(light.textTheme.bodyMedium?.fontFamily, 'NotoSans');
-      expect(light.textTheme.labelMedium?.fontFamily, 'NotoSans');
+      expect(light.textTheme.bodyMedium?.fontFamily, 'PlusJakartaSans');
+      expect(light.textTheme.labelMedium?.fontFamily, 'PlusJakartaSans');
 
       expect(dark.textTheme.headlineMedium?.fontFamily, 'PlusJakartaSans');
-      expect(dark.textTheme.bodyMedium?.fontFamily, 'NotoSans');
+      expect(dark.textTheme.bodyMedium?.fontFamily, 'PlusJakartaSans');
     });
 
     test('NotColors.lerp interpolates cleanly between light and dark', () {
