@@ -16,7 +16,7 @@ class PatchProjectsByProjectIdRequest2 {
     return PatchProjectsByProjectIdRequest2(
       expectedVersion: json["expected_version"] as int,
       name: json.containsKey("name") ? json["name"] as String : null,
-      icon: json.containsKey("icon") ? json["icon"] as String? : null,
+      icon: json.containsKey("icon") ? (value: json["icon"] as String?) : null,
       pinned: json.containsKey("pinned") ? json["pinned"] as bool : null,
       archived: json.containsKey("archived") ? json["archived"] as bool : null,
     );
@@ -26,7 +26,7 @@ class PatchProjectsByProjectIdRequest2 {
 
   final String? name;
 
-  final String? icon;
+  final ({String? value})? icon;
 
   final bool? pinned;
 
@@ -43,7 +43,7 @@ class PatchProjectsByProjectIdRequest2 {
   Map<String, Object?> toJson() => {
     "expected_version": this.expectedVersion,
     if (this.name != null) "name": this.name,
-    if (this.icon != null) "icon": this.icon,
+    if (this.icon case final record?) "icon": record.value,
     if (this.pinned != null) "pinned": this.pinned,
     if (this.archived != null) "archived": this.archived,
   };

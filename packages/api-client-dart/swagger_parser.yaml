@@ -5,3 +5,4 @@ swagger_parser:
     http_client: dio
     serializer: plain
     generate_docs: false
+    use_presence_records: true

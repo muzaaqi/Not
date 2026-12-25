@@ -9,18 +9,18 @@ class PostProjectsRequest3 {
     }
     return PostProjectsRequest3(
       name: json["name"] as String,
-      icon: json.containsKey("icon") ? json["icon"] as String? : null,
+      icon: json.containsKey("icon") ? (value: json["icon"] as String?) : null,
     );
   }
 
   final String name;
 
-  final String? icon;
+  final ({String? value})? icon;
 
   static const _knownKeys = <String>{"name", "icon"};
 
   Map<String, Object?> toJson() => {
     "name": this.name,
-    if (this.icon != null) "icon": this.icon,
+    if (this.icon case final record?) "icon": record.value,
   };
 }

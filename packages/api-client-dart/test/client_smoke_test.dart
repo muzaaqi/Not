@@ -131,7 +131,10 @@ void main() {
     final dto = GetProjectsByProjectIdTasksResponse200ItemsItem.fromJson(
       rawTask,
     );
-    expect(dto.status, GetProjectsByProjectIdTasksResponse200ItemsItemStatus.doing);
+    expect(
+      dto.status,
+      GetProjectsByProjectIdTasksResponse200ItemsItemStatus.doing,
+    );
     final serialized = dto.toJson();
     expect(serialized['project_id'], rawTask['project_id']);
     expect(serialized['parent_id'], isNull);
@@ -139,20 +142,39 @@ void main() {
     expect(serialized['position'], 1024);
   });
 
-  test('generated client covers REST routes and excludes /mcp and /api/auth', () {
-    final clientSource = File(
-      'lib/src/default_client/api_client.dart',
-    ).readAsStringSync();
-    expect(clientSource, contains('getHealth('));
-    expect(clientSource, contains('getProjects('));
-    expect(clientSource, contains('getTasksActive('));
-    expect(clientSource, contains('postTasksByTaskIdMove('));
-    expect(clientSource, contains('postTasksByTaskIdDuplicate('));
-    expect(clientSource, contains('postProjectsByProjectIdTasksReorder('));
-    expect(clientSource, contains('getNotes('));
-    expect(clientSource, contains('postLinks('));
-    expect(clientSource, contains('deleteLinksByLinkId('));
-    expect(clientSource.contains('/mcp'), isFalse);
-    expect(clientSource.contains('/api/auth'), isFalse);
+  test('PatchProjectsByProjectIdRequest distinguishes omitted icon from explicit null', () {
+    const omitted = PatchProjectsByProjectIdRequest(expectedVersion: 2);
+    expect(omitted.toJson(), {'expected_version': 2});
+
+    const cleared = PatchProjectsByProjectIdRequest(
+      expectedVersion: 2,
+      icon: (value: null),
+    );
+    expect(cleared.toJson(), {'expected_version': 2, 'icon': null});
+
+    const setIcon = PatchProjectsByProjectIdRequest(
+      expectedVersion: 2,
+      icon: (value: 'star'),
+    );
+    expect(setIcon.toJson(), {'expected_version': 2, 'icon': 'star'});
   });
+
+  test(
+    'generated client covers REST routes and excludes /mcp and /api/auth',
+    () {
+      final clientSource = File('lib/src/default_client/api_client.dart')
+          .readAsStringSync();
+      expect(clientSource, contains('getHealth('));
+      expect(clientSource, contains('getProjects('));
+      expect(clientSource, contains('getTasksActive('));
+      expect(clientSource, contains('postTasksByTaskIdMove('));
+      expect(clientSource, contains('postTasksByTaskIdDuplicate('));
+      expect(clientSource, contains('postProjectsByProjectIdTasksReorder('));
+      expect(clientSource, contains('getNotes('));
+      expect(clientSource, contains('postLinks('));
+      expect(clientSource, contains('deleteLinksByLinkId('));
+      expect(clientSource.contains('/mcp'), isFalse);
+      expect(clientSource.contains('/api/auth'), isFalse);
+    },
+  );
 }

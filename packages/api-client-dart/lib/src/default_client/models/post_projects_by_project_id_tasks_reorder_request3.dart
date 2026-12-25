@@ -21,7 +21,7 @@ class PostProjectsByProjectIdTasksReorderRequest3 {
         json["status"],
       ),
       parentId: json.containsKey("parent_id")
-          ? json["parent_id"] as String?
+          ? (value: json["parent_id"] as String?)
           : null,
       items: (json["items"] as List<Object?>)
           .map(
@@ -36,7 +36,7 @@ class PostProjectsByProjectIdTasksReorderRequest3 {
 
   final PostProjectsByProjectIdTasksReorderRequest3Status status;
 
-  final String? parentId;
+  final ({String? value})? parentId;
 
   final List<PostProjectsByProjectIdTasksReorderRequest3ItemsItem> items;
 
@@ -44,7 +44,7 @@ class PostProjectsByProjectIdTasksReorderRequest3 {
 
   Map<String, Object?> toJson() => {
     "status": this.status.toJson(),
-    if (this.parentId != null) "parent_id": this.parentId,
+    if (this.parentId case final record?) "parent_id": record.value,
     "items": this.items.map((item) => item.toJson()).toList(),
   };
 }

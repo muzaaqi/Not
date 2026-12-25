@@ -26,7 +26,7 @@ class PostProjectsByProjectIdTasksRequest {
           ? PostProjectsByProjectIdTasksRequestStatus.fromJson(json["status"])
           : null,
       parentId: json.containsKey("parent_id")
-          ? json["parent_id"] as String?
+          ? (value: json["parent_id"] as String?)
           : null,
       position: json.containsKey("position") ? json["position"] as int : null,
     );
@@ -38,7 +38,7 @@ class PostProjectsByProjectIdTasksRequest {
 
   final PostProjectsByProjectIdTasksRequestStatus? status;
 
-  final String? parentId;
+  final ({String? value})? parentId;
 
   final int? position;
 
@@ -54,7 +54,7 @@ class PostProjectsByProjectIdTasksRequest {
     "title": this.title,
     if (this.description != null) "description": this.description,
     if (this.status != null) "status": this.status?.toJson(),
-    if (this.parentId != null) "parent_id": this.parentId,
+    if (this.parentId case final record?) "parent_id": record.value,
     if (this.position != null) "position": this.position,
   };
 }
