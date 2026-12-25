@@ -16,6 +16,7 @@ import type {
 
 export const POSITION_STEP = 1024
 const DEFAULT_TASK_LIST_LIMIT = 200
+const MAX_SUBTASKS_PER_TASK = 200
 
 export class TaskNotFoundError extends HttpError {
 	constructor(message = 'Task not found') {
@@ -91,22 +92,39 @@ async function requireMemberTask(db: Db, userId: string, taskId: string): Promis
 	return row
 }
 
+function parentCondition(parentId: string | null) {
+	return parentId === null ? isNull(tasks.parentId) : eq(tasks.parentId, parentId)
+}
+
+async function softDeleteActiveLinksForTasks(transaction: Db, taskIds: string[], now: Date): Promise<void> {
+	if (taskIds.length === 0) return
+	await transaction
+		.update(taskNoteLinks)
+		.set({
+			deletedAt: now,
+			updatedAt: now,
+			version: sql`${taskNoteLinks.version} + 1`,
+		})
+		.where(and(inArray(taskNoteLinks.taskId, taskIds), isNull(taskNoteLinks.deletedAt)))
+}
+
 async function computeNextPosition(
 	db: Db,
 	projectId: string,
 	status: TaskStatus,
 	parentId: string | null,
 ): Promise<number> {
-	const conditions = [eq(tasks.projectId, projectId), eq(tasks.status, status), isNull(tasks.deletedAt)]
-	if (parentId === null) {
-		conditions.push(isNull(tasks.parentId))
-	} else {
-		conditions.push(eq(tasks.parentId, parentId))
-	}
 	const [row] = await db
 		.select({ maxPosition: sql<number | null>`max(${tasks.position})` })
 		.from(tasks)
-		.where(and(...conditions))
+		.where(
+			and(
+				eq(tasks.projectId, projectId),
+				eq(tasks.status, status),
+				isNull(tasks.deletedAt),
+				parentCondition(parentId),
+			),
+		)
 	const currentMax = row?.maxPosition ?? 0
 	const nextPosition = currentMax + POSITION_STEP
 	if (nextPosition > MAX_PG_INT) {
@@ -168,6 +186,13 @@ export const TasksService = {
 				if (!parent) throw new TaskNotFoundError('Parent task not found')
 				if (parent.parentId !== null) {
 					throw new UnprocessableError('Subtasks cannot have nested subtasks')
+				}
+				const existingSubtasks = await transaction
+					.select({ id: tasks.id })
+					.from(tasks)
+					.where(and(eq(tasks.parentId, parentId), isNull(tasks.deletedAt)))
+				if (existingSubtasks.length >= MAX_SUBTASKS_PER_TASK) {
+					throw new ConflictError('Subtask limit reached for this task')
 				}
 			}
 
@@ -237,7 +262,14 @@ export const TasksService = {
 
 			if (!deleted?.deletedAt) throw new ConflictError('Version conflict')
 
-			const deletedSubtasks = await transaction
+			const allSubtasks = await transaction
+				.select({ id: tasks.id })
+				.from(tasks)
+				.where(eq(tasks.parentId, taskId))
+				.orderBy(asc(tasks.id))
+				.for('update')
+
+			await transaction
 				.update(tasks)
 				.set({
 					deletedAt: now,
@@ -245,17 +277,9 @@ export const TasksService = {
 					version: sql`${tasks.version} + 1`,
 				})
 				.where(and(eq(tasks.parentId, taskId), isNull(tasks.deletedAt)))
-				.returning({ id: tasks.id })
 
-			const affectedTaskIds = [taskId, ...deletedSubtasks.map((subtask) => subtask.id)]
-			await transaction
-				.update(taskNoteLinks)
-				.set({
-					deletedAt: now,
-					updatedAt: now,
-					version: sql`${taskNoteLinks.version} + 1`,
-				})
-				.where(and(inArray(taskNoteLinks.taskId, affectedTaskIds), isNull(taskNoteLinks.deletedAt)))
+			const affectedTaskIds = [taskId, ...allSubtasks.map((subtask) => subtask.id)]
+			await softDeleteActiveLinksForTasks(transaction, affectedTaskIds, now)
 
 			return {
 				id: deleted.id,
@@ -281,20 +305,29 @@ export const TasksService = {
 		const nextStatus = body.status ?? current.status
 		const now = new Date()
 		return db.transaction(async (transaction) => {
+			const [lockedParent] = await transaction
+				.select({ id: tasks.id, version: tasks.version, parentId: tasks.parentId })
+				.from(tasks)
+				.where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt)))
+				.limit(1)
+				.for('update')
+			if (!lockedParent) throw new TaskNotFoundError()
+			if (lockedParent.parentId !== null) {
+				throw new ConflictError('Subtasks cannot be moved independently')
+			}
+			if (lockedParent.version !== body.expected_version) {
+				throw new ConflictError('Version conflict')
+			}
+
 			const subtasks = await transaction
 				.select({ id: tasks.id })
 				.from(tasks)
 				.where(eq(tasks.parentId, taskId))
+				.orderBy(asc(tasks.id))
+				.for('update')
 			const affectedTaskIds = [taskId, ...subtasks.map((subtask) => subtask.id)]
 
-			await transaction
-				.update(taskNoteLinks)
-				.set({
-					deletedAt: now,
-					updatedAt: now,
-					version: sql`${taskNoteLinks.version} + 1`,
-				})
-				.where(and(inArray(taskNoteLinks.taskId, affectedTaskIds), isNull(taskNoteLinks.deletedAt)))
+			await softDeleteActiveLinksForTasks(transaction, affectedTaskIds, now)
 
 			const nextPosition =
 				body.position ?? (await computeNextPosition(transaction, body.target_project_id, nextStatus, null))
@@ -374,6 +407,9 @@ export const TasksService = {
 					.where(and(eq(tasks.parentId, taskId), isNull(tasks.deletedAt)))
 					.orderBy(asc(tasks.position), asc(tasks.createdAt))
 
+				if (subtasks.length > MAX_SUBTASKS_PER_TASK) {
+					throw new ConflictError('Subtask limit reached for this task')
+				}
 				if (subtasks.length > 0) {
 					await transaction.insert(tasks).values(
 						subtasks.map((subtask, index) => ({
@@ -403,22 +439,18 @@ export const TasksService = {
 		const now = new Date()
 
 		return db.transaction(async (transaction) => {
-			const matchConditions = [
-				eq(tasks.projectId, projectId),
-				eq(tasks.status, body.status),
-				inArray(tasks.id, itemIds),
-				isNull(tasks.deletedAt),
-			]
-			if (parentId === null) {
-				matchConditions.push(isNull(tasks.parentId))
-			} else {
-				matchConditions.push(eq(tasks.parentId, parentId))
-			}
-
 			const existingRows = await transaction
 				.select({ id: tasks.id })
 				.from(tasks)
-				.where(and(...matchConditions))
+				.where(
+					and(
+						eq(tasks.projectId, projectId),
+						eq(tasks.status, body.status),
+						inArray(tasks.id, itemIds),
+						isNull(tasks.deletedAt),
+						parentCondition(parentId),
+					),
+				)
 				.orderBy(asc(tasks.id))
 				.for('update')
 
@@ -430,19 +462,6 @@ export const TasksService = {
 			for (let index = 0; index < body.items.length; index += 1) {
 				const item = body.items[index]
 				if (!item) continue
-				const updateConditions = [
-					eq(tasks.id, item.id),
-					eq(tasks.projectId, projectId),
-					eq(tasks.status, body.status),
-					isNull(tasks.deletedAt),
-					eq(tasks.version, item.expected_version),
-				]
-				if (parentId === null) {
-					updateConditions.push(isNull(tasks.parentId))
-				} else {
-					updateConditions.push(eq(tasks.parentId, parentId))
-				}
-
 				const [updated] = await transaction
 					.update(tasks)
 					.set({
@@ -450,7 +469,16 @@ export const TasksService = {
 						updatedAt: now,
 						version: sql`${tasks.version} + 1`,
 					})
-					.where(and(...updateConditions))
+					.where(
+						and(
+							eq(tasks.id, item.id),
+							eq(tasks.projectId, projectId),
+							eq(tasks.status, body.status),
+							isNull(tasks.deletedAt),
+							eq(tasks.version, item.expected_version),
+							parentCondition(parentId),
+						),
+					)
 					.returning(taskSelect)
 
 				if (!updated) throw new ConflictError('Version conflict')

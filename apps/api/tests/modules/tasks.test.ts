@@ -174,6 +174,42 @@ describe('TasksService CRUD', () => {
 		expect(fake.tasks.every((task) => task.deletedAt !== null)).toBe(true)
 		expect(fake.links.every((link) => link.deletedAt !== null)).toBe(true)
 	})
+
+	it('cleans active links on already soft-deleted subtasks when removing a parent task', async () => {
+		const deletedSubtask = {
+			...baseTaskRow,
+			id: SUBTASK_ID,
+			parentId: baseTaskRow.id,
+			deletedAt: new Date('2026-12-21T00:00:00.000Z'),
+		}
+		const fake = createTasksFakeProvider({
+			tasks: [baseTaskRow, deletedSubtask],
+			links: [makeLink(SUBTASK_ID)],
+		})
+
+		await TasksService.remove(fake.db, 'user-1', baseTaskRow.id, 1)
+		expect(fake.links[0]?.deletedAt).not.toBeNull()
+	})
+
+	it('rejects creating a subtask once MAX_SUBTASKS_PER_TASK (200) is reached', async () => {
+		const subtasks = Array.from({ length: 200 }, (_, index) => ({
+			...baseTaskRow,
+			id: `3f2b8c1e-0b5a-4f0e-9d49-6f1c1f20${String(index + 1).padStart(4, '0')}`,
+			parentId: baseTaskRow.id,
+			position: (index + 1) * POSITION_STEP,
+		}))
+		const fake = createTasksFakeProvider({ tasks: [baseTaskRow, ...subtasks] })
+
+		await expect(
+			TasksService.create(
+				fake.db,
+				'user-1',
+				baseRow.id,
+				{ title: 'Subtask 201', parent_id: baseTaskRow.id },
+				baseActor,
+			),
+		).rejects.toBeInstanceOf(ConflictError)
+	})
 })
 
 describe('TasksService move, duplicate, and reorder', () => {
@@ -483,6 +519,135 @@ describe('tasks routes', () => {
 		expect(deleteResponse.status).toBe(200)
 		expect((await deleteResponse.json()).version).toBe(2)
 
+		expect(fake.counters.acquired).toBe(fake.counters.released)
+	})
+
+	it('enforces 401, 404, 409, 422, and snake_case keys across all 8 task routes', async () => {
+		const subtask = { ...baseTaskRow, id: SUBTASK_ID, parentId: baseTaskRow.id }
+		const fake = createTasksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow, subtask],
+		})
+		const ownerApp = createApp(fake.provider, { resolveActorOverride: async () => baseActor })
+		const foreignApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const anonymousApp = createApp(fake.provider, { resolveActorOverride: async () => null })
+
+		const routeRequests = [
+			() => new Request(`http://localhost/projects/${baseRow.id}/tasks`),
+			() =>
+				new Request(`http://localhost/projects/${baseRow.id}/tasks`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ title: 'Task' }),
+				}),
+			() =>
+				new Request(`http://localhost/projects/${baseRow.id}/tasks/reorder`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({
+						status: 'todo',
+						items: [{ id: baseTaskRow.id, expected_version: 1 }],
+					}),
+				}),
+			() => new Request(`http://localhost/tasks/${baseTaskRow.id}`),
+			() =>
+				new Request(`http://localhost/tasks/${baseTaskRow.id}`, {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ expected_version: 99, title: 'Foreign' }),
+				}),
+			() => new Request(`http://localhost/tasks/${baseTaskRow.id}?expected_version=99`, { method: 'DELETE' }),
+			() =>
+				new Request(`http://localhost/tasks/${baseTaskRow.id}/move`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ expected_version: 99, target_project_id: OTHER_PROJECT_ID }),
+				}),
+			() => new Request(`http://localhost/tasks/${baseTaskRow.id}/duplicate`, { method: 'POST' }),
+		]
+
+		for (const makeRequest of routeRequests) {
+			expect((await anonymousApp.handle(makeRequest())).status).toBe(401)
+			expect((await foreignApp.handle(makeRequest())).status).toBe(404)
+		}
+
+		expect((await ownerApp.handle(new Request('http://localhost/tasks/not-a-uuid'))).status).toBe(422)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/projects/${baseRow.id}/tasks`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ title: 'Too deep', parent_id: SUBTASK_ID }),
+					}),
+				)
+			).status,
+		).toBe(422)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/projects/${baseRow.id}/tasks/reorder`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ status: 'todo', items: [] }),
+					}),
+				)
+			).status,
+		).toBe(422)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/tasks/${baseTaskRow.id}?expected_version=99`, { method: 'DELETE' }),
+				)
+			).status,
+		).toBe(409)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/tasks/${baseTaskRow.id}/move`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ expected_version: 99, target_project_id: OTHER_PROJECT_ID }),
+					}),
+				)
+			).status,
+		).toBe(409)
+		expect(
+			(
+				await ownerApp.handle(
+					new Request(`http://localhost/projects/${baseRow.id}/tasks/reorder`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({
+							status: 'todo',
+							items: [{ id: baseTaskRow.id, expected_version: 99 }],
+						}),
+					}),
+				)
+			).status,
+		).toBe(409)
+
+		const taskJson = await (
+			await ownerApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}`))
+		).json()
+		const taskKeys = Object.keys(taskJson)
+		for (const forbiddenKey of [
+			'projectId',
+			'parentId',
+			'createdBy',
+			'createdByLabel',
+			'createdAt',
+			'updatedAt',
+			'deletedAt',
+		]) {
+			expect(taskKeys).not.toContain(forbiddenKey)
+		}
 		expect(fake.counters.acquired).toBe(fake.counters.released)
 	})
 })

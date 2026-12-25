@@ -39,6 +39,7 @@ describe('migrations', () => {
 		expect(sql).toContain('enforce_no_active_links_on_move')
 		expect(sql).toContain('tasks_no_active_links_on_move_trigger')
 		expect(sql).toContain('notes_no_active_links_on_move_trigger')
+		expect(sql).toContain('FOR SHARE')
 		expect(sql).toContain('rate_limits')
 		expect(sql).toContain('WHERE "deleted_at" IS NULL')
 	})
