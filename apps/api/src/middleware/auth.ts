@@ -27,7 +27,7 @@ export type AuthProviderOptions = {
 
 export type VerifyApiKeyResult = {
 	valid: boolean
-	error: { code?: string | null; message?: string | null } | null
+	error: { code?: string | null; message?: string | null; details?: { tryAgainIn?: number } | null } | null
 	key: {
 		id: string
 		referenceId: string
@@ -42,6 +42,7 @@ type ResolveActorDependencies = {
 }
 
 const BEARER_API_KEY_PATTERN = /^Bearer\s+(not_\S+)$/i
+const BEARER_API_KEY_ATTEMPT_PATTERN = /^Bearer\s+not_/i
 const VALID_RESOURCES = new Set<ApiKeyResource>(['projects', 'tasks', 'notes'])
 const VALID_ACTIONS = new Set<ApiKeyAction>(['read', 'write'])
 
@@ -56,6 +57,18 @@ export function extractBearerApiKey(headers: Headers): string | null {
 	if (!authorization) return null
 	const match = authorization.match(BEARER_API_KEY_PATTERN)
 	return match?.[1] ?? null
+}
+
+function isBearerApiKeyAttempt(headers: Headers): boolean {
+	const authorization = headers.get('authorization')?.trim()
+	return authorization ? BEARER_API_KEY_ATTEMPT_PATTERN.test(authorization) : false
+}
+
+function resolveRetryAfterSeconds(tryAgainIn: number | undefined): number | undefined {
+	if (typeof tryAgainIn !== 'number' || !Number.isFinite(tryAgainIn) || tryAgainIn <= 0) {
+		return undefined
+	}
+	return Math.max(1, Math.ceil(tryAgainIn / 1000))
 }
 
 function normalizePermissions(raw: Record<string, string[]> | null | undefined): ActorPermissions {
@@ -93,6 +106,9 @@ export async function resolveActor(
 	dependencies: ResolveActorDependencies = {},
 ): Promise<ActorContext | null> {
 	const rawApiKey = extractBearerApiKey(headers)
+	if (rawApiKey === null && isBearerApiKeyAttempt(headers)) {
+		return null
+	}
 	const createAuthInstance = () => createAuth(db, authConfig, trustedOrigins)
 
 	if (rawApiKey !== null) {
@@ -103,8 +119,12 @@ export async function resolveActor(
 				})) as VerifyApiKeyResult)
 
 		if (!verifyResult.valid || !verifyResult.key) {
-			if (verifyResult.error?.code === 'RATE_LIMITED') {
-				throw new TooManyRequestsError()
+			const errorCode = verifyResult.error?.code
+			if (errorCode === 'RATE_LIMITED' || errorCode === 'USAGE_EXCEEDED') {
+				throw new TooManyRequestsError(
+					'Rate limit exceeded',
+					resolveRetryAfterSeconds(verifyResult.error?.details?.tryAgainIn),
+				)
 			}
 			return null
 		}

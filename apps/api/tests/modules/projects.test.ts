@@ -703,5 +703,19 @@ describe('ProjectsService', () => {
 				)
 			).status,
 		).toBe(403)
+
+		const noReadAgentApp = createApp(provider, {
+			resolveActorOverride: async () => ({
+				userId: 'user-2',
+				kind: 'agent',
+				apiKeyId: 'key-none',
+				label: 'empty',
+				permissions: {},
+			}),
+		})
+		expect((await noReadAgentApp.handle(new Request('http://localhost/projects'))).status).toBe(403)
+		expect((await noReadAgentApp.handle(new Request(`http://localhost/projects/${baseRow.id}`))).status).toBe(
+			403,
+		)
 	})
 })

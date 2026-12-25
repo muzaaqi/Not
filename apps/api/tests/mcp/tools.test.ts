@@ -213,6 +213,83 @@ describe('MCP read tools', () => {
 		expect(payload.note.body_markdown).toHaveLength(MAX_MCP_NOTE_BODY_CHARS)
 		expect(payload.linked_tasks).toHaveLength(1)
 		expect(payload.truncated).toEqual({ linked_tasks: true })
+
+		const shortResult = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'get_note',
+			{ note_id: baseNoteRow.id },
+			makeStubServices(),
+		)
+		const shortPayload = JSON.parse(shortResult.content[0]?.text ?? '{}')
+		expect(shortPayload.body_truncated).toBe(false)
+		expect(shortPayload.truncated).toEqual({ linked_tasks: false })
+
+		const emojiBoundary = `${'a'.repeat(MAX_MCP_NOTE_BODY_CHARS - 1)}😀tail`
+		const emojiResult = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'get_note',
+			{ note_id: baseNoteRow.id },
+			makeStubServices({
+				getNote: async () => ({
+					id: baseNoteRow.id,
+					project_id: baseRow.id,
+					title: 'Emoji boundary note',
+					body_markdown: emojiBoundary,
+					pinned_at: null,
+					created_by: 'human',
+					created_by_label: null,
+					created_at: baseNoteRow.createdAt.toISOString(),
+					updated_at: baseNoteRow.updatedAt.toISOString(),
+					version: 1,
+				}),
+			}),
+		)
+		const emojiPayload = JSON.parse(emojiResult.content[0]?.text ?? '{}')
+		expect(emojiPayload.body_truncated).toBe(true)
+		expect(emojiPayload.note.body_markdown).toHaveLength(MAX_MCP_NOTE_BODY_CHARS - 1)
+	})
+
+	it('documents dual and triple scope requirements in MCP tool descriptions', async () => {
+		const handler = createMcpHandler(
+			() => {
+				const server = new McpServer(
+					{ name: 'not-api', version: '0.1.0' },
+					{ instructions: MCP_TOOL_INSTRUCTIONS },
+				)
+				registerReadTools(server, dummyDb, readAllAgent, makeStubServices())
+				return server
+			},
+			{ legacy: 'stateless' },
+		)
+		const response = await handler.fetch(
+			new Request('http://localhost/mcp', {
+				method: 'POST',
+				headers: {
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream',
+				},
+				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+			}),
+		)
+		const text = await response.text()
+		const jsonText = text
+			.split('\n')
+			.find((line) => line.startsWith('data: '))
+			?.slice(6)
+		const tools = (JSON.parse(jsonText ?? '{}').result?.tools ?? []) as Array<{
+			name: string
+			description: string
+		}>
+		const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool.description]))
+		expect(byName.get_project_state).toContain('projects:read')
+		expect(byName.get_project_state).toContain('tasks:read')
+		expect(byName.get_project_state).toContain('notes:read')
+		expect(byName.get_task).toContain('tasks:read')
+		expect(byName.get_task).toContain('notes:read')
+		expect(byName.get_note).toContain('notes:read')
+		expect(byName.get_note).toContain('tasks:read')
 	})
 
 	it('returns task detail with subtasks, linked notes, and truncation flags from get_task', async () => {
@@ -264,7 +341,7 @@ describe('MCP read tools', () => {
 		expect(notFound.content[0]?.text).toBe('Not found')
 	})
 
-	it('caps list_projects and list_tasks limit at 50', async () => {
+	it('caps list_projects and list_tasks limit at 50 and cursor at MAX_CURSOR_LENGTH', async () => {
 		const overLimit = await callMcpTool(
 			dummyDb,
 			readAllAgent,
@@ -273,6 +350,24 @@ describe('MCP read tools', () => {
 			makeStubServices(),
 		)
 		expect(overLimit.isError).toBe(true)
+
+		const overCursorProjects = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'list_projects',
+			{ cursor: 'x'.repeat(513) },
+			makeStubServices(),
+		)
+		expect(overCursorProjects.isError).toBe(true)
+
+		const overCursorTasks = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'list_tasks',
+			{ project_id: baseRow.id, cursor: 'x'.repeat(513) },
+			makeStubServices(),
+		)
+		expect(overCursorTasks.isError).toBe(true)
 	})
 })
 

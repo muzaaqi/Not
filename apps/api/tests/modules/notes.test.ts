@@ -726,5 +726,22 @@ describe('notes routes', () => {
 				)
 			).status,
 		).toBe(403)
+
+		const noReadAgentApp = createApp(fake.provider, {
+			resolveActorOverride: async () => ({
+				userId: 'user-2',
+				kind: 'agent',
+				apiKeyId: 'key-none',
+				label: 'empty',
+				permissions: { tasks: ['read'] },
+			}),
+		})
+		expect((await noReadAgentApp.handle(new Request('http://localhost/notes'))).status).toBe(403)
+		expect(
+			(await noReadAgentApp.handle(new Request(`http://localhost/projects/${baseRow.id}/notes`))).status,
+		).toBe(403)
+		expect(
+			(await noReadAgentApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}`))).status,
+		).toBe(403)
 	})
 })

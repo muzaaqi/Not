@@ -8,6 +8,7 @@ import { ProjectsService } from '../modules/projects/service'
 import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
 import { HttpError } from '../utils/errors'
+import { MAX_CURSOR_LENGTH } from '../utils/pagination'
 
 export const MAX_MCP_NOTE_BODY_CHARS = 24_000
 export const DEFAULT_MCP_LIST_LIMIT = 20
@@ -88,6 +89,13 @@ async function runTool(actor: ActorContext, required: PermissionRequirement[], w
 	}
 }
 
+function truncateUtf16Safe(value: string, maxLength: number): string {
+	if (value.length <= maxLength) return value
+	const endCodeUnit = value.charCodeAt(maxLength - 1)
+	const safeLength = endCodeUnit >= 0xd800 && endCodeUnit <= 0xdbff ? maxLength - 1 : maxLength
+	return value.slice(0, safeLength)
+}
+
 export function registerReadTools(
 	server: McpServer,
 	db: Db,
@@ -98,7 +106,7 @@ export function registerReadTools(
 		'get_project_state',
 		{
 			description:
-				'Return a bounded snapshot of a project: metadata, board status counts, in-progress and next todo tasks, open subtasks, and recent note summaries.',
+				'Return a bounded snapshot of a project: metadata, board status counts, in-progress and next todo tasks, open subtasks, and recent note summaries. Requires scopes: projects:read, tasks:read, notes:read.',
 			inputSchema: z.object({
 				project_id: z.uuid(),
 			}),
@@ -134,11 +142,12 @@ export function registerReadTools(
 	server.registerTool(
 		'list_projects',
 		{
-			description: 'List projects accessible to the authenticated user with keyset cursor pagination.',
+			description:
+				'List projects accessible to the authenticated user with keyset cursor pagination. Requires scope: projects:read.',
 			inputSchema: z.object({
 				include_archived: z.boolean().optional(),
 				limit: z.number().int().min(1).max(MAX_MCP_LIST_LIMIT).default(DEFAULT_MCP_LIST_LIMIT),
-				cursor: z.string().min(1).optional(),
+				cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
 			}),
 		},
 		({ include_archived, limit, cursor }) =>
@@ -154,14 +163,15 @@ export function registerReadTools(
 	server.registerTool(
 		'list_tasks',
 		{
-			description: 'List tasks inside a project with optional filters and keyset cursor pagination.',
+			description:
+				'List tasks inside a project with optional filters and keyset cursor pagination. Requires scope: tasks:read.',
 			inputSchema: z.object({
 				project_id: z.uuid(),
 				status: TaskStatusSchema.optional(),
 				parent_id: z.uuid().optional(),
 				include_subtasks: z.boolean().optional(),
 				limit: z.number().int().min(1).max(MAX_MCP_LIST_LIMIT).default(DEFAULT_MCP_LIST_LIMIT),
-				cursor: z.string().min(1).optional(),
+				cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
 			}),
 		},
 		({ project_id, status, parent_id, include_subtasks, limit, cursor }) =>
@@ -179,7 +189,8 @@ export function registerReadTools(
 	server.registerTool(
 		'get_task',
 		{
-			description: 'Fetch a single task with its bounded subtasks and linked note summaries.',
+			description:
+				'Fetch a single task with its bounded subtasks and linked note summaries. Requires scopes: tasks:read, notes:read.',
 			inputSchema: z.object({
 				task_id: z.uuid(),
 			}),
@@ -210,7 +221,7 @@ export function registerReadTools(
 		'get_note',
 		{
 			description:
-				'Fetch a single note (body truncated to 24,000 characters when larger) and its bounded linked tasks.',
+				'Fetch a single note (body truncated to 24,000 characters when larger) and its bounded linked tasks. Requires scopes: notes:read, tasks:read.',
 			inputSchema: z.object({
 				note_id: z.uuid(),
 			}),
@@ -220,7 +231,7 @@ export function registerReadTools(
 				const note = await services.getNote(db, actor.userId, note_id)
 				const bodyTruncated = note.body_markdown.length > MAX_MCP_NOTE_BODY_CHARS
 				const boundedNote = bodyTruncated
-					? { ...note, body_markdown: note.body_markdown.slice(0, MAX_MCP_NOTE_BODY_CHARS) }
+					? { ...note, body_markdown: truncateUtf16Safe(note.body_markdown, MAX_MCP_NOTE_BODY_CHARS) }
 					: note
 				const linkedTasksPage = await services.listTasksForNote(db, actor.userId, note_id, {
 					limit: MAX_LINKED_ITEMS,

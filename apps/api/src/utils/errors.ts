@@ -32,8 +32,11 @@ export class ForbiddenError extends HttpError {
 }
 
 export class TooManyRequestsError extends HttpError {
-	constructor(message = 'Rate limit exceeded') {
+	readonly retryAfterSeconds?: number
+
+	constructor(message = 'Rate limit exceeded', retryAfterSeconds?: number) {
 		super(429, message, 'TooManyRequestsError')
+		this.retryAfterSeconds = retryAfterSeconds
 	}
 }
 

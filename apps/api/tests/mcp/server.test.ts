@@ -132,11 +132,11 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		expect(releaseCount()).toBe(1)
 	})
 
-	it('returns 429 with security headers when API key is rate limited', async () => {
+	it('returns 429 with security headers and Retry-After when API key is rate limited', async () => {
 		const { acquireDb, releaseCount } = makeTrackingDbProvider({} as unknown as Db)
 		const app = createApp(acquireDb, {
 			resolveActorOverride: async () => {
-				throw new TooManyRequestsError()
+				throw new TooManyRequestsError('Rate limit exceeded', 42)
 			},
 		})
 
@@ -153,8 +153,46 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		)
 
 		expect(response.status).toBe(429)
+		expect(response.headers.get('retry-after')).toBe('42')
 		expectSecurityHeaders(response)
 		expect(releaseCount()).toBe(1)
+	})
+
+	it('allows MCP-Protocol-Version in CORS preflight and rejects disallowed Origin on /mcp with 403', async () => {
+		const { acquireDb, releaseCount } = makeTrackingDbProvider({} as unknown as Db)
+		const app = createApp(acquireDb, {
+			corsOrigins: ['https://not.muzone.my.id'],
+			resolveActorOverride: async () => readAllAgent,
+		})
+
+		const preflight = await app.handle(
+			new Request('http://localhost/mcp', {
+				method: 'OPTIONS',
+				headers: {
+					origin: 'https://not.muzone.my.id',
+					'access-control-request-method': 'POST',
+					'access-control-request-headers': 'Content-Type, Authorization, MCP-Protocol-Version',
+				},
+			}),
+		)
+		expect(preflight.headers.get('access-control-allow-origin')).toBe('https://not.muzone.my.id')
+		expect(preflight.headers.get('access-control-allow-headers')).toContain('MCP-Protocol-Version')
+
+		const blocked = await app.handle(
+			new Request('http://localhost/mcp', {
+				method: 'POST',
+				headers: {
+					origin: 'https://evil.example',
+					authorization: 'Bearer not_valid',
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream',
+				},
+				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+			}),
+		)
+		expect(blocked.status).toBe(403)
+		expectSecurityHeaders(blocked)
+		expect(releaseCount()).toBe(0)
 	})
 
 	it('handles initialize and tools/list with all 5 read tools and security headers', async () => {

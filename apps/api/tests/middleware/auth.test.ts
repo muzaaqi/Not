@@ -110,12 +110,61 @@ describe('resolveActor with Bearer not_ API keys', () => {
 		expect(sessionCalled).toBe(false)
 	})
 
-	it('throws TooManyRequestsError (429) when verifyApiKey reports RATE_LIMITED', async () => {
+	it('returns null without falling back to session auth for malformed Bearer not_ headers', async () => {
+		for (const headerValue of ['Bearer not_abc extra', 'Bearer not_']) {
+			let sessionCalled = false
+			const result = await resolveActor(
+				dummyDb,
+				new Headers({
+					authorization: headerValue,
+					cookie: 'better-auth.session_token=valid-cookie',
+				}),
+				dummyAuthConfig,
+				[],
+				{
+					getSession: async () => {
+						sessionCalled = true
+						return { user: { id: 'cookie-user' } }
+					},
+				},
+			)
+			expect(result).toBeNull()
+			expect(sessionCalled).toBe(false)
+		}
+	})
+
+	it('throws TooManyRequestsError (429) with retryAfterSeconds for RATE_LIMITED and USAGE_EXCEEDED', async () => {
+		let caughtRateLimit: unknown = null
+		try {
+			await resolveActor(
+				dummyDb,
+				new Headers({ authorization: 'Bearer not_limited_key' }),
+				dummyAuthConfig,
+				[],
+				{
+					verifyApiKey: async () => ({
+						valid: false,
+						error: {
+							code: 'RATE_LIMITED',
+							message: 'Rate limit exceeded',
+							details: { tryAgainIn: 45_200 },
+						},
+						key: null,
+					}),
+					getSession: async () => null,
+				},
+			)
+		} catch (error) {
+			caughtRateLimit = error
+		}
+		expect(caughtRateLimit).toBeInstanceOf(TooManyRequestsError)
+		expect((caughtRateLimit as TooManyRequestsError).retryAfterSeconds).toBe(46)
+
 		await expect(
-			resolveActor(dummyDb, new Headers({ authorization: 'Bearer not_limited_key' }), dummyAuthConfig, [], {
+			resolveActor(dummyDb, new Headers({ authorization: 'Bearer not_exhausted_key' }), dummyAuthConfig, [], {
 				verifyApiKey: async () => ({
 					valid: false,
-					error: { code: 'RATE_LIMITED', message: 'Rate limit exceeded' },
+					error: { code: 'USAGE_EXCEEDED', message: 'API Key usage exceeded' },
 					key: null,
 				}),
 				getSession: async () => null,

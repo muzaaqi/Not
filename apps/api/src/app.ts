@@ -12,7 +12,7 @@ import { publicModule } from './modules/public'
 import { tasksModule } from './modules/tasks'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
-import { ConflictError, UnprocessableError } from './utils/errors'
+import { ConflictError, ForbiddenError, TooManyRequestsError, UnprocessableError } from './utils/errors'
 import { toOpenApiSchema } from './utils/openapi-schema'
 import { applySecurityHeaders, SECURITY_HEADERS } from './utils/security-headers'
 
@@ -51,7 +51,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			cors({
 				origin: (request: Request) => isOriginAllowed(request.headers.get('origin'), getAllowedOrigins()),
 				methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-				allowedHeaders: ['Content-Type', 'Authorization'],
+				allowedHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version'],
 				exposeHeaders: ['set-auth-token'],
 				credentials: true,
 			}),
@@ -74,6 +74,9 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			}
 			if (errorStatus === 429 || errorName === 'TooManyRequestsError') {
 				set.status = 429
+				if (error instanceof TooManyRequestsError && error.retryAfterSeconds !== undefined) {
+					set.headers['retry-after'] = String(error.retryAfterSeconds)
+				}
 				return { error: 'Rate limit exceeded' }
 			}
 			if (errorName === 'ValidationError' || errorStatus === 422) {
@@ -110,12 +113,16 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			}
 			return withDb(acquireDb, (db) => createAuth(db, authConfig, getAllowedOrigins()).handler(request))
 		})
-		.all('/mcp', ({ request }) =>
-			withAuthenticatedStreamingDb(acquireDb, request, options, async (db, actor) => {
+		.all('/mcp', ({ request }) => {
+			const origin = request.headers.get('origin')
+			if (origin && !isOriginAllowed(origin, getAllowedOrigins())) {
+				throw new ForbiddenError()
+			}
+			return withAuthenticatedStreamingDb(acquireDb, request, options, async (db, actor) => {
 				const response = await createNotMcpHandler(db, actor).fetch(request)
 				return withSecurityHeaders(response)
-			}),
-		)
+			})
+		})
 		.use(publicModule())
 		.use(projectsModule(acquireDb, options))
 		.use(tasksModule(acquireDb, options))
