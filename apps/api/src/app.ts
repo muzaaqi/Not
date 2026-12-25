@@ -3,7 +3,8 @@ import { openapi } from '@elysia/openapi'
 import { Elysia } from 'elysia'
 import type { DbProvider } from './db/client'
 import { withDb } from './db/with-db'
-import type { AuthProviderOptions } from './middleware/auth'
+import { createNotMcpHandler } from './mcp/server'
+import { type AuthProviderOptions, withAuthenticatedDb } from './middleware/auth'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
@@ -13,11 +14,24 @@ import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
 import { ConflictError, UnprocessableError } from './utils/errors'
 import { toOpenApiSchema } from './utils/openapi-schema'
-import { applySecurityHeaders } from './utils/security-headers'
+import { applySecurityHeaders, SECURITY_HEADERS } from './utils/security-headers'
 
 export type CreateAppOptions = AuthProviderOptions
 
 const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
+const MCP_OPENAPI_EXCLUDE_PATTERN = /^\/mcp(\/|$)/
+
+function withSecurityHeaders(response: Response): Response {
+	const headers = new Headers(response.headers)
+	for (const [headerName, headerValue] of Object.entries(SECURITY_HEADERS)) {
+		headers.set(headerName, headerValue)
+	}
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	})
+}
 
 function resolveErrorStatus(error: unknown): number | undefined {
 	if (typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number') {
@@ -84,7 +98,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		.use(
 			openapi({
 				documentation: { info: { title: 'Not API', version: '0.1.0' } },
-				exclude: { paths: [AUTH_OPENAPI_EXCLUDE_PATTERN] },
+				exclude: { paths: [AUTH_OPENAPI_EXCLUDE_PATTERN, MCP_OPENAPI_EXCLUDE_PATTERN] },
 				mapJsonSchema: { zod: toOpenApiSchema },
 			}),
 		)
@@ -96,6 +110,12 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			}
 			return withDb(acquireDb, (db) => createAuth(db, authConfig, getAllowedOrigins()).handler(request))
 		})
+		.all('/mcp', ({ request }) =>
+			withAuthenticatedDb(acquireDb, request.headers, options, async (db, actor) => {
+				const response = await createNotMcpHandler(db, actor).fetch(request)
+				return withSecurityHeaders(response)
+			}),
+		)
 		.use(publicModule())
 		.use(projectsModule(acquireDb, options))
 		.use(tasksModule(acquireDb, options))

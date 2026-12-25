@@ -1,0 +1,18 @@
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import type { Db } from '../db/client'
+import type { ActorContext } from '../middleware/auth'
+import { MCP_TOOL_INSTRUCTIONS, registerReadTools } from './tools'
+
+export function createNotMcpHandler(db: Db, actor: ActorContext) {
+	return createMcpHandler(
+		() => {
+			const server = new McpServer(
+				{ name: 'not-api', version: '0.1.0' },
+				{ instructions: MCP_TOOL_INSTRUCTIONS },
+			)
+			registerReadTools(server, db, actor)
+			return server
+		},
+		{ legacy: 'stateless' },
+	)
+}
