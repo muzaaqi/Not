@@ -10,6 +10,7 @@ ordered list of work. References like `R3` point to requirement ids in PRODUCT.m
 
 Phase 0 and Phase 1 are the current focus.
 
+- [ ] **Push `feat/schema-v1` and merge PR** - `[MVP]` push branch `feat/schema-v1` to GitHub, verify CI is green, and merge to `main`
 - [ ] **Diagram acceptance test** - `[MVP]` render 8-10 real diagrams (2+ each: flowchart, ER, class, sequence) with `mermaid_flutter`; compare with official mermaid.js (PRODUCT.md section 9)
   - Done when: all criteria in section 9 pass, or the WebView contingency is chosen and recorded in the decision log
 - [ ] **Confirm Google sign-in on Android** - `[MVP]` OAuth client with the debug and release SHA-1 fingerprints; confirm the ID token reaches Better Auth
@@ -17,11 +18,10 @@ Phase 0 and Phase 1 are the current focus.
 
 ## Waiting On
 
-- [ ] **Offline answer** - `[decision]` is v1 online-only, or must the app work offline from day one? Blocks the Flutter data layer design
-- [ ] **Confirm proposed defaults** - `[decision]` subtasks as tasks with `parent_id` shown as a checklist; `position` column; no priority or labels in v1; agent identity = `created_by` + API key name
+- [ ] **Offline answer for mobile v1** - `[decision]` is Android v1 online-only while Desktop targets offline-first? Blocks the Flutter data layer design
 - [ ] **Confirm Active view** - `[decision]` replaces the old Today view now that there are no due dates (R7)
 - [ ] **Confirm diagram baseline** - `[decision]` `mermaid_flutter` baseline, WebView + mermaid.js as contingency
-- [ ] **Visual design** - `[decision]` no design exists yet; the HTML mockup uses temporary styling
+- [ ] **Visual design** - `[decision]` no final design exists yet; the HTML mockup uses temporary styling
 - [ ] **Social providers beyond Google** - `[decision]` not needed for Android v1
 
 ## Phase 1: Walking skeleton (auth, projects, tasks, board, deployed)
@@ -29,31 +29,27 @@ Phase 0 and Phase 1 are the current focus.
 ### Setup and infrastructure
 
 - [ ] **Project skills** - `[P1]` create `.agents/skills/` and port the planning, review and diagnosis skills from the other projects
-- [ ] **Create the GitHub repository** - `[MVP]` push the monorepo; protect `main`; enable Actions
-- [ ] **Neon database** - `[MVP]` create the project and a branch for development; name the databases `not_dev` and `not_prod` (`not` is a reserved SQL word) and store the URL as the secret `API_DATABASE_URL`
-- [ ] **Hyperdrive configuration** - `[MVP]` create it for the Neon database; put its id in `apps/api/wrangler.jsonc`
-- [ ] **Cloudflare secrets in GitHub** - `[MVP]` `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `API_DATABASE_URL` on a `production` environment
-- [ ] **Domain** - `[MVP]` route `not.muzone.my.id` (or an API subdomain) to the Worker; decide the API hostname
-- [ ] **First manual deploy** - `[MVP]` `bunx wrangler deploy`, then confirm `GET /health`
-  - Done when: the deploy workflow also succeeds from GitHub Actions
-- [ ] **Verify the untested pieces** - `[MVP]` real Hyperdrive, `docker build`, and each GitHub workflow have never run; run and fix them
+- [ ] **Protect `main` branch** - `[MVP]` GitHub repo `muzaaqi/Not` exists and Actions run cleanly; add branch protection requiring green `CI`
+- [ ] **Hyperdrive configuration** - `[MVP]` create Hyperdrive for Neon and replace placeholder id in `apps/api/wrangler.jsonc`
+- [ ] **Production secrets in GitHub** - `[MVP]` set `API_DATABASE_URL_UNPOOLED` (for `db-migrate.yml`) and Cloudflare secrets when re-enabling Workers deploy
+- [ ] **Domain** - `[MVP]` route `not.muzone.my.id` (or an API subdomain) to the API host; decide the canonical API hostname
+- [ ] **Verify remaining untested infra** - `[MVP]` `ci.yml` and `docker-api.yml` already pass; still untested: real Hyperdrive, `db-migrate.yml`, and production deploy
 
-### Backend
+### Backend (in order)
 
-- [ ] **Schema v1** - `[MVP]` modular `snakeCase.table` schema files (`base`, `projects`, `tasks`, `notes`, `links`) are written in `apps/api/src/db/schema/` with partial unique indexes and soft-deletable memberships/links. Still remaining: Better Auth tables (`users`, `sessions`, `accounts`, `verifications`), making `created_by_user_id` NOT NULL once auth exists, and generating + applying the first migration
-- [ ] **Authorization through membership** - `[MVP]` R10: every query scoped by project membership; user B cannot read user A's project (returns not found)
-- [ ] **General project** - `[MVP]` created automatically per user, flagged `is_inbox`, cannot be deleted or shared
-- [ ] **Auth with Better Auth in the API** - `[MVP]` Google sign-in, session or bearer token for mobile (R1)
-- [ ] **Projects API** - `[MVP]` create, rename, archive, list (R2)
-- [ ] **Tasks API** - `[MVP]` CRUD, status change, subtasks (two levels), move to another project, duplicate, reorder
-- [ ] **OpenAPI export and Dart client** - `[MVP]` spec committed, CI fails when stale (R8); generate the Dart client
-- [ ] **Optimistic concurrency** - `[MVP]` reject writes with a stale `version`
+- [ ] **Auth with Better Auth in the API** - `[MVP]` wire `apps/api/src/utils/auth.ts` runtime (Google sign-in, `bearer()` for mobile, `relations-v2`, `@better-auth/api-key`); verify `api:build:worker` and `wrangler dev` immediately (R1)
+- [ ] **Authorization through membership** - `[MVP]` shared `assertProjectMember` helper in `modules/projects/access.ts`; every query scoped by `project_members`; foreign resource returns `404` (R10)
+- [ ] **General project** - `[MVP]` auto-create per user on sign-up, flagged `is_inbox`, cannot be deleted or shared (`projects_one_inbox_per_user` already enforced in DB)
+- [ ] **Optimistic concurrency** - `[MVP]` reject writes with stale `expected_version` with `409`
+- [ ] **Projects API** - `[MVP]` create, rename, pin (`pinned_at`), archive (`archived_at`), list; protect `General` from delete (R2)
+- [ ] **Tasks API** - `[MVP]` CRUD, status change (`todo`/`doing`/`done`), 2-level subtasks, move to another project (cascades subtasks via DB FK, soft-deletes old links), duplicate, reorder (`position` integer step 1024)
+- [ ] **OpenAPI export and Dart client** - `[MVP]` spec committed and CI drift check active (R8); generate `packages/api-client-dart`
 
 ### Mobile (Flutter, Android)
 
-- [ ] **Flutter project skeleton** - `[MVP]` CLI scaffold and dependencies installed (`flutter_riverpod`, `freezed`, `go_router`, `dio`, `mocktail`, `riverpod_lint` active, `ProviderScope` wired); still remaining: feature folders (`lib/core`, `lib/features`) and pinning Flutter version in `mise.toml` when CI builds mobile
-- [ ] **Sign-in screen and session handling** - `[MVP]` secure token storage, sign out
-- [ ] **Home: project list** - `[MVP]` General first, then projects; pin and archive
+- [ ] **Flutter feature folders and core wiring** - `[MVP]` scaffold and deps already installed (`riverpod_lint` active, `ProviderScope` wired); add `lib/core/` and `lib/features/<name>/` and pin Flutter version in `mise.toml` when CI builds mobile
+- [ ] **Sign-in screen and session handling** - `[MVP]` secure token storage (`flutter_secure_storage`), sign out
+- [ ] **Home: project list** - `[MVP]` General first, then pinned and active projects; pin and archive
 - [ ] **Board screen** - `[MVP]` R3: status bar with counts, one column at a time, full-width cards, floating + button
 - [ ] **Swipe to advance and the → button** - `[MVP]` with haptic feedback
 - [ ] **Task detail sheet** - `[MVP]` status, short description, subtask checklist with progress, linked notes placeholder
@@ -65,10 +61,10 @@ Phase 0 and Phase 1 are the current focus.
 
 ## Phase 2: Notes and links
 
-- [ ] **Notes API** - `[MVP]` CRUD, move between projects, version check (R4)
-- [ ] **Link table API** - `[MVP]` task-note links, backlinks in both directions (R5)
+- [ ] **Notes API** - `[MVP]` CRUD, pin (`pinned_at`), move between projects, version check (R4)
+- [ ] **Link table API** - `[MVP]` task-note links and backlinks in both directions (R5; same-project active trigger `enforce_task_note_link_same_project` already in DB)
 - [ ] **Markdown renderer with `mermaid` block builder** - `[MVP]` `flutter_markdown_plus`; unknown blocks fall back to code
-- [ ] **`DiagramView` with fallback** - `[MVP]` pinned `mermaid_flutter`; show the code block and error on failure
+- [ ] **`DiagramView` with fallback** - `[MVP]` pinned `mermaid_flutter` `0.8.0`; show the code block and error on failure
 - [ ] **Editor: Read, Edit, Source modes** - `[MVP]` plain `TextField`; switching modes never changes content
 - [ ] **Toolbar** - `[MVP]` headings, bold/italic/strike, lists, checklist, link, code, quote, table
 - [ ] **Diagram templates** - `[MVP]` insert flowchart, ER, class and sequence skeletons
@@ -77,23 +73,23 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **Quick capture to General** - `[MVP]` home + button, no project question (R6)
 - [ ] **Move note to a project** - `[MVP]` from General or any project
 - [ ] **Copy as Markdown and export `.md`** - `[MVP]`
-- [ ] **Notes tab per project and a global Notes list** - `[MVP]`
+- [ ] **Notes tab per project and a global Notes list** - `[MVP]` (`notes_global_recent_idx` already in DB)
 
 ## Phase 3: Agents (MCP)
 
-- [ ] **Per-agent API keys** - `[MVP]` create, name, revoke; every agent action records the key name
-- [ ] **MCP server, stateless Streamable HTTP** - `[MVP]` served from the API (R9)
+- [ ] **Per-agent API keys** - `[MVP]` create, name, revoke on top of `apikeys`; every agent write stores `created_by = agent`, `created_by_api_key_id`, and `created_by_label` snapshot
+- [ ] **MCP server, stateless Streamable HTTP** - `[MVP]` served from the API using `@modelcontextprotocol/server` `WebStandardStreamableHTTPServerTransport` (R9)
 - [ ] **`get_project_state`** - `[MVP]` bounded size, only essential fields: progress, in progress, next, open subtasks, recent notes
 - [ ] **Read tools** - `[MVP]` `list_projects`, `list_tasks`, `get_task`, `get_note`; field selection and cursor pagination; hard output limits
-- [ ] **Agent badge in the UI** - `[MVP]` items created by an agent are marked and show the key name
+- [ ] **Agent badge in the UI** - `[MVP]` items created by an agent show the `agent-soft` badge and `created_by_label`
 - [ ] **Tool descriptions and a short usage guide for agents** - `[MVP]` test with a real agent workflow before widening
 
 ## Phase 4: Cross-project views and P1 features
 
 ### Views and navigation
 
-- [ ] **Active view** - `[MVP]` all tasks in Doing across projects, grouped by project (R7, pending confirmation)
-- [ ] **Global search** - `[P1]` tasks and notes, fuzzy matching
+- [ ] **Active view** - `[MVP]` all tasks in Doing across projects, grouped by project (R7; `tasks_active_idx` already in DB)
+- [ ] **Global search** - `[P1]` tasks and notes, fuzzy matching (add `pg_trgm` / GIN index migration here)
 - [ ] **Quick switcher and recently opened** - `[P1]` jump to a project, task or note
 - [ ] **Trash with restore** - `[P1]` uses soft delete
 
@@ -116,8 +112,8 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **`[[link]]` autocomplete** - `[P1]`
 - [ ] **Outline from headings in Read mode** - `[P1]`
 - [ ] **Note templates** - `[P1]` lecture notes, technical decision, meeting notes
-- [ ] **Pin notes** - `[P1]`
-- [ ] **Revision history with restore** - `[P1]` `note_revisions` with `created_by`
+- [ ] **Pin notes** - `[P1]` (`pinned_at` column already in DB)
+- [ ] **Revision history with restore** - `[P1]` API and UI over `note_revisions` (table already in DB)
 - [ ] **Images in notes** - `[P1]` file storage and upload
 
 ### Agents and data
@@ -133,9 +129,11 @@ Phase 0 and Phase 1 are the current focus.
 
 ## Phase 5: Platforms
 
-- [ ] **Web app** - `[P2]` TanStack Start (React) with shadcn/ui, shares the OpenAPI client; port the shortU conventions into `apps/web/AGENTS.md`; deploy to Workers
-- [ ] **Desktop with Tauri** - `[P2]` wraps the web app; system-browser OAuth with deep link
-- [ ] **Offline-first sync** - `[P2]` evaluate a sync engine; schema is already sync-ready
+- [ ] **Web app features** - `[P2]` `apps/web` (TanStack Start SSR, `@not/ui`, `@elysia/eden`, `@tanstack/react-query`, `@shadcn/lint`) already scaffolded; build routes, auth, and deploy workflow
+- [ ] **Desktop app features** - `[P2]` `apps/desktop` (Tauri 2 + Vite React 19 SPA, `@not/ui`, `@shadcn/lint`) already scaffolded; wire system-browser OAuth with deep link and local storage
+- [ ] **Shared TS package (`packages/shared`)** - `[P2]` extract shared Eden client, Zod schemas, and query keys once `apps/web` and `apps/desktop` consume the same endpoints
+- [ ] **Offline-first sync & optional local MCP bridge** - `[P2]` evaluate sync engine for Desktop (and Mobile later); optional thin local MCP bridge over local store
+- [ ] **Design tokens pipeline (`packages/design-tokens`)** - `[P2]` generate `packages/ui/src/styles/globals.css` and Flutter `NotColors` / `ColorScheme` from one OKLCH source
 - [ ] **iOS and Sign in with Apple** - `[P2]`
 - [ ] **Material You dynamic color** - `[P2]`
 - [ ] **Customizable bottom navigation** - `[P2]`
@@ -168,10 +166,15 @@ voice capture · in-app AI writing · graph view · real-time cursors · custom 
 
 - [x] ~~Product requirements drafted~~ (2026-12-19) - PRODUCT.md v0.6
 - [x] ~~Stack decisions~~ (2026-12-19) - Bun + Elysia 2, Drizzle 1.0, OpenAPI, Neon, Cloudflare Workers + Docker, Bun workspaces + mise
-- [x] ~~API scaffold~~ (2026-12-18) - Worker and Bun entry points, schema draft, Dockerfile, four GitHub workflows; tested locally, see the verification list in Phase 1
+- [x] ~~API scaffold~~ (2026-12-18) - Worker and Bun entry points, schema draft, Dockerfile, GitHub workflows
 - [x] ~~Interactive HTML mockup v2~~ (2026-12-19) - note: it still shows due dates and the Today view, which were removed afterwards
 - [x] ~~Feature research and catalog~~ (2026-12-20) - Linear, Things, Todoist, Obsidian, MCP design guidance
-- [x] ~~Scaffold aligned with AGENTS.md and renamed to Not~~ (2026-12-23) - snake_case JSON, `API_` variables with fail-fast `validateApiConfig()`, `modules/projects`, `withDb`, schema with shared fields, `project_members` and links; first migration regenerated (never applied outside a local test database)
-- [x] ~~Tooling baseline~~ (2026-12-23) - Biome, `bun test` (9 tests), `mise run lint`, `api:test`, `test`; CI runs lint, typecheck and tests
-- [x] ~~Validation switched to Zod 4~~ (2026-12-24) - OpenAPI generated from Zod schemas, snake_case output, no `$schema` noise; verified with tests, the Worker bundle (about 340 KiB gzip) and the Worker runtime against PostgreSQL
+- [x] ~~Scaffold aligned with AGENTS.md and renamed to Not~~ (2026-12-23) - snake_case JSON, `API_` variables with fail-fast `validateApiConfig()`, `modules/projects`, `withDb`, modular schema
+- [x] ~~Tooling baseline~~ (2026-12-23) - Biome, `bun test`, `mise run lint`, `api:test`, `test`
+- [x] ~~Validation switched to Zod 4~~ (2026-12-24) - OpenAPI generated from Zod schemas, snake_case output, no `$schema` noise
 - [x] ~~Full monorepo framework & dependency setup~~ (2026-12-24) - Official CLI scaffolds for `apps/api` (Elysia 2 RC, MuMu structure, port 3001), `apps/web` (TanStack Start SSR, port 3000), `apps/desktop` (Tauri 2 + Vite React SPA, port 3002), `apps/mobile` (Flutter Android + `riverpod_lint`), and shared `packages/ui` (`@not/ui`, shadcn `base-luma` + Noto Sans); centralized `.env.example` & `.gitignore`; Biome + `@shadcn/lint` + all 4 TS typechecks green
+- [x] ~~GitHub repo, CI, and Docker workflow green~~ (2026-12-25) - Pushed to `git@github.com:muzaaqi/Not.git`, removed `deploy-api.yml`, fixed CI build order (`web:build` before `typecheck`), `CI` (27s) and `docker-api.yml` (2m14s) green
+- [x] ~~Neon Postgres project and `dev` branch~~ (2026-12-25) - Linked `odd-violet-62840051` (`Not`), created isolated `dev` branch (`br-ancient-base-bsaci2eh`, TTL `7d`), wired `API_DATABASE_URL` (pooled) and `API_DATABASE_URL_UNPOOLED` (direct) in root `.env.local`
+- [x] ~~Postgres/Neon skills installed~~ (2026-12-25) - `supabase-postgres-best-practices`, `neon-postgres`, `postgresql-table-design`, `postgresql-optimization` installed globally via `bunx`
+- [x] ~~Confirm proposed Schema v1 defaults~~ (2026-12-25) - Resolved via `/grill-me`: same-project `task_note_links` trigger, subtask `ON UPDATE CASCADE`, agent attribution snapshot (`created_by_api_key_id`, `created_by_label`), `pinned_at`, `note_revisions`, integer `position` (step 1024), `created_by_user_id NOT NULL REFERENCES users(id)`, `pg_trgm` deferred to Phase 4
+- [x] ~~Schema v1~~ (2026-12-25) - Better Auth (`users`, `sessions`, `accounts`, `verifications`, `apikeys`), `note_revisions`, `pinned_at`, agent attribution, `CHECK` constraints, `tasks_parent_same_project_fkey` (`ON UPDATE CASCADE`), `enforce_task_note_link_same_project` trigger, `tasks_active_idx`, `notes_global_recent_idx`; migrated and live invariant-tested on Neon `dev` branch

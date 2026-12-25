@@ -1,17 +1,17 @@
 import { sql } from 'drizzle-orm'
-import { index, snakeCase, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { check, index, snakeCase, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { baseColumns } from './base'
 import { notes } from './notes'
+import { projects } from './projects'
 import { tasks } from './tasks'
 
-/**
- * Many-to-many link between tasks and notes (backlinks come from this table).
- * Soft-deletable so unlinking and re-linking the same pair works cleanly.
- */
 export const taskNoteLinks = snakeCase.table(
 	'task_note_links',
 	{
 		...baseColumns,
+		projectId: uuid()
+			.notNull()
+			.references(() => projects.id),
 		taskId: uuid()
 			.notNull()
 			.references(() => tasks.id),
@@ -24,5 +24,7 @@ export const taskNoteLinks = snakeCase.table(
 			.on(table.taskId, table.noteId)
 			.where(sql`${table.deletedAt} IS NULL`),
 		index('task_note_links_note_idx').on(table.noteId).where(sql`${table.deletedAt} IS NULL`),
+		index('task_note_links_project_idx').on(table.projectId).where(sql`${table.deletedAt} IS NULL`),
+		check('task_note_links_version_positive', sql`${table.version} >= 1`),
 	],
 )

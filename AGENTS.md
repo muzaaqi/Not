@@ -331,9 +331,7 @@ Shared UI lives in `lib/core/ui/`. Create a shared component only when a second 
   (`project_id`).
 - **Zod schemas:** names end with `Schema` (`CreateProjectBodySchema`); array fields are plural (`role_ids`), single foreign keys singular (`project_id`).
 - **Files:** `kebab-case` in TypeScript, `snake_case` in Dart. Components and classes `PascalCase`.
-- **Comments:** every exported function and non-obvious block gets a doc comment saying what it does, how if
-  non-obvious, and where it is used and what it imports. Do not comment the obvious. No commented-out code, no stray
-  `console.log` or `print`.
+- **Comments:** Do not write inline comments, block comments, or JSDoc/docstrings unless the pilot explicitly asks for them. Keep code self-explanatory through clear naming and small functions. No commented-out code, no stray `console.log` or `print`.
 - Prefer small, single-purpose files over large ones; split before a file becomes hard to scan.
 
 ---
