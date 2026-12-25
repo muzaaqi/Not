@@ -35,10 +35,9 @@ describe('extractBearerApiKey', () => {
 describe('assertActorPermissions', () => {
 	it('allows human actors unconditionally and enforces permissions strictly for agent actors', () => {
 		expect(() =>
-			assertActorPermissions(
-				{ userId: 'user-1', kind: 'human', apiKeyId: null, label: null },
-				[{ resource: 'projects', action: 'write' }],
-			),
+			assertActorPermissions({ userId: 'user-1', kind: 'human', apiKeyId: null, label: null }, [
+				{ resource: 'projects', action: 'write' },
+			]),
 		).not.toThrow()
 
 		expect(() =>
@@ -113,20 +112,14 @@ describe('resolveActor with Bearer not_ API keys', () => {
 
 	it('throws TooManyRequestsError (429) when verifyApiKey reports RATE_LIMITED', async () => {
 		await expect(
-			resolveActor(
-				dummyDb,
-				new Headers({ authorization: 'Bearer not_limited_key' }),
-				dummyAuthConfig,
-				[],
-				{
-					verifyApiKey: async () => ({
-						valid: false,
-						error: { code: 'RATE_LIMITED', message: 'Rate limit exceeded' },
-						key: null,
-					}),
-					getSession: async () => null,
-				},
-			),
+			resolveActor(dummyDb, new Headers({ authorization: 'Bearer not_limited_key' }), dummyAuthConfig, [], {
+				verifyApiKey: async () => ({
+					valid: false,
+					error: { code: 'RATE_LIMITED', message: 'Rate limit exceeded' },
+					key: null,
+				}),
+				getSession: async () => null,
+			}),
 		).rejects.toBeInstanceOf(TooManyRequestsError)
 	})
 

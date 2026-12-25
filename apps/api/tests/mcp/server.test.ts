@@ -176,13 +176,7 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		const tools = ((listBody.result as { tools?: Array<{ name: string }> })?.tools ?? []).map(
 			(tool) => tool.name,
 		)
-		expect(tools.sort()).toEqual([
-			'get_note',
-			'get_project_state',
-			'get_task',
-			'list_projects',
-			'list_tasks',
-		])
+		expect(tools.sort()).toEqual(['get_note', 'get_project_state', 'get_task', 'list_projects', 'list_tasks'])
 		expect(releaseCount()).toBe(2)
 	})
 

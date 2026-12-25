@@ -79,7 +79,7 @@ export function assertActorPermissions(actor: ActorContext, required: Permission
 	if (!permissions) throw new ForbiddenError()
 	for (const requirement of required) {
 		const allowedActions = permissions[requirement.resource]
-		if (!allowedActions || !allowedActions.includes(requirement.action)) {
+		if (!allowedActions?.includes(requirement.action)) {
 			throw new ForbiddenError()
 		}
 	}

@@ -226,6 +226,39 @@ describe('app', () => {
 		expect(spec.paths['/links'].post.responses).toHaveProperty('409')
 		expect(spec.paths['/links/{linkId}'].delete.responses).toHaveProperty('409')
 		expect(paths.some((path) => path.startsWith('/api/auth'))).toBe(false)
+		expect(paths.some((path) => path.startsWith('/mcp'))).toBe(false)
+		const restOperations = [
+			spec.paths['/projects'].get,
+			spec.paths['/projects'].post,
+			spec.paths['/projects/{projectId}'].get,
+			spec.paths['/projects/{projectId}'].patch,
+			spec.paths['/projects/{projectId}'].delete,
+			spec.paths['/projects/{projectId}/tasks'].get,
+			spec.paths['/projects/{projectId}/tasks'].post,
+			spec.paths['/projects/{projectId}/tasks/reorder'].post,
+			spec.paths['/tasks/active'].get,
+			spec.paths['/tasks/{taskId}'].get,
+			spec.paths['/tasks/{taskId}'].patch,
+			spec.paths['/tasks/{taskId}'].delete,
+			spec.paths['/tasks/{taskId}/move'].post,
+			spec.paths['/tasks/{taskId}/duplicate'].post,
+			spec.paths['/notes'].get,
+			spec.paths['/projects/{projectId}/notes'].get,
+			spec.paths['/projects/{projectId}/notes'].post,
+			spec.paths['/notes/{noteId}'].get,
+			spec.paths['/notes/{noteId}'].patch,
+			spec.paths['/notes/{noteId}'].delete,
+			spec.paths['/notes/{noteId}/move'].post,
+			spec.paths['/tasks/{taskId}/notes'].get,
+			spec.paths['/tasks/{taskId}/notes'].post,
+			spec.paths['/notes/{noteId}/tasks'].get,
+			spec.paths['/links'].post,
+			spec.paths['/links/{linkId}'].delete,
+		]
+		for (const operation of restOperations) {
+			expect(operation.responses).toHaveProperty('403')
+			expect(operation.responses).toHaveProperty('429')
+		}
 		expect(spec.paths['/projects'].get.parameters).toEqual(
 			expect.arrayContaining([expect.objectContaining({ name: 'include_archived', in: 'query' })]),
 		)
