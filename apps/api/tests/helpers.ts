@@ -161,8 +161,17 @@ export function fakeProvider(
 						}
 						return []
 					}
-					return Object.assign(Promise.resolve().then(execute), {
-						returning: async () => execute(),
+					let executed = false
+					let cachedResult: unknown[] = []
+					const runOnce = () => {
+						if (!executed) {
+							executed = true
+							cachedResult = execute()
+						}
+						return cachedResult
+					}
+					return Object.assign(Promise.resolve().then(runOnce), {
+						returning: async () => runOnce(),
 					})
 				},
 			}),

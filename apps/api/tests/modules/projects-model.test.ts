@@ -28,6 +28,9 @@ describe('projects schemas', () => {
 	it('rejects missing or invalid expected_version, no-op patches, and whitespace fields', () => {
 		expect(UpdateProjectBodySchema.safeParse({ name: 'Rename' }).success).toBe(false)
 		expect(UpdateProjectBodySchema.safeParse({ expected_version: 0, name: 'Rename' }).success).toBe(false)
+		expect(
+			UpdateProjectBodySchema.safeParse({ expected_version: 2_147_483_648, name: 'Rename' }).success,
+		).toBe(false)
 		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1 }).success).toBe(false)
 		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1, name: '   ' }).success).toBe(false)
 		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1, icon: '   ' }).success).toBe(false)
@@ -36,6 +39,7 @@ describe('projects schemas', () => {
 	it('coerces DeleteProjectQuerySchema expected_version to a positive integer', () => {
 		expect(DeleteProjectQuerySchema.parse({ expected_version: '3' })).toEqual({ expected_version: 3 })
 		expect(DeleteProjectQuerySchema.safeParse({ expected_version: '0' }).success).toBe(false)
+		expect(DeleteProjectQuerySchema.safeParse({ expected_version: '2147483648' }).success).toBe(false)
 		expect(DeleteProjectQuerySchema.safeParse({ expected_version: '-1' }).success).toBe(false)
 		expect(DeleteProjectQuerySchema.safeParse({ expected_version: 'abc' }).success).toBe(false)
 		expect(DeleteProjectQuerySchema.safeParse({}).success).toBe(false)

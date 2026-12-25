@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 export { ErrorResponseSchema } from '../../utils/errors'
 
+const MAX_PG_INT = 2_147_483_647
+
 export const ProjectSchema = z.object({
 	id: z.uuid(),
 	name: z.string(),
@@ -31,7 +33,7 @@ export const CreateProjectBodySchema = z.object({
 
 export const UpdateProjectBodySchema = z
 	.object({
-		expected_version: z.number().int().min(1),
+		expected_version: z.number().int().min(1).max(MAX_PG_INT),
 		name: z.string().trim().min(1).max(120).optional(),
 		icon: z.string().trim().min(1).max(32).nullable().optional(),
 		pinned: z.boolean().optional(),
@@ -47,7 +49,7 @@ export const UpdateProjectBodySchema = z
 	)
 
 export const DeleteProjectQuerySchema = z.object({
-	expected_version: z.coerce.number().int().min(1),
+	expected_version: z.coerce.number().int().min(1).max(MAX_PG_INT),
 })
 
 export const DeletedProjectSchema = z.object({

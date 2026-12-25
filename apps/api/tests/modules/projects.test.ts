@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import { createApp } from '../../src/app'
+import { projectMembers } from '../../src/db/schema'
 import { ProjectNotFoundError } from '../../src/modules/projects/access'
 import { ProjectsService, toProject } from '../../src/modules/projects/service'
 import { ConflictError } from '../../src/utils/errors'
@@ -411,6 +413,20 @@ describe('ProjectsService', () => {
 		expect(Number.isNaN(Date.parse(deleted.deleted_at))).toBe(false)
 		expect(rows[0]?.deletedAt).not.toBeNull()
 		expect(members[0]?.deletedAt).not.toBeNull()
+		expect(members[0]?.version).toBe(2)
+	})
+
+	it('executes fakeProvider update with returning exactly once', async () => {
+		const { db, members } = fakeProvider(
+			[baseRow],
+			[{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }],
+		)
+		await db
+			.update(projectMembers)
+			.set({ updatedAt: new Date() })
+			.where(eq(projectMembers.projectId, baseRow.id))
+			.returning()
+		await Promise.resolve()
 		expect(members[0]?.version).toBe(2)
 	})
 })

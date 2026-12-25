@@ -549,7 +549,8 @@
                 "properties": {
                   "expected_version": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 2147483647
                   },
                   "name": {
                     "type": "string",
@@ -583,7 +584,8 @@
                 "properties": {
                   "expected_version": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 2147483647
                   },
                   "name": {
                     "type": "string",
@@ -617,7 +619,8 @@
                 "properties": {
                   "expected_version": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 2147483647
                   },
                   "name": {
                     "type": "string",
@@ -824,7 +827,8 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "maximum": 2147483647
             }
           }
         ],
