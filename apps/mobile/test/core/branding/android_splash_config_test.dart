@@ -33,6 +33,10 @@ void main() {
       ),
     );
     expect(
+      lightStyles,
+      isNot(contains('android:windowSplashScreenIconBackgroundColor')),
+    );
+    expect(
       darkStyles,
       contains(
         '<item name="android:windowSplashScreenBackground">#0A1018</item>',
@@ -43,6 +47,10 @@ void main() {
       contains(
         '<item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>',
       ),
+    );
+    expect(
+      darkStyles,
+      isNot(contains('android:windowSplashScreenIconBackgroundColor')),
     );
   });
 
@@ -64,8 +72,14 @@ void main() {
       expect(lightLogo, contains('fillAlpha="0.88"'));
       expect(darkLogo, contains('#C8D3EA'));
       expect(darkLogo, contains('fillAlpha="0.88"'));
+      expect(lightBg, contains('#F8FAFD'));
+      expect(lightBg, contains('android:width="288dp"'));
       expect(lightBg, contains('@drawable/ic_splash_logo'));
+      expect(darkBg, contains('#0A1018'));
+      expect(darkBg, contains('android:width="288dp"'));
       expect(darkBg, contains('@drawable/ic_splash_logo'));
+      expect(v21Bg, contains('#F8FAFD'));
+      expect(v21Bg, contains('android:width="288dp"'));
       expect(v21Bg, contains('@drawable/ic_splash_logo'));
     },
   );

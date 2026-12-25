@@ -13,7 +13,7 @@ class SplashScreen extends StatelessWidget {
       backgroundColor: context.colorScheme.surface,
       body: const SafeArea(
         child: Center(
-          child: NotBrandMark(size: 72, semanticLabel: AppStrings.appName),
+          child: NotBrandMark(size: 216, semanticLabel: AppStrings.appName),
         ),
       ),
     );

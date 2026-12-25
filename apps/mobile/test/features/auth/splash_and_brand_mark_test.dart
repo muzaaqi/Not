@@ -83,6 +83,10 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.byType(NotBrandMark), findsOneWidget);
+          expect(
+            tester.getSize(find.byType(NotBrandMark)),
+            const Size(216, 216),
+          );
           final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
           expect(
             scaffold.backgroundColor ?? theme.scaffoldBackgroundColor,

@@ -410,6 +410,7 @@ class _SlideDots extends StatelessWidget {
             button: true,
             selected: index == activeIndex,
             label: '${AppStrings.welcomeSlideIndicator} ${index + 1}',
+            onTap: () => onSelect(index),
             excludeSemantics: true,
             child: InkWell(
               onTap: () => onSelect(index),

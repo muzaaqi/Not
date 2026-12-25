@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -240,4 +241,48 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'slide dots expose TalkBack tap action and jump cleanly under reduce motion',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authControllerProvider.overrideWith(
+                () => _FakeAuthController(
+                  initialState: const AuthState.unauthenticated(),
+                ),
+              ),
+            ],
+            child: _app(disableAnimations: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final slide3Dot = find.bySemanticsLabel(
+          '${AppStrings.welcomeSlideIndicator} 3',
+        );
+        expect(
+          tester
+              .getSemantics(slide3Dot)
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+
+        await tester.tap(slide3Dot);
+        await tester.pump();
+        expect(find.text(AppStrings.welcomeSlide3Title), findsOneWidget);
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
 }
