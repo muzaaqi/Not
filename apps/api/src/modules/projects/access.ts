@@ -19,8 +19,9 @@ export async function assertProjectMember(
 	db: Db,
 	userId: string,
 	projectId: string,
+	options: { lock?: 'share' | 'update' } = {},
 ): Promise<ProjectMemberRow> {
-	const rows = await db
+	const baseQuery = db
 		.select({
 			projectId: projectMembers.projectId,
 			userId: projectMembers.userId,
@@ -37,6 +38,10 @@ export async function assertProjectMember(
 			),
 		)
 		.limit(1)
+
+	const rows = await (options.lock
+		? baseQuery.for(options.lock, { of: [projects, projectMembers] })
+		: baseQuery)
 
 	const membership = rows[0]
 	if (!membership) throw new ProjectNotFoundError()

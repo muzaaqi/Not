@@ -1,15 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
-
-const UNIQUE_VIOLATION_CODE = '23505'
-
-function isUniqueViolation(error: unknown): boolean {
-	if (typeof error !== 'object' || error === null) return false
-	if ('code' in error && error.code === UNIQUE_VIOLATION_CODE) return true
-	if ('cause' in error) return isUniqueViolation(error.cause)
-	return false
-}
+import { isUniqueViolation } from '../../utils/pg-errors'
 
 export async function ensureInboxProject(db: Db, userId: string): Promise<void> {
 	try {

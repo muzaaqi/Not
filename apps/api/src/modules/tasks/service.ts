@@ -1,8 +1,9 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
-import { projectMembers, projects, taskNoteLinks, tasks } from '../../db/schema'
+import { projectMembers, projects, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError, MAX_PG_INT, UnprocessableError } from '../../utils/errors'
+import { LinksService } from '../links/service'
 import { assertProjectMember } from '../projects/access'
 import type {
 	CreateTaskBody,
@@ -72,8 +73,13 @@ export function toTask(row: TaskWireRow): Task {
 	}
 }
 
-async function requireMemberTask(db: Db, userId: string, taskId: string): Promise<TaskWireRow> {
-	const [row] = await db
+async function requireMemberTask(
+	db: Db,
+	userId: string,
+	taskId: string,
+	options: { lock?: 'share' | 'update' } = {},
+): Promise<TaskWireRow> {
+	const baseQuery = db
 		.select(taskSelect)
 		.from(tasks)
 		.innerJoin(projectMembers, eq(projectMembers.projectId, tasks.projectId))
@@ -88,24 +94,18 @@ async function requireMemberTask(db: Db, userId: string, taskId: string): Promis
 			),
 		)
 		.limit(1)
+
+	const [row] = await (options.lock === 'share'
+		? baseQuery.for('share', { of: [tasks, projectMembers, projects] })
+		: options.lock === 'update'
+			? baseQuery.for('update', { of: tasks })
+			: baseQuery)
 	if (!row) throw new TaskNotFoundError()
 	return row
 }
 
 function parentCondition(parentId: string | null) {
 	return parentId === null ? isNull(tasks.parentId) : eq(tasks.parentId, parentId)
-}
-
-async function softDeleteActiveLinksForTasks(transaction: Db, taskIds: string[], now: Date): Promise<void> {
-	if (taskIds.length === 0) return
-	await transaction
-		.update(taskNoteLinks)
-		.set({
-			deletedAt: now,
-			updatedAt: now,
-			version: sql`${taskNoteLinks.version} + 1`,
-		})
-		.where(and(inArray(taskNoteLinks.taskId, taskIds), isNull(taskNoteLinks.deletedAt)))
 }
 
 async function computeNextPosition(
@@ -134,6 +134,32 @@ async function computeNextPosition(
 }
 
 export const TasksService = {
+	getMemberTask: async (
+		db: Db,
+		userId: string,
+		taskId: string,
+		options: { lock?: 'share' | 'update' } = {},
+	): Promise<{ id: string; projectId: string }> => {
+		const row = await requireMemberTask(db, userId, taskId, options)
+		return { id: row.id, projectId: row.projectId }
+	},
+
+	listActiveByIdsInProject: async (
+		db: Db,
+		projectId: string,
+		taskIds: string[],
+		limit: number,
+	): Promise<Task[]> => {
+		if (taskIds.length === 0) return []
+		const rows = await db
+			.select(taskSelect)
+			.from(tasks)
+			.where(and(eq(tasks.projectId, projectId), inArray(tasks.id, taskIds), isNull(tasks.deletedAt)))
+			.orderBy(asc(tasks.position), asc(tasks.createdAt))
+			.limit(limit)
+		return rows.map(toTask)
+	},
+
 	list: async (
 		db: Db,
 		userId: string,
@@ -279,7 +305,7 @@ export const TasksService = {
 				.where(and(eq(tasks.parentId, taskId), isNull(tasks.deletedAt)))
 
 			const affectedTaskIds = [taskId, ...allSubtasks.map((subtask) => subtask.id)]
-			await softDeleteActiveLinksForTasks(transaction, affectedTaskIds, now)
+			await LinksService.softDeleteActiveLinksForTasks(transaction, affectedTaskIds, now)
 
 			return {
 				id: deleted.id,
@@ -327,7 +353,7 @@ export const TasksService = {
 				.for('update')
 			const affectedTaskIds = [taskId, ...subtasks.map((subtask) => subtask.id)]
 
-			await softDeleteActiveLinksForTasks(transaction, affectedTaskIds, now)
+			await LinksService.softDeleteActiveLinksForTasks(transaction, affectedTaskIds, now)
 
 			const nextPosition =
 				body.position ?? (await computeNextPosition(transaction, body.target_project_id, nextStatus, null))

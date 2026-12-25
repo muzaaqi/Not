@@ -22,6 +22,9 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **Confirm diagram baseline** - `[decision]` `mermaid_flutter` baseline, WebView + mermaid.js as contingency
 - [ ] **Visual design** - `[decision]` no final design exists yet; the HTML mockup uses temporary styling
 - [ ] **Social providers beyond Google** - `[decision]` not needed for Android v1
+- [ ] **Note list response shape** - `[decision]` switch list endpoints (`GET /notes`, `/projects/:id/notes`, `/tasks/:id/notes`) to `NoteSummarySchema` with SQL-truncated `body_preview` (~240 chars) and keep full `body_markdown` on detail/mutation endpoints
+- [ ] **List pagination envelope** - `[decision]` wrap list endpoints with `{ items, next_cursor }` (`?cursor=&limit=`) before generating `packages/api-client-dart` to avoid breaking changes later
+- [ ] **Archived project mutation policy** - `[decision]` decide whether projects with `archived_at IS NOT NULL` remain mutable or become read-only (`409 Conflict` except unarchive/delete) (R2)
 
 ## Phase 1: Walking skeleton (auth, projects, tasks, board, deployed)
 
@@ -42,7 +45,11 @@ Phase 0 and Phase 1 are the current focus.
 - [x] ~~Optimistic concurrency~~ (2026-12-25) - Shared `ConflictError` (`409`) and `ErrorResponseSchema` in `utils/errors.ts`; `PATCH`/`DELETE` require `expected_version` (`>= 1`) and enforce atomic `WHERE version = $expectedVersion` after membership check so foreign resources still return `404`
 - [x] ~~Projects API~~ (2026-12-25) - `GET /projects` (`include_archived`, ordered `General` -> pinned -> recent), `GET /projects/:projectId` (includes archived direct link), `POST /projects` (`201`), `PATCH /projects/:projectId` (rename, icon, pin, archive), `DELETE /projects/:projectId?expected_version=` (soft delete project + active memberships); `General` protected from archive and delete (`409`) (R2)
 - [x] ~~Tasks API~~ (2026-12-25) - `GET/POST /projects/:projectId/tasks`, `POST /projects/:projectId/tasks/reorder`, `GET/PATCH/DELETE /tasks/:taskId`, `POST /tasks/:taskId/move` (soft-deletes active links before moving and cascades subtasks via DB FK; guarded by `enforce_no_active_links_on_move` trigger), `POST /tasks/:taskId/duplicate`; 2-level subtasks, gap-based `position` step `1024`, atomic `expected_version` (`409`)
-- [ ] **OpenAPI export and Dart client** - `[MVP]` spec committed and CI drift check active (R8); generate `packages/api-client-dart`
+- [ ] **API contract finalization** - `[MVP]` lock `NoteSummarySchema` (`body_preview` via DB `left(body_markdown, 240)`), `{ items, next_cursor }` pagination envelope, and archived-project mutation policy before generating clients
+- [ ] **Active tasks endpoint (`GET /tasks/active`)** - `[MVP]` cross-project list of `doing` tasks across active projects (R7; `tasks_active_idx` already in DB)
+- [ ] **Harden remaining write TOCTOU** - `[MVP]` apply in-transaction `FOR SHARE`/`FOR UPDATE` membership and active-project checks in `TasksService` (and `ProjectsService` update/remove) to match `NotesService` and `LinksService`
+- [ ] **Verify live PG trigger races and Worker memory** - `[MVP]` add rollback-safe integration check for concurrent `23505`/`P0001` races and test list payload peak memory under local Wrangler
+- [ ] **OpenAPI export and Dart client** - `[MVP]` spec committed and CI drift check active (R8); generate `packages/api-client-dart` after API contract finalization
 
 ### Mobile (Flutter, Android)
 
@@ -60,8 +67,8 @@ Phase 0 and Phase 1 are the current focus.
 
 ## Phase 2: Notes and links
 
-- [ ] **Notes API** - `[MVP]` CRUD, pin (`pinned_at`), move between projects, version check (R4)
-- [ ] **Link table API** - `[MVP]` task-note links and backlinks in both directions (R5; same-project active trigger `enforce_task_note_link_same_project` already in DB)
+- [x] ~~Notes API~~ (2026-12-25) - `GET /notes` (global recent list, hides archived/deleted projects by default), `GET/POST /projects/:projectId/notes`, `GET/PATCH/DELETE /notes/:noteId`, `POST /notes/:noteId/move` (locks projects `FOR SHARE` sorted by id and note `FOR UPDATE`, soft-deletes active links via `LinksService`); preserves `body_markdown` verbatim and `pinned_at` on repeat pin, `desc(notes.id)` tie-breaker, atomic `expected_version` (`409`), in-tx TOCTOU protection (R4)
+- [x] ~~Link table API~~ (2026-12-25) - `GET /tasks/:taskId/notes`, `POST /tasks/:taskId/notes` (atomic create-note-from-task with task `FOR SHARE` lock), `GET /notes/:noteId/tasks`, `POST /links` (`409` cross-project and `23505` duplicate), `DELETE /links/:linkId?expected_version=`; enforces cross-module service boundaries, `project_id` filtering on both sides, `P0001` mapping outside tx (`409`/`404` `LinkTargetNotFoundError`), and in-tx TOCTOU protection (R5)
 - [ ] **Markdown renderer with `mermaid` block builder** - `[MVP]` `flutter_markdown_plus`; unknown blocks fall back to code
 - [ ] **`DiagramView` with fallback** - `[MVP]` pinned `mermaid_flutter` `0.8.0`; show the code block and error on failure
 - [ ] **Editor: Read, Edit, Source modes** - `[MVP]` plain `TextField`; switching modes never changes content
@@ -76,7 +83,8 @@ Phase 0 and Phase 1 are the current focus.
 
 ## Phase 3: Agents (MCP)
 
-- [ ] **Per-agent API keys** - `[MVP]` create, name, revoke on top of `apikeys`; every agent write stores `created_by = agent`, `created_by_api_key_id`, and `created_by_label` snapshot
+- [ ] **Per-agent API keys and auth wiring** - `[MVP]` create, name, revoke on top of `apikeys`; wire `not_` bearer API key authentication into `middleware/auth.ts` (`resolveActor`), setting `created_by = agent`, `created_by_api_key_id`, `created_by_label` snapshot, and enforcing key scope (read-only default vs read-write), expiry, and creation rate limit
+- [ ] **Production security config checks** - `[MVP]` ensure `NODE_ENV=production` is set in Workers/Docker so DB-backed Better Auth `rate_limits` is active; confirm canonical API hostname in Tauri CSP
 - [ ] **MCP server, stateless Streamable HTTP** - `[MVP]` served from the API using `@modelcontextprotocol/server` `WebStandardStreamableHTTPServerTransport` (R9)
 - [ ] **`get_project_state`** - `[MVP]` bounded size, only essential fields: progress, in progress, next, open subtasks, recent notes
 - [ ] **Read tools** - `[MVP]` `list_projects`, `list_tasks`, `get_task`, `get_note`; field selection and cursor pagination; hard output limits
