@@ -180,3 +180,168 @@ describe('TasksService CRUD', () => {
 		expect(fake.links.every((link) => link.deletedAt !== null)).toBe(true)
 	})
 })
+
+describe('TasksService move, duplicate, and reorder', () => {
+	it('moves a top-level task, soft-deletes active links before updating project_id, and cascades subtasks', async () => {
+		const subtask = { ...baseTaskRow, id: SUBTASK_ID, parentId: baseTaskRow.id }
+		const parentLink = makeLink(baseTaskRow.id)
+		const subLink = makeLink(SUBTASK_ID)
+		const existingTargetTask = {
+			...baseTaskRow,
+			id: TASK_ID_2,
+			projectId: OTHER_PROJECT_ID,
+			position: 2048,
+		}
+		const fake = createTasksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow, subtask, existingTargetTask],
+			links: [parentLink, subLink],
+		})
+
+		const moved = await TasksService.move(fake.db, 'user-1', baseTaskRow.id, {
+			expected_version: 1,
+			target_project_id: OTHER_PROJECT_ID,
+		})
+		expect(moved.project_id).toBe(OTHER_PROJECT_ID)
+		expect(moved.position).toBe(existingTargetTask.position + POSITION_STEP)
+		expect(moved.version).toBe(2)
+		expect(fake.tasks.find((task) => task.id === SUBTASK_ID)?.projectId).toBe(OTHER_PROJECT_ID)
+		expect(fake.links.every((link) => link.deletedAt !== null)).toBe(true)
+	})
+
+	it('enforces 404 for foreign task/target and 409 for subtask move, same project, or stale version without losing links', async () => {
+		const subtask = { ...baseTaskRow, id: SUBTASK_ID, parentId: baseTaskRow.id }
+		const parentLink = makeLink(baseTaskRow.id)
+		const fake = createTasksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Target' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-1', role: 'owner' },
+			],
+			tasks: [baseTaskRow, subtask],
+			links: [parentLink],
+		})
+
+		await expect(
+			TasksService.move(fake.db, 'user-2', baseTaskRow.id, {
+				expected_version: 99,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
+
+		const foreignTarget = createTasksFakeProvider({
+			projects: [baseRow, { ...baseRow, id: OTHER_PROJECT_ID, name: 'Other User Project' }],
+			members: [
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: OTHER_PROJECT_ID, userId: 'user-2', role: 'owner' },
+			],
+			tasks: [baseTaskRow],
+		})
+		await expect(
+			TasksService.move(foreignTarget.db, 'user-1', baseTaskRow.id, {
+				expected_version: 1,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+
+		await expect(
+			TasksService.move(fake.db, 'user-1', SUBTASK_ID, {
+				expected_version: 1,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ConflictError)
+
+		await expect(
+			TasksService.move(fake.db, 'user-1', baseTaskRow.id, {
+				expected_version: 1,
+				target_project_id: baseRow.id,
+			}),
+		).rejects.toBeInstanceOf(ConflictError)
+
+		await expect(
+			TasksService.move(fake.db, 'user-1', baseTaskRow.id, {
+				expected_version: 99,
+				target_project_id: OTHER_PROJECT_ID,
+			}),
+		).rejects.toBeInstanceOf(ConflictError)
+		expect(fake.links[0]?.deletedAt).toBeNull()
+	})
+
+	it('duplicates a task and its active subtasks without copying links', async () => {
+		const subtask = { ...baseTaskRow, id: SUBTASK_ID, parentId: baseTaskRow.id, title: 'Step 1', position: 1024 }
+		const fake = createTasksFakeProvider({
+			tasks: [baseTaskRow, subtask],
+			links: [makeLink(baseTaskRow.id)],
+		})
+		const agentActor = { userId: 'user-1', kind: 'agent' as const, apiKeyId: 'key-1', label: 'codex' }
+
+		const duplicated = await TasksService.duplicate(fake.db, 'user-1', baseTaskRow.id, agentActor)
+		expect(duplicated.id).not.toBe(baseTaskRow.id)
+		expect(duplicated.title).toBe(baseTaskRow.title)
+		expect(duplicated.position).toBe(baseTaskRow.position + POSITION_STEP)
+		expect(duplicated.created_by).toBe('agent')
+		expect(duplicated.created_by_label).toBe('codex')
+		const copiedSubtasks = fake.tasks.filter((task) => task.parentId === duplicated.id)
+		expect(copiedSubtasks).toHaveLength(1)
+		expect(copiedSubtasks[0]?.title).toBe('Step 1')
+		expect(copiedSubtasks[0]?.position).toBe(POSITION_STEP)
+		expect(fake.links).toHaveLength(1)
+
+		const dupSub = await TasksService.duplicate(fake.db, 'user-1', SUBTASK_ID, baseActor)
+		expect(dupSub.parent_id).toBe(baseTaskRow.id)
+		expect(dupSub.position).toBe(subtask.position + POSITION_STEP)
+
+		await expect(TasksService.duplicate(fake.db, 'user-2', baseTaskRow.id, baseActor)).rejects.toBeInstanceOf(
+			TaskNotFoundError,
+		)
+	})
+
+	it('reorders a column atomically and rolls back on stale version or mismatched task', async () => {
+		const secondTask = { ...baseTaskRow, id: TASK_ID_2, position: 2048 }
+		const fake = createTasksFakeProvider({
+			tasks: [baseTaskRow, secondTask],
+		})
+
+		const reordered = await TasksService.reorder(fake.db, 'user-1', baseRow.id, {
+			status: 'todo',
+			items: [
+				{ id: TASK_ID_2, expected_version: 1 },
+				{ id: baseTaskRow.id, expected_version: 1 },
+			],
+		})
+		expect(reordered.map((task) => [task.id, task.position, task.version])).toEqual([
+			[TASK_ID_2, 1024, 2],
+			[baseTaskRow.id, 2048, 2],
+		])
+
+		await expect(
+			TasksService.reorder(fake.db, 'user-1', baseRow.id, {
+				status: 'todo',
+				items: [
+					{ id: baseTaskRow.id, expected_version: 2 },
+					{ id: TASK_ID_2, expected_version: 99 },
+				],
+			}),
+		).rejects.toBeInstanceOf(ConflictError)
+		expect(fake.tasks.find((task) => task.id === baseTaskRow.id)?.position).toBe(2048)
+		expect(fake.tasks.find((task) => task.id === baseTaskRow.id)?.version).toBe(2)
+
+		await expect(
+			TasksService.reorder(fake.db, 'user-1', baseRow.id, {
+				status: 'doing',
+				items: [{ id: baseTaskRow.id, expected_version: 2 }],
+			}),
+		).rejects.toBeInstanceOf(TaskNotFoundError)
+
+		await expect(
+			TasksService.reorder(fake.db, 'user-2', baseRow.id, {
+				status: 'todo',
+				items: [{ id: baseTaskRow.id, expected_version: 2 }],
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+	})
+})

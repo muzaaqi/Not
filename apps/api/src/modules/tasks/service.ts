@@ -4,7 +4,15 @@ import { projectMembers, projects, taskNoteLinks, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError, UnprocessableError } from '../../utils/errors'
 import { assertProjectMember } from '../projects/access'
-import type { CreateTaskBody, DeletedTask, Task, TaskStatus, UpdateTaskBody } from './model'
+import type {
+	CreateTaskBody,
+	DeletedTask,
+	MoveTaskBody,
+	ReorderTasksBody,
+	Task,
+	TaskStatus,
+	UpdateTaskBody,
+} from './model'
 
 export const POSITION_STEP = 1024
 const DEFAULT_TASK_LIST_LIMIT = 200
@@ -251,6 +259,184 @@ export const TasksService = {
 				deleted_at: deleted.deletedAt.toISOString(),
 				version: deleted.version,
 			}
+		})
+	},
+
+	move: async (db: Db, userId: string, taskId: string, body: MoveTaskBody): Promise<Task> => {
+		const current = await requireMemberTask(db, userId, taskId)
+		await assertProjectMember(db, userId, body.target_project_id)
+		if (current.parentId !== null) {
+			throw new ConflictError('Subtasks cannot be moved independently')
+		}
+		if (body.target_project_id === current.projectId) {
+			throw new ConflictError('Task is already in the target project')
+		}
+
+		const nextStatus = body.status ?? current.status
+		const now = new Date()
+		return db.transaction(async (transaction) => {
+			const subtasks = await transaction
+				.select({ id: tasks.id })
+				.from(tasks)
+				.where(and(eq(tasks.parentId, taskId), isNull(tasks.deletedAt)))
+			const affectedTaskIds = [taskId, ...subtasks.map((subtask) => subtask.id)]
+
+			await transaction
+				.update(taskNoteLinks)
+				.set({
+					deletedAt: now,
+					updatedAt: now,
+					version: sql`${taskNoteLinks.version} + 1`,
+				})
+				.where(and(inArray(taskNoteLinks.taskId, affectedTaskIds), isNull(taskNoteLinks.deletedAt)))
+
+			const nextPosition =
+				body.position ?? (await computeNextPosition(transaction, body.target_project_id, nextStatus, null))
+
+			const [moved] = await transaction
+				.update(tasks)
+				.set({
+					projectId: body.target_project_id,
+					status: nextStatus,
+					position: nextPosition,
+					updatedAt: now,
+					version: sql`${tasks.version} + 1`,
+				})
+				.where(
+					and(
+						eq(tasks.id, taskId),
+						isNull(tasks.deletedAt),
+						isNull(tasks.parentId),
+						eq(tasks.version, body.expected_version),
+					),
+				)
+				.returning(taskSelect)
+
+			if (!moved) throw new ConflictError('Version conflict')
+			return toTask(moved)
+		})
+	},
+
+	duplicate: async (db: Db, userId: string, taskId: string, actor: ActorContext): Promise<Task> => {
+		const current = await requireMemberTask(db, userId, taskId)
+		return db.transaction(async (transaction) => {
+			const nextPosition = await computeNextPosition(
+				transaction,
+				current.projectId,
+				current.status,
+				current.parentId,
+			)
+			const [duplicated] = await transaction
+				.insert(tasks)
+				.values({
+					projectId: current.projectId,
+					parentId: current.parentId,
+					title: current.title,
+					status: current.status,
+					description: current.description,
+					position: nextPosition,
+					createdBy: actor.kind,
+					createdByUserId: actor.userId,
+					createdByApiKeyId: actor.apiKeyId,
+					createdByLabel: actor.label,
+				})
+				.returning(taskSelect)
+
+			if (!duplicated) throw new Error('Failed to duplicate task')
+
+			if (current.parentId === null) {
+				const subtasks = await transaction
+					.select(taskSelect)
+					.from(tasks)
+					.where(and(eq(tasks.parentId, taskId), isNull(tasks.deletedAt)))
+					.orderBy(asc(tasks.position), asc(tasks.createdAt))
+
+				if (subtasks.length > 0) {
+					await transaction.insert(tasks).values(
+						subtasks.map((subtask, index) => ({
+							projectId: current.projectId,
+							parentId: duplicated.id,
+							title: subtask.title,
+							status: subtask.status,
+							description: subtask.description,
+							position: (index + 1) * POSITION_STEP,
+							createdBy: actor.kind,
+							createdByUserId: actor.userId,
+							createdByApiKeyId: actor.apiKeyId,
+							createdByLabel: actor.label,
+						})),
+					)
+				}
+			}
+
+			return toTask(duplicated)
+		})
+	},
+
+	reorder: async (
+		db: Db,
+		userId: string,
+		projectId: string,
+		body: ReorderTasksBody,
+	): Promise<Task[]> => {
+		await assertProjectMember(db, userId, projectId)
+		const parentId = body.parent_id ?? null
+		const itemIds = body.items.map((item) => item.id)
+		const now = new Date()
+
+		return db.transaction(async (transaction) => {
+			const matchConditions = [
+				eq(tasks.projectId, projectId),
+				eq(tasks.status, body.status),
+				inArray(tasks.id, itemIds),
+				isNull(tasks.deletedAt),
+			]
+			if (parentId === null) {
+				matchConditions.push(isNull(tasks.parentId))
+			} else {
+				matchConditions.push(eq(tasks.parentId, parentId))
+			}
+
+			const existingRows = await transaction
+				.select({ id: tasks.id })
+				.from(tasks)
+				.where(and(...matchConditions))
+
+			if (existingRows.length !== itemIds.length) {
+				throw new TaskNotFoundError('One or more tasks were not found in this column')
+			}
+
+			const reordered: Task[] = []
+			for (let index = 0; index < body.items.length; index += 1) {
+				const item = body.items[index]
+				if (!item) continue
+				const updateConditions = [
+					eq(tasks.id, item.id),
+					eq(tasks.projectId, projectId),
+					eq(tasks.status, body.status),
+					isNull(tasks.deletedAt),
+					eq(tasks.version, item.expected_version),
+				]
+				if (parentId === null) {
+					updateConditions.push(isNull(tasks.parentId))
+				} else {
+					updateConditions.push(eq(tasks.parentId, parentId))
+				}
+
+				const [updated] = await transaction
+					.update(tasks)
+					.set({
+						position: (index + 1) * POSITION_STEP,
+						updatedAt: now,
+						version: sql`${tasks.version} + 1`,
+					})
+					.where(and(...updateConditions))
+					.returning(taskSelect)
+
+				if (!updated) throw new ConflictError('Version conflict')
+				reordered.push(toTask(updated))
+			}
+			return reordered
 		})
 	},
 }
