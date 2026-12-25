@@ -40,7 +40,7 @@ type TaskWireRow = Pick<
 	| 'version'
 >
 
-const taskSelect = {
+export const taskSelect = {
 	id: tasks.id,
 	projectId: tasks.projectId,
 	parentId: tasks.parentId,
