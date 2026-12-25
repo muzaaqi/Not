@@ -1,0 +1,213 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:not_mobile/core/api/api_providers.dart';
+import 'package:not_mobile/core/database/app_database.dart';
+import 'package:not_mobile/core/database/database_provider.dart';
+import 'package:not_mobile/core/storage/storage_providers.dart';
+import 'package:not_mobile/core/storage/token_storage.dart';
+import 'package:not_mobile/features/auth/data/auth_models.dart';
+import 'package:not_mobile/features/auth/data/auth_repository.dart';
+import 'package:not_mobile/features/auth/providers/auth_controller.dart';
+
+class MockTokenStorage extends Mock implements TokenStorage {}
+
+class MockGoogleIdTokenProvider extends Mock implements GoogleIdTokenProvider {}
+
+class _FakeAuthAdapter implements HttpClientAdapter {
+  _FakeAuthAdapter(this._responder);
+
+  final Future<ResponseBody> Function(RequestOptions options) _responder;
+  RequestOptions? lastRequest;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    lastRequest = options;
+    return _responder(options);
+  }
+}
+
+void main() {
+  late AppDatabase database;
+  late MockTokenStorage tokenStorage;
+  late MockGoogleIdTokenProvider googleProvider;
+
+  setUp(() {
+    database = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    tokenStorage = MockTokenStorage();
+    googleProvider = MockGoogleIdTokenProvider();
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  ProviderContainer createContainer(_FakeAuthAdapter adapter) {
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'));
+    dio.httpClientAdapter = adapter;
+    return ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        tokenStorageProvider.overrideWithValue(tokenStorage),
+        dioProvider.overrideWithValue(dio),
+        googleIdTokenProviderProvider.overrideWithValue(googleProvider),
+      ],
+    );
+  }
+
+  test('signInWithGoogle exchanges idToken and stores bearer token', () async {
+    when(() => tokenStorage.readToken()).thenAnswer((_) async => null);
+    when(() => tokenStorage.writeToken('tok_google')).thenAnswer((_) async {});
+    when(() => googleProvider.getIdToken()).thenAnswer((_) async => 'gid_123');
+
+    final adapter = _FakeAuthAdapter((options) async {
+      if (options.path == '/api/auth/sign-in/social') {
+        expect(options.data, {
+          'provider': 'google',
+          'idToken': {'token': 'gid_123'},
+        });
+        return ResponseBody.fromString(
+          jsonEncode({
+            'token': 'tok_google',
+            'user': {
+              'id': 'user_1',
+              'email': 'pilot@example.com',
+              'name': 'Pilot',
+            },
+          }),
+          200,
+          headers: {
+            'content-type': ['application/json'],
+            'set-auth-token': ['tok_google'],
+          },
+        );
+      }
+      throw StateError('Unexpected path: ${options.path}');
+    });
+
+    final container = createContainer(adapter);
+    addTearDown(container.dispose);
+
+    final initial = await container.read(authControllerProvider.future);
+    expect(initial, isA<UnauthenticatedState>());
+
+    await container.read(authControllerProvider.notifier).signInWithGoogle();
+    final updated = await container.read(authControllerProvider.future);
+
+    expect(updated, isA<AuthenticatedState>());
+    final auth = updated as AuthenticatedState;
+    expect(auth.user.email, 'pilot@example.com');
+    expect(auth.isOfflineSession, isFalse);
+    verify(() => tokenStorage.writeToken('tok_google')).called(1);
+  });
+
+  test(
+    'stays authenticated offline when restoreSession hits network error',
+    () async {
+      when(() => tokenStorage.readToken())
+          .thenAnswer((_) async => 'tok_cached');
+      final now = DateTime.utc(2026, 12, 25, 10, 0);
+      await database.upsertProject(
+        id: 'proj_keep',
+        name: 'Keep Me',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final adapter = _FakeAuthAdapter((options) async {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+        );
+      });
+
+      final container = createContainer(adapter);
+      addTearDown(container.dispose);
+
+      final state = await container.read(authControllerProvider.future);
+
+      expect(state, isA<AuthenticatedState>());
+      expect((state as AuthenticatedState).isOfflineSession, isTrue);
+      verifyNever(() => tokenStorage.clearToken());
+      expect(await database.getProjectById('proj_keep'), isNotNull);
+    },
+  );
+
+  test('signOut clears token and wipes all local Drift tables', () async {
+    when(() => tokenStorage.readToken()).thenAnswer((_) async => 'tok_live');
+    when(() => tokenStorage.clearToken()).thenAnswer((_) async {});
+    when(() => googleProvider.signOut()).thenAnswer((_) async {});
+    final now = DateTime.utc(2026, 12, 25, 10, 0);
+    await database.upsertProject(
+      id: 'proj_wipe',
+      name: 'Wipe Me',
+      isInbox: false,
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final adapter = _FakeAuthAdapter((options) async {
+      if (options.path == '/api/auth/get-session') {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'user': {
+              'id': 'user_1',
+              'email': 'pilot@example.com',
+              'name': 'Pilot',
+            },
+          }),
+          200,
+          headers: {
+            'content-type': ['application/json'],
+          },
+        );
+      }
+      if (options.path == '/api/auth/sign-out') {
+        return ResponseBody.fromString(
+          jsonEncode({'success': true}),
+          200,
+          headers: {
+            'content-type': ['application/json'],
+          },
+        );
+      }
+      throw StateError('Unexpected path: ${options.path}');
+    });
+
+    final container = createContainer(adapter);
+    addTearDown(container.dispose);
+
+    final initial = await container.read(authControllerProvider.future);
+    expect(initial, isA<AuthenticatedState>());
+
+    await container.read(authControllerProvider.notifier).signOut();
+    final afterSignOut = await container.read(authControllerProvider.future);
+
+    expect(afterSignOut, isA<UnauthenticatedState>());
+    verify(() => tokenStorage.clearToken()).called(1);
+    expect(await database.watchProjects(includeArchived: true).first, isEmpty);
+  });
+}
