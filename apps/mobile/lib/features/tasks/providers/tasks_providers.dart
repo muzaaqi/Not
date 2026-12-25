@@ -1,0 +1,102 @@
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/database/database_provider.dart';
+import '../../../core/sync/sync_providers.dart';
+import '../data/task_model.dart';
+import '../data/tasks_repository.dart';
+
+part 'tasks_providers.g.dart';
+
+@Riverpod(keepAlive: true)
+TasksRepository tasksRepository(Ref ref) {
+  return TasksRepository(
+    database: ref.watch(appDatabaseProvider),
+    syncEngine: ref.watch(syncEngineProvider),
+  );
+}
+
+@riverpod
+Stream<List<Task>> projectTasks(
+  Ref ref,
+  String projectId, {
+  TaskStatus? status,
+}) {
+  return ref
+      .watch(tasksRepositoryProvider)
+      .watchProjectTasks(projectId, status: status);
+}
+
+@riverpod
+Stream<List<ActiveTask>> activeTasks(Ref ref) {
+  return ref.watch(tasksRepositoryProvider).watchActiveTasks();
+}
+
+@riverpod
+class TasksController extends _$TasksController {
+  @override
+  FutureOr<void> build() {}
+
+  Future<Task> createTask({
+    required String projectId,
+    required String title,
+    String description = '',
+    TaskStatus status = TaskStatus.todo,
+    String? parentId,
+  }) {
+    return ref
+        .read(tasksRepositoryProvider)
+        .createTask(
+          projectId: projectId,
+          title: title,
+          description: description,
+          status: status,
+          parentId: parentId,
+        );
+  }
+
+  Future<void> advanceStatus(String taskId) {
+    return ref.read(tasksRepositoryProvider).advanceStatus(taskId);
+  }
+
+  Future<void> updateTask({
+    required String taskId,
+    String? title,
+    String? description,
+    TaskStatus? status,
+    int? position,
+  }) {
+    return ref
+        .read(tasksRepositoryProvider)
+        .updateTask(
+          taskId: taskId,
+          title: title,
+          description: description,
+          status: status,
+          position: position,
+        );
+  }
+
+  Future<void> moveTask({
+    required String taskId,
+    required String targetProjectId,
+    TaskStatus? status,
+    int? position,
+  }) {
+    return ref
+        .read(tasksRepositoryProvider)
+        .moveTask(
+          taskId: taskId,
+          targetProjectId: targetProjectId,
+          status: status,
+          position: position,
+        );
+  }
+
+  Future<void> duplicateTask(String taskId) {
+    return ref.read(tasksRepositoryProvider).duplicateTask(taskId);
+  }
+
+  Future<void> deleteTask(String taskId) {
+    return ref.read(tasksRepositoryProvider).deleteTask(taskId);
+  }
+}

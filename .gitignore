@@ -26,8 +26,9 @@ package-lock.json
 !.env.example
 *.local
 
-# Local documentation symlinks and agent scratch (never committed)
+# Local documentation symlinks, prototypes, and agent scratch (never committed)
 docs/tools
+docs/prototipe/
 .superpowers/
 
 # ---------------------------------------------------------------------------

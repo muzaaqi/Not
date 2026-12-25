@@ -1,0 +1,52 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'note_model.freezed.dart';
+
+@freezed
+sealed class NoteSummary with _$NoteSummary {
+  const factory NoteSummary({
+    required String id,
+    required String projectId,
+    required String title,
+    required String bodyPreview,
+    DateTime? pinnedAt,
+    required String createdBy,
+    String? createdByLabel,
+    required int version,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    @Default(false) bool hasPendingSync,
+  }) = _NoteSummary;
+}
+
+@freezed
+sealed class NoteDetail with _$NoteDetail {
+  const factory NoteDetail({
+    required String id,
+    required String projectId,
+    required String title,
+    required String bodyMarkdown,
+    DateTime? pinnedAt,
+    required String createdBy,
+    String? createdByLabel,
+    required int version,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    @Default(false) bool hasPendingSync,
+  }) = _NoteDetail;
+}
+
+@freezed
+sealed class TaskNoteLink with _$TaskNoteLink {
+  const factory TaskNoteLink({
+    required String id,
+    required String projectId,
+    required String taskId,
+    required String noteId,
+    required String createdBy,
+    String? createdByLabel,
+    required int version,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+  }) = _TaskNoteLink;
+}

@@ -1,0 +1,105 @@
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/api/api_providers.dart';
+import '../../../core/database/database_provider.dart';
+import '../../../core/sync/sync_providers.dart';
+import '../data/note_model.dart';
+import '../data/notes_repository.dart';
+
+part 'notes_providers.g.dart';
+
+@Riverpod(keepAlive: true)
+NotesRepository notesRepository(Ref ref) {
+  return NotesRepository(
+    database: ref.watch(appDatabaseProvider),
+    syncEngine: ref.watch(syncEngineProvider),
+    apiClient: ref.watch(apiClientProvider),
+  );
+}
+
+@riverpod
+Stream<List<NoteSummary>> recentNotes(
+  Ref ref, {
+  bool includeArchivedProjects = false,
+}) {
+  return ref
+      .watch(notesRepositoryProvider)
+      .watchRecentNotes(includeArchivedProjects: includeArchivedProjects);
+}
+
+@riverpod
+Stream<List<NoteSummary>> projectNotes(Ref ref, String projectId) {
+  return ref.watch(notesRepositoryProvider).watchProjectNotes(projectId);
+}
+
+@riverpod
+Stream<List<TaskNoteLink>> taskLinks(Ref ref, String taskId) {
+  return ref.watch(notesRepositoryProvider).watchTaskLinks(taskId);
+}
+
+@riverpod
+class NotesController extends _$NotesController {
+  @override
+  FutureOr<void> build() {}
+
+  Future<NoteDetail> createNote({
+    required String projectId,
+    required String title,
+    String bodyMarkdown = '',
+    bool pinned = false,
+  }) {
+    return ref
+        .read(notesRepositoryProvider)
+        .createNote(
+          projectId: projectId,
+          title: title,
+          bodyMarkdown: bodyMarkdown,
+          pinned: pinned,
+        );
+  }
+
+  Future<({NoteDetail note, TaskNoteLink link})> createNoteFromTask({
+    required String taskId,
+    required String title,
+    String bodyMarkdown = '',
+    bool pinned = false,
+  }) {
+    return ref
+        .read(notesRepositoryProvider)
+        .createNoteFromTask(
+          taskId: taskId,
+          title: title,
+          bodyMarkdown: bodyMarkdown,
+          pinned: pinned,
+        );
+  }
+
+  Future<void> updateNote({
+    required String noteId,
+    String? title,
+    String? bodyMarkdown,
+    bool? pinned,
+  }) {
+    return ref
+        .read(notesRepositoryProvider)
+        .updateNote(
+          noteId: noteId,
+          title: title,
+          bodyMarkdown: bodyMarkdown,
+          pinned: pinned,
+        );
+  }
+
+  Future<void> moveNote({
+    required String noteId,
+    required String targetProjectId,
+  }) {
+    return ref
+        .read(notesRepositoryProvider)
+        .moveNote(noteId: noteId, targetProjectId: targetProjectId);
+  }
+
+  Future<void> deleteNote(String noteId) {
+    return ref.read(notesRepositoryProvider).deleteNote(noteId);
+  }
+}

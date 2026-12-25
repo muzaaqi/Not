@@ -70,6 +70,11 @@ description = "Generate the Dart API client from packages/api-spec/openapi.json"
 run = "dart run swagger_parser"
 dir = "packages/api-client-dart"
 
+[tasks."mobile:gen"]
+description = "Run build_runner codegen in apps/mobile"
+run = "dart run build_runner build"
+dir = "apps/mobile"
+
 [tasks."dart-client:analyze"]
 description = "Run Dart static analysis on packages/api-client-dart"
 run = "dart analyze"
