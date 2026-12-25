@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import { createApp } from '../../src/app'
-import { toProject } from '../../src/modules/projects/service'
+import { projectMembers } from '../../src/db/schema'
+import { ProjectNotFoundError } from '../../src/modules/projects/access'
+import { ProjectsService, toProject } from '../../src/modules/projects/service'
+import { ConflictError } from '../../src/utils/errors'
 import { baseActor, baseRow, fakeProvider } from '../helpers'
 
 describe('toProject', () => {
@@ -137,5 +141,344 @@ describe('projects routes', () => {
 			)
 			expect(response.status).toBe(422)
 		}
+	})
+
+	it('filters archived projects on GET /projects unless include_archived=true', async () => {
+		const archivedRow = {
+			...baseRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0099',
+			name: 'Archived',
+			archivedAt: new Date('2026-12-22T10:00:00.000Z'),
+		}
+		const { provider } = fakeProvider(
+			[baseRow, archivedRow],
+			[
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: archivedRow.id, userId: 'user-1', role: 'owner' },
+			],
+		)
+		const app = createApp(provider, { resolveActorOverride: async () => baseActor })
+
+		const defaultResponse = await app.handle(new Request('http://localhost/projects'))
+		expect(defaultResponse.status).toBe(200)
+		expect((await defaultResponse.json()).map((project: { id: string }) => project.id)).toEqual([baseRow.id])
+
+		const explicitFalseResponse = await app.handle(
+			new Request('http://localhost/projects?include_archived=false'),
+		)
+		expect(explicitFalseResponse.status).toBe(200)
+		expect((await explicitFalseResponse.json()).map((project: { id: string }) => project.id)).toEqual([
+			baseRow.id,
+		])
+
+		const allResponse = await app.handle(new Request('http://localhost/projects?include_archived=true'))
+		expect(allResponse.status).toBe(200)
+		expect((await allResponse.json()).map((project: { id: string }) => project.id)).toHaveLength(2)
+
+		const invalidResponse = await app.handle(new Request('http://localhost/projects?include_archived=maybe'))
+		expect(invalidResponse.status).toBe(422)
+	})
+
+	it('updates a project on PATCH /projects/:projectId and enforces 422, 404, and 409', async () => {
+		const inboxRow = {
+			...baseRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0088',
+			name: 'General',
+			isInbox: true,
+		}
+		const { provider, counters, rows } = fakeProvider(
+			[baseRow, inboxRow],
+			[
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: inboxRow.id, userId: 'user-1', role: 'owner' },
+			],
+		)
+		const app = createApp(provider, { resolveActorOverride: async () => baseActor })
+
+		const updatedResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 3, name: 'Jaringan Komputer', pinned: true }),
+			}),
+		)
+		const updatedBody = await updatedResponse.json()
+		expect(updatedResponse.status).toBe(200)
+		expect(updatedBody.name).toBe('Jaringan Komputer')
+		expect(updatedBody.pinned_at).not.toBeNull()
+		expect(updatedBody.version).toBe(4)
+
+		const emptyPatchResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 4 }),
+			}),
+		)
+		expect(emptyPatchResponse.status).toBe(422)
+
+		const whitespaceNameResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 4, name: '   ' }),
+			}),
+		)
+		expect(whitespaceNameResponse.status).toBe(422)
+		expect(rows[0]?.version).toBe(4)
+
+		const staleResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 3, name: 'Stale' }),
+			}),
+		)
+		expect(staleResponse.status).toBe(409)
+		expect(await staleResponse.json()).toEqual({ error: 'Version conflict' })
+
+		const archiveGeneralResponse = await app.handle(
+			new Request(`http://localhost/projects/${inboxRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 3, archived: true }),
+			}),
+		)
+		expect(archiveGeneralResponse.status).toBe(409)
+		expect(await archiveGeneralResponse.json()).toEqual({ error: 'Cannot archive the General project' })
+		expect(rows[1]?.archivedAt).toBeNull()
+		expect(rows[1]?.version).toBe(3)
+
+		const foreignApp = createApp(provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const foreignResponse = await foreignApp.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 99, name: 'Foreign' }),
+			}),
+		)
+		expect(foreignResponse.status).toBe(404)
+		expect(counters.acquired).toBe(counters.released)
+	})
+
+	it('soft-deletes a project on DELETE /projects/:projectId and enforces 422, 404, and 409', async () => {
+		const inboxRow = {
+			...baseRow,
+			id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0077',
+			name: 'General',
+			isInbox: true,
+		}
+		const { provider, counters, rows, members } = fakeProvider(
+			[baseRow, inboxRow],
+			[
+				{ projectId: baseRow.id, userId: 'user-1', role: 'owner' },
+				{ projectId: inboxRow.id, userId: 'user-1', role: 'owner' },
+			],
+		)
+		const app = createApp(provider, { resolveActorOverride: async () => baseActor })
+
+		const missingVersion = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, { method: 'DELETE' }),
+		)
+		expect(missingVersion.status).toBe(422)
+
+		const invalidVersion = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}?expected_version=0`, { method: 'DELETE' }),
+		)
+		expect(invalidVersion.status).toBe(422)
+
+		const deleteGeneral = await app.handle(
+			new Request(`http://localhost/projects/${inboxRow.id}?expected_version=3`, { method: 'DELETE' }),
+		)
+		expect(deleteGeneral.status).toBe(409)
+		expect(await deleteGeneral.json()).toEqual({ error: 'Cannot delete the General project' })
+		expect(rows[1]?.deletedAt).toBeNull()
+		expect(rows[1]?.version).toBe(3)
+		expect(members[1]?.deletedAt).toBeNull()
+
+		const staleDelete = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}?expected_version=2`, { method: 'DELETE' }),
+		)
+		expect(staleDelete.status).toBe(409)
+		expect(await staleDelete.json()).toEqual({ error: 'Version conflict' })
+		expect(members[0]?.deletedAt).toBeNull()
+
+		const foreignApp = createApp(provider, {
+			resolveActorOverride: async () => ({ ...baseActor, userId: 'user-2' }),
+		})
+		const foreignDelete = await foreignApp.handle(
+			new Request(`http://localhost/projects/${baseRow.id}?expected_version=99`, { method: 'DELETE' }),
+		)
+		expect(foreignDelete.status).toBe(404)
+
+		const deletedResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}?expected_version=3`, { method: 'DELETE' }),
+		)
+		const deletedBody = await deletedResponse.json()
+		expect(deletedResponse.status).toBe(200)
+		expect(deletedBody.id).toBe(baseRow.id)
+		expect(deletedBody.version).toBe(4)
+		expect(Number.isNaN(Date.parse(deletedBody.deleted_at))).toBe(false)
+		expect(counters.acquired).toBe(counters.released)
+	})
+})
+
+describe('ProjectsService', () => {
+	const inboxRow = {
+		...baseRow,
+		id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0010',
+		name: 'General',
+		isInbox: true,
+		updatedAt: new Date('2026-12-19T10:00:00.000Z'),
+	}
+	const pinnedRow = {
+		...baseRow,
+		id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0011',
+		name: 'Pinned',
+		pinnedAt: new Date('2026-12-22T10:00:00.000Z'),
+		updatedAt: new Date('2026-12-20T10:00:00.000Z'),
+	}
+	const archivedRow = {
+		...baseRow,
+		id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0012',
+		name: 'Archived',
+		archivedAt: new Date('2026-12-23T10:00:00.000Z'),
+		updatedAt: new Date('2026-12-23T10:00:00.000Z'),
+	}
+
+	it('filters archived projects by default, includes them when requested, and orders General then pinned then recent', async () => {
+		const rows = [baseRow, archivedRow, pinnedRow, inboxRow]
+		const members = rows.map((row) => ({ projectId: row.id, userId: 'user-1', role: 'owner' as const }))
+		const { db } = fakeProvider(rows, members)
+
+		const activeList = await ProjectsService.list(db, 'user-1')
+		expect(activeList.map((project) => project.id)).toEqual([inboxRow.id, pinnedRow.id, baseRow.id])
+
+		const allList = await ProjectsService.list(db, 'user-1', { includeArchived: true })
+		expect(allList.map((project) => project.id)).toEqual([
+			inboxRow.id,
+			pinnedRow.id,
+			archivedRow.id,
+			baseRow.id,
+		])
+
+		const directArchived = await ProjectsService.getById(db, 'user-1', archivedRow.id)
+		expect(directArchived.id).toBe(archivedRow.id)
+		expect(directArchived.archived_at).toBe('2026-12-23T10:00:00.000Z')
+	})
+
+	it('updates rename, icon, pinned, and archived fields while incrementing version', async () => {
+		const { db } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
+
+		const renamed = await ProjectsService.update(db, 'user-1', baseRow.id, {
+			expected_version: 3,
+			name: 'Sistem Operasi',
+			icon: 'folder',
+			pinned: true,
+			archived: true,
+		})
+		expect(renamed.name).toBe('Sistem Operasi')
+		expect(renamed.icon).toBe('folder')
+		expect(renamed.pinned_at).not.toBeNull()
+		expect(renamed.archived_at).not.toBeNull()
+		expect(renamed.version).toBe(4)
+
+		const cleared = await ProjectsService.update(db, 'user-1', baseRow.id, {
+			expected_version: 4,
+			icon: null,
+			pinned: false,
+			archived: false,
+		})
+		expect(cleared.icon).toBeNull()
+		expect(cleared.pinned_at).toBeNull()
+		expect(cleared.archived_at).toBeNull()
+		expect(cleared.version).toBe(5)
+	})
+
+	it('preserves existing pinned_at and archived_at timestamps when repeated true is sent', async () => {
+		const originalPinnedAt = new Date('2026-12-01T08:00:00.000Z')
+		const originalArchivedAt = new Date('2026-12-02T09:00:00.000Z')
+		const existingRow = { ...baseRow, pinnedAt: originalPinnedAt, archivedAt: originalArchivedAt }
+		const { db } = fakeProvider(
+			[existingRow],
+			[{ projectId: existingRow.id, userId: 'user-1', role: 'owner' }],
+		)
+
+		const updated = await ProjectsService.update(db, 'user-1', existingRow.id, {
+			expected_version: 3,
+			pinned: true,
+			archived: true,
+		})
+		expect(updated.pinned_at).toBe(originalPinnedAt.toISOString())
+		expect(updated.archived_at).toBe(originalArchivedAt.toISOString())
+		expect(updated.version).toBe(4)
+	})
+
+	it('returns 404 on foreign update or delete even with stale expected_version', async () => {
+		const { db } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
+
+		await expect(
+			ProjectsService.update(db, 'user-2', baseRow.id, { expected_version: 99, name: 'Hijack' }),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+
+		await expect(ProjectsService.remove(db, 'user-2', baseRow.id, 99)).rejects.toBeInstanceOf(
+			ProjectNotFoundError,
+		)
+	})
+
+	it('rejects stale expected_version with ConflictError on update and delete', async () => {
+		const { db } = fakeProvider([baseRow], [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }])
+
+		await expect(
+			ProjectsService.update(db, 'user-1', baseRow.id, { expected_version: 2, name: 'Stale' }),
+		).rejects.toBeInstanceOf(ConflictError)
+
+		await expect(ProjectsService.remove(db, 'user-1', baseRow.id, 2)).rejects.toBeInstanceOf(ConflictError)
+	})
+
+	it('protects General project from archiving and deletion with ConflictError', async () => {
+		const { db } = fakeProvider([inboxRow], [{ projectId: inboxRow.id, userId: 'user-1', role: 'owner' }])
+
+		await expect(
+			ProjectsService.update(db, 'user-1', inboxRow.id, {
+				expected_version: inboxRow.version,
+				archived: true,
+			}),
+		).rejects.toBeInstanceOf(ConflictError)
+
+		await expect(ProjectsService.remove(db, 'user-1', inboxRow.id, inboxRow.version)).rejects.toBeInstanceOf(
+			ConflictError,
+		)
+	})
+
+	it('soft-deletes project and active memberships inside a transaction', async () => {
+		const { db, rows, members } = fakeProvider(
+			[baseRow],
+			[{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }],
+		)
+
+		const deleted = await ProjectsService.remove(db, 'user-1', baseRow.id, baseRow.version)
+		expect(deleted.id).toBe(baseRow.id)
+		expect(deleted.version).toBe(baseRow.version + 1)
+		expect(Number.isNaN(Date.parse(deleted.deleted_at))).toBe(false)
+		expect(rows[0]?.deletedAt).not.toBeNull()
+		expect(members[0]?.deletedAt).not.toBeNull()
+		expect(members[0]?.version).toBe(2)
+	})
+
+	it('executes fakeProvider update with returning exactly once', async () => {
+		const { db, members } = fakeProvider(
+			[baseRow],
+			[{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }],
+		)
+		await db
+			.update(projectMembers)
+			.set({ updatedAt: new Date() })
+			.where(eq(projectMembers.projectId, baseRow.id))
+			.returning()
+		await Promise.resolve()
+		expect(members[0]?.version).toBe(2)
 	})
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../src/app'
 import type { Db, DbProvider } from '../src/db/client'
+import { ConflictError } from '../src/utils/errors'
 import { baseActor, fakeProvider } from './helpers'
 
 const dummyAuthConfig = {
@@ -110,6 +111,20 @@ describe('app', () => {
 		expectSecurityHeaders(serverErrorResponse.headers)
 	})
 
+	it('returns 409 with ConflictError message and security headers', async () => {
+		const { provider, counters } = fakeProvider()
+		const app = createApp(provider, {
+			resolveActorOverride: async () => {
+				throw new ConflictError('Version conflict')
+			},
+		})
+		const response = await app.handle(new Request('http://localhost/projects'))
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ error: 'Version conflict' })
+		expect(counters).toEqual({ acquired: 1, released: 1 })
+		expectSecurityHeaders(response.headers)
+	})
+
 	it('sets security headers and enforces exact CORS origins on OPTIONS preflight', async () => {
 		const { provider } = fakeProvider()
 		const app = createApp(provider, { corsOrigins: ['https://not.muzone.my.id'] })
@@ -152,6 +167,14 @@ describe('app', () => {
 		expect(paths).toContain('/projects')
 		expect(paths).toContain('/projects/{projectId}')
 		expect(paths.some((path) => path.startsWith('/api/auth'))).toBe(false)
+		expect(spec.paths['/projects'].get.parameters).toEqual(
+			expect.arrayContaining([expect.objectContaining({ name: 'include_archived', in: 'query' })]),
+		)
+		expect(spec.paths['/projects/{projectId}'].patch.responses).toHaveProperty('409')
+		expect(spec.paths['/projects/{projectId}'].delete.responses).toHaveProperty('409')
+		expect(spec.paths['/projects/{projectId}'].delete.parameters).toEqual(
+			expect.arrayContaining([expect.objectContaining({ name: 'expected_version', in: 'query' })]),
+		)
 		expect(serialized).toContain('created_at')
 		expect(serialized).not.toContain('createdAt')
 		expect(serialized).not.toContain('*ApiAuth*')

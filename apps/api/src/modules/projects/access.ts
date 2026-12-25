@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
-import { HttpError } from '../../middleware/auth'
+import { HttpError } from '../../utils/errors'
 
 export type ProjectMemberRow = {
 	projectId: string

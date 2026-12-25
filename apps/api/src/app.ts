@@ -8,6 +8,7 @@ import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
+import { ConflictError } from './utils/errors'
 import { toOpenApiSchema } from './utils/openapi-schema'
 import { applySecurityHeaders } from './utils/security-headers'
 
@@ -60,7 +61,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			}
 			if (errorStatus === 409) {
 				set.status = 409
-				return { error: 'Conflict' }
+				return { error: error instanceof ConflictError ? error.message : 'Conflict' }
 			}
 			console.error(
 				'[API Unhandled Exception]:',
