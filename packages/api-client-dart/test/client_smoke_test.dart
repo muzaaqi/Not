@@ -159,22 +159,109 @@ void main() {
     expect(setIcon.toJson(), {'expected_version': 2, 'icon': 'star'});
   });
 
-  test(
-    'generated client covers REST routes and excludes /mcp and /api/auth',
-    () {
-      final clientSource = File('lib/src/default_client/api_client.dart')
-          .readAsStringSync();
-      expect(clientSource, contains('getHealth('));
-      expect(clientSource, contains('getProjects('));
-      expect(clientSource, contains('getTasksActive('));
-      expect(clientSource, contains('postTasksByTaskIdMove('));
-      expect(clientSource, contains('postTasksByTaskIdDuplicate('));
-      expect(clientSource, contains('postProjectsByProjectIdTasksReorder('));
-      expect(clientSource, contains('getNotes('));
-      expect(clientSource, contains('postLinks('));
-      expect(clientSource, contains('deleteLinksByLinkId('));
-      expect(clientSource.contains('/mcp'), isFalse);
-      expect(clientSource.contains('/api/auth'), isFalse);
-    },
-  );
+  test('post, patch (with explicit null icon), and delete projects serialize wire payloads', () async {
+    const projectId = '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0001';
+    final requests = <RequestOptions>[];
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001'))
+      ..httpClientAdapter = _StubAdapter((options) async {
+        requests.add(options);
+        if (options.method == 'DELETE') {
+          return _jsonResponse({
+            'id': projectId,
+            'deleted_at': '2026-12-22T09:00:00.000Z',
+            'version': 3,
+          });
+        }
+        return _jsonResponse({
+          'id': projectId,
+          'name': 'Renamed',
+          'icon': null,
+          'is_inbox': false,
+          'pinned_at': null,
+          'archived_at': null,
+          'created_by': 'human',
+          'created_by_label': null,
+          'created_at': '2026-12-20T10:00:00.000Z',
+          'updated_at': '2026-12-21T11:30:00.000Z',
+          'version': 2,
+        }, statusCode: options.method == 'POST' ? 201 : 200);
+      });
+
+    final api = Api(dio);
+    await api.api.postProjects(
+      body: const PostProjectsRequest(name: 'Thesis', icon: (value: 'book')),
+    );
+    await api.api.patchProjectsByProjectId(
+      projectId: projectId,
+      body: const PatchProjectsByProjectIdRequest(
+        expectedVersion: 2,
+        name: 'Renamed',
+        icon: (value: null),
+      ),
+    );
+    final deleted = await api.api.deleteProjectsByProjectId(
+      projectId: projectId,
+      expectedVersion: 2,
+    );
+
+    expect(requests, hasLength(3));
+    expect(requests[0].method, 'POST');
+    expect(requests[0].path, '/projects');
+    expect(jsonDecode(requests[0].data as String), {
+      'name': 'Thesis',
+      'icon': 'book',
+    });
+
+    expect(requests[1].method, 'PATCH');
+    expect(requests[1].path, '/projects/$projectId');
+    expect(jsonDecode(requests[1].data as String), {
+      'expected_version': 2,
+      'name': 'Renamed',
+      'icon': null,
+    });
+
+    expect(requests[2].method, 'DELETE');
+    expect(requests[2].path, '/projects/$projectId');
+    expect(requests[2].queryParameters['expected_version'], 2);
+    expect(deleted.version, 3);
+  });
+
+  test('generated client covers all 27 REST routes and excludes /mcp and /api/auth', () {
+    final clientSource = File('lib/src/default_client/api_client.dart')
+        .readAsStringSync();
+    const expectedMethods = [
+      'getHealth(',
+      'getProjects(',
+      'postProjects(',
+      'getProjectsByProjectId(',
+      'deleteProjectsByProjectId(',
+      'patchProjectsByProjectId(',
+      'getProjectsByProjectIdTasks(',
+      'postProjectsByProjectIdTasks(',
+      'getTasksActive(',
+      'postProjectsByProjectIdTasksReorder(',
+      'getTasksByTaskId(',
+      'deleteTasksByTaskId(',
+      'patchTasksByTaskId(',
+      'postTasksByTaskIdMove(',
+      'postTasksByTaskIdDuplicate(',
+      'getNotes(',
+      'getProjectsByProjectIdNotes(',
+      'postProjectsByProjectIdNotes(',
+      'getNotesByNoteId(',
+      'deleteNotesByNoteId(',
+      'patchNotesByNoteId(',
+      'postNotesByNoteIdMove(',
+      'getTasksByTaskIdNotes(',
+      'postTasksByTaskIdNotes(',
+      'getNotesByNoteIdTasks(',
+      'postLinks(',
+      'deleteLinksByLinkId(',
+    ];
+    for (final method in expectedMethods) {
+      expect(clientSource, contains(method), reason: 'Missing $method');
+    }
+    expect(clientSource.contains('/mcp'), isFalse);
+    expect(clientSource.contains('/api/auth'), isFalse);
+  });
 }
