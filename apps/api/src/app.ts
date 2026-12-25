@@ -8,7 +8,7 @@ import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
-import { ConflictError } from './utils/errors'
+import { ConflictError, UnprocessableError } from './utils/errors'
 import { toOpenApiSchema } from './utils/openapi-schema'
 import { applySecurityHeaders } from './utils/security-headers'
 
@@ -53,7 +53,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			}
 			if (errorName === 'ValidationError' || errorStatus === 422) {
 				set.status = 422
-				return { error: 'Validation failed' }
+				return { error: error instanceof UnprocessableError ? error.message : 'Validation failed' }
 			}
 			if (errorName === 'NotFoundError' || errorName === 'ProjectNotFoundError' || errorStatus === 404) {
 				set.status = 404

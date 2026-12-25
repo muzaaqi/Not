@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+export const MAX_PG_INT = 2_147_483_647
+export const MAX_EXPECTED_VERSION = MAX_PG_INT - 1
+
 export class HttpError extends Error {
 	readonly status: number
 
@@ -13,6 +16,12 @@ export class HttpError extends Error {
 export class ConflictError extends HttpError {
 	constructor(message = 'Conflict') {
 		super(409, message, 'ConflictError')
+	}
+}
+
+export class UnprocessableError extends HttpError {
+	constructor(message = 'Validation failed') {
+		super(422, message, 'UnprocessableError')
 	}
 }
 

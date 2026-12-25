@@ -1,8 +1,7 @@
 import { z } from 'zod'
+import { MAX_EXPECTED_VERSION } from '../../utils/errors'
 
 export { ErrorResponseSchema } from '../../utils/errors'
-
-const MAX_EXPECTED_VERSION = 2_147_483_646
 
 const ProjectNameSchema = z.string().trim().min(1).max(120)
 const ProjectIconSchema = z.string().trim().min(1).max(32).nullable().optional()
