@@ -113,25 +113,30 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
             NotSpacing.sm,
             NotSpacing.sm,
           ),
-          child: Row(
-            children: [
-              const NotBrandMark(size: 28, withBackground: true),
-              const SizedBox(width: NotSpacing.sm),
-              Expanded(
-                child: Text(
-                  AppStrings.navProjects,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.headlineMedium,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: NotSizes.minTouchTarget,
+            ),
+            child: Row(
+              children: [
+                const NotBrandMark(size: 28, withBackground: true),
+                const SizedBox(width: NotSpacing.sm),
+                Expanded(
+                  child: Text(
+                    AppStrings.navProjects,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.headlineMedium,
+                  ),
                 ),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.logOut,
-                semanticLabel: AppStrings.signOut,
-                onPressed: _confirmSignOut,
-              ),
-            ],
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.logOut,
+                  semanticLabel: AppStrings.signOut,
+                  onPressed: _confirmSignOut,
+                ),
+              ],
+            ),
           ),
         ),
         Expanded(

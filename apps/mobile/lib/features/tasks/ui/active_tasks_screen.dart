@@ -208,10 +208,7 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: NotSizes.minTouchTarget),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: NotSpacing.xs,
-              vertical: NotSpacing.xs,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: NotSpacing.xs),
             child: Row(
               children: [
                 _buildProjectIcon(context, group.projectIcon),
@@ -267,23 +264,32 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
             NotSpacing.lg,
             NotSpacing.sm,
           ),
-          child: Row(
-            children: [
-              const NotBrandMark(size: 28, withBackground: true),
-              const SizedBox(width: NotSpacing.sm),
-              Expanded(
-                child: Text(
-                  AppStrings.navActive,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.headlineMedium,
-                ),
-              ),
-              if (totalCount > 0) ...[
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: NotSizes.minTouchTarget,
+            ),
+            child: Row(
+              children: [
+                const NotBrandMark(size: 28, withBackground: true),
                 const SizedBox(width: NotSpacing.sm),
-                NotBadge(label: '$totalCount', variant: NotBadgeVariant.doing),
+                Expanded(
+                  child: Text(
+                    AppStrings.navActive,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.headlineMedium,
+                  ),
+                ),
+                if (totalCount > 0) ...[
+                  const SizedBox(width: NotSpacing.sm),
+                  NotBadge(
+                    icon: LucideIcons.clock,
+                    label: '$totalCount',
+                    variant: NotBadgeVariant.doing,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         Expanded(
@@ -325,7 +331,7 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
                           NotSpacing.lg,
                           NotSpacing.xs,
                           NotSpacing.lg,
-                          NotSpacing.md,
+                          NotSpacing.sm,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
