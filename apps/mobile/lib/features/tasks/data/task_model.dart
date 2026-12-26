@@ -23,6 +23,14 @@ enum TaskStatus {
       TaskStatus.done => TaskStatus.done,
     };
   }
+
+  TaskStatus previous() {
+    return switch (this) {
+      TaskStatus.todo => TaskStatus.todo,
+      TaskStatus.doing => TaskStatus.todo,
+      TaskStatus.done => TaskStatus.doing,
+    };
+  }
 }
 
 @freezed

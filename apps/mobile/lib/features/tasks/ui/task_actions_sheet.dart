@@ -64,14 +64,17 @@ class _TaskActionsSheetBody extends ConsumerWidget {
     }
   }
 
-  Future<void> _advance(BuildContext context, WidgetRef ref) async {
+  Future<void> _moveStatus(
+    BuildContext context,
+    WidgetRef ref,
+    TaskStatus targetStatus,
+  ) async {
     final controller = ref.read(tasksControllerProvider.notifier);
     final previousStatus = task.status;
-    final nextStatus = previousStatus.next();
     Navigator.of(context).pop();
     HapticFeedback.lightImpact();
     try {
-      await controller.advanceStatus(task.id);
+      await controller.updateTask(taskId: task.id, status: targetStatus);
     } on Object catch (error) {
       _showMessage(_mapError(error));
       return;
@@ -79,7 +82,7 @@ class _TaskActionsSheetBody extends ConsumerWidget {
     if (hostMessenger == null || !hostMessenger!.mounted) {
       return;
     }
-    final nextLabel = switch (nextStatus) {
+    final targetLabel = switch (targetStatus) {
       TaskStatus.todo => AppStrings.statusTodo,
       TaskStatus.doing => AppStrings.statusDoing,
       TaskStatus.done => AppStrings.statusDone,
@@ -90,7 +93,7 @@ class _TaskActionsSheetBody extends ConsumerWidget {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: NotDuration.toast,
-          content: Text('${AppStrings.movedToStatus} $nextLabel'),
+          content: Text('${AppStrings.movedToStatus} $targetLabel'),
           action: SnackBarAction(
             label: AppStrings.undo,
             onPressed: () {
@@ -213,11 +216,17 @@ class _TaskActionsSheetBody extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (task.status != TaskStatus.todo)
+          _ActionRow(
+            icon: LucideIcons.arrowLeft,
+            label: AppStrings.moveBackStatus,
+            onTap: () => _moveStatus(context, ref, task.status.previous()),
+          ),
         if (task.status != TaskStatus.done)
           _ActionRow(
             icon: LucideIcons.arrowRight,
             label: AppStrings.advanceStatus,
-            onTap: () => _advance(context, ref),
+            onTap: () => _moveStatus(context, ref, task.status.next()),
           ),
         if (task.parentId == null)
           _ActionRow(

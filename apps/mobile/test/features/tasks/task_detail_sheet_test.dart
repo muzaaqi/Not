@@ -210,6 +210,7 @@ void main() {
       expect(find.text('1/2'), findsOneWidget);
       expect(find.text('First subtask'), findsOneWidget);
       expect(find.text('Second subtask'), findsOneWidget);
+      expect(find.byType(ReorderableDragStartListener), findsNWidgets(2));
 
       await tester.tap(find.byType(Checkbox).at(1));
       await tester.pump();

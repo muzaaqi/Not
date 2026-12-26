@@ -9,6 +9,7 @@ import 'package:not_mobile/features/tasks/ui/task_card.dart';
 Task _task({
   String id = 'task_1',
   String title = 'Write architecture doc',
+  String description = '',
   TaskStatus status = TaskStatus.todo,
   String createdBy = 'human',
   String? createdByLabel,
@@ -19,7 +20,7 @@ Task _task({
     projectId: 'proj_1',
     title: title,
     status: status,
-    description: '',
+    description: description,
     position: 1024,
     createdBy: createdBy,
     createdByLabel: createdByLabel,
@@ -71,6 +72,50 @@ void main() {
       expect(find.text('3 ${AppStrings.notesCountPlural}'), findsOneWidget);
       expect(find.text('claude-code'), findsOneWidget);
       expect(find.byIcon(LucideIcons.arrowRight), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'shows muted truncated description and supports swipe left/button regress',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        var regressCount = 0;
+        var advanceCount = 0;
+
+        await tester.pumpWidget(
+          _wrap(
+            TaskCard(
+              task: _task(
+                status: TaskStatus.doing,
+                description:
+                    'Short summary describing the deliverable clearly.',
+              ),
+              onTap: () {},
+              onLongPress: () {},
+              onAdvance: () => advanceCount++,
+              onRegress: () => regressCount++,
+            ),
+          ),
+        );
+
+        final descWidget = tester.widget<Text>(
+          find.text('Short summary describing the deliverable clearly.'),
+        );
+        expect(descWidget.maxLines, 2);
+        expect(descWidget.overflow, TextOverflow.ellipsis);
+
+        await tester.tap(find.bySemanticsLabel(AppStrings.moveBackStatus));
+        await tester.pump();
+        expect(regressCount, 1);
+
+        await tester.drag(find.byType(Dismissible), const Offset(-500, 0));
+        await tester.pumpAndSettle();
+        expect(regressCount, 2);
+        expect(advanceCount, 0);
+      } finally {
+        handle.dispose();
+      }
     },
   );
 

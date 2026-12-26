@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,21 +40,20 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
     };
   }
 
-  Future<void> _advanceTask(Task task) async {
+  Future<void> _moveTaskStatus(Task task, TaskStatus targetStatus) async {
     if (_advancingTaskIds.contains(task.id)) {
       return;
     }
     final messenger = ScaffoldMessenger.maybeOf(context);
     final controller = ref.read(tasksControllerProvider.notifier);
     final previousStatus = task.status;
-    final nextStatus = previousStatus.next();
-    if (nextStatus == previousStatus) {
+    if (targetStatus == previousStatus) {
       return;
     }
     _advancingTaskIds.add(task.id);
 
     try {
-      await controller.advanceStatus(task.id);
+      await controller.updateTask(taskId: task.id, status: targetStatus);
     } on Object {
       _advancingTaskIds.remove(task.id);
       if (messenger != null && messenger.mounted) {
@@ -77,7 +77,7 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
           behavior: SnackBarBehavior.floating,
           duration: NotDuration.toast,
           content: Text(
-            '${AppStrings.movedToStatus} ${_statusLabel(nextStatus)}',
+            '${AppStrings.movedToStatus} ${_statusLabel(targetStatus)}',
           ),
           action: SnackBarAction(
             label: AppStrings.undo,
@@ -101,6 +101,38 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
           ),
         ),
       );
+  }
+
+  Future<void> _reorderColumn(
+    List<Task> currentColumn,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (oldIndex == newIndex) {
+      return;
+    }
+    HapticFeedback.selectionClick();
+    final reordered = List<Task>.from(currentColumn);
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await ref
+          .read(tasksControllerProvider.notifier)
+          .reorderTasks(
+            projectId: widget.projectId,
+            status: _selectedStatus,
+            orderedTasks: reordered,
+          );
+    } on Object {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text(AppStrings.errorUnknown)),
+          );
+      }
+    }
   }
 
   @override
@@ -311,7 +343,8 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                             ),
                           ],
                         )
-                      : ListView.separated(
+                      : ReorderableListView.builder(
+                          buildDefaultDragHandles: false,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
                             NotSpacing.lg,
@@ -320,8 +353,14 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                             NotSpacing.xl,
                           ),
                           itemCount: activeColumn.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: NotSpacing.md),
+                          onReorderItem: (oldIndex, newIndex) =>
+                              _reorderColumn(activeColumn, oldIndex, newIndex),
+                          proxyDecorator: (child, index, animation) {
+                            return Material(
+                              color: Colors.transparent,
+                              child: child,
+                            );
+                          },
                           itemBuilder: (context, index) {
                             final task = activeColumn[index];
                             final subtasks =
@@ -332,26 +371,63 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                                       subtask.status == TaskStatus.done,
                                 )
                                 .length;
-                            return TaskCard(
-                              task: task,
-                              totalSubtasks: subtasks.length,
-                              doneSubtasks: doneSubtasks,
-                              linkedNotesCount: linkCounts[task.id] ?? 0,
-                              isReadOnly: isReadOnly,
-                              onTap: () => showTaskDetailSheet(
-                                context,
-                                projectId: widget.projectId,
-                                taskId: task.id,
-                                isReadOnly: isReadOnly,
+                            final showHandle =
+                                !isReadOnly && activeColumn.length > 1;
+                            return Padding(
+                              key: ValueKey(task.id),
+                              padding: const EdgeInsets.only(
+                                bottom: NotSpacing.md,
                               ),
-                              onLongPress: () => showTaskActionsSheet(
-                                context,
+                              child: TaskCard(
                                 task: task,
+                                totalSubtasks: subtasks.length,
+                                doneSubtasks: doneSubtasks,
+                                linkedNotesCount: linkCounts[task.id] ?? 0,
                                 isReadOnly: isReadOnly,
+                                dragHandle: showHandle
+                                    ? ReorderableDragStartListener(
+                                        index: index,
+                                        child: Semantics(
+                                          container: true,
+                                          label: AppStrings.reorderTaskLabel,
+                                          child: SizedBox(
+                                            width: 32,
+                                            height: NotSizes.minTouchTarget,
+                                            child: Center(
+                                              child: Icon(
+                                                LucideIcons.gripVertical,
+                                                size: NotIconSize.md,
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : null,
+                                onTap: () => showTaskDetailSheet(
+                                  context,
+                                  projectId: widget.projectId,
+                                  taskId: task.id,
+                                  isReadOnly: isReadOnly,
+                                ),
+                                onLongPress: () => showTaskActionsSheet(
+                                  context,
+                                  task: task,
+                                  isReadOnly: isReadOnly,
+                                ),
+                                onAdvance: isReadOnly
+                                    ? null
+                                    : () => _moveTaskStatus(
+                                        task,
+                                        task.status.next(),
+                                      ),
+                                onRegress: isReadOnly
+                                    ? null
+                                    : () => _moveTaskStatus(
+                                        task,
+                                        task.status.previous(),
+                                      ),
                               ),
-                              onAdvance: isReadOnly
-                                  ? null
-                                  : () => _advanceTask(task),
                             );
                           },
                         ),

@@ -14,6 +14,8 @@ class TaskCard extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     this.onAdvance,
+    this.onRegress,
+    this.dragHandle,
     this.totalSubtasks = 0,
     this.doneSubtasks = 0,
     this.linkedNotesCount = 0,
@@ -24,13 +26,15 @@ class TaskCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback? onAdvance;
+  final VoidCallback? onRegress;
+  final Widget? dragHandle;
   final int totalSubtasks;
   final int doneSubtasks;
   final int linkedNotesCount;
   final bool isReadOnly;
 
-  String _nextStatusLabel() {
-    return switch (task.status.next()) {
+  String _statusLabel(TaskStatus status) {
+    return switch (status) {
       TaskStatus.todo => AppStrings.statusTodo,
       TaskStatus.doing => AppStrings.statusDoing,
       TaskStatus.done => AppStrings.statusDone,
@@ -39,10 +43,15 @@ class TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
     final textTheme = context.textTheme;
     final notColors = context.notColors;
     final canAdvance =
         !isReadOnly && task.status != TaskStatus.done && onAdvance != null;
+    final canRegress =
+        !isReadOnly && task.status != TaskStatus.todo && onRegress != null;
+    final description = task.description.trim();
+    final hasDescription = description.isNotEmpty;
     final hasBadges =
         totalSubtasks > 0 || linkedNotesCount > 0 || task.createdBy == 'agent';
 
@@ -54,25 +63,63 @@ class TaskCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              if (dragHandle != null) ...[
+                dragHandle!,
+                const SizedBox(width: NotSpacing.xxs),
+              ],
               Expanded(
-                child: Text(
-                  task.title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      task.title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium,
+                    ),
+                    if (hasDescription) ...[
+                      const SizedBox(height: NotSpacing.xs),
+                      Text(
+                        description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (canAdvance) ...[
+              if (canRegress || canAdvance) ...[
                 const SizedBox(width: NotSpacing.xs),
-                NotButton(
-                  variant: NotButtonVariant.icon,
-                  icon: LucideIcons.arrowRight,
-                  semanticLabel: AppStrings.advanceStatus,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    onAdvance!();
-                  },
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (canRegress)
+                      NotButton(
+                        variant: NotButtonVariant.icon,
+                        icon: LucideIcons.arrowLeft,
+                        semanticLabel: AppStrings.moveBackStatus,
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          onRegress!();
+                        },
+                      ),
+                    if (canAdvance)
+                      NotButton(
+                        variant: NotButtonVariant.icon,
+                        icon: LucideIcons.arrowRight,
+                        semanticLabel: AppStrings.advanceStatus,
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          onAdvance!();
+                        },
+                      ),
+                  ],
                 ),
               ],
             ],
@@ -113,9 +160,15 @@ class TaskCard extends StatelessWidget {
       ),
     );
 
-    if (!canAdvance) {
+    if (!canAdvance && !canRegress) {
       return card;
     }
+
+    final direction = (canAdvance && canRegress)
+        ? DismissDirection.horizontal
+        : (canAdvance
+              ? DismissDirection.startToEnd
+              : DismissDirection.endToStart);
 
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final swipeDuration = disableAnimations
@@ -124,12 +177,17 @@ class TaskCard extends StatelessWidget {
 
     return Dismissible(
       key: ValueKey('task_swipe_${task.id}'),
-      direction: DismissDirection.startToEnd,
+      direction: direction,
       movementDuration: swipeDuration,
       resizeDuration: swipeDuration,
-      confirmDismiss: (_) async {
+      confirmDismiss: (swipeDirection) async {
         HapticFeedback.mediumImpact();
-        onAdvance!();
+        if (swipeDirection == DismissDirection.startToEnd && canAdvance) {
+          onAdvance!();
+        } else if (swipeDirection == DismissDirection.endToStart &&
+            canRegress) {
+          onRegress!();
+        }
         return false;
       },
       background: DecoratedBox(
@@ -149,13 +207,43 @@ class TaskCard extends StatelessWidget {
               const SizedBox(width: NotSpacing.sm),
               Flexible(
                 child: Text(
-                  _nextStatusLabel(),
+                  _statusLabel(task.status.next()),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.labelLarge?.copyWith(
                     color: notColors.primarySoftForeground,
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      secondaryBackground: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(NotRadius.xl4),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: NotSpacing.xl),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Flexible(
+                child: Text(
+                  _statusLabel(task.status.previous()),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: NotSpacing.sm),
+              Icon(
+                LucideIcons.arrowLeft,
+                size: NotIconSize.md,
+                color: scheme.onSurface,
               ),
             ],
           ),

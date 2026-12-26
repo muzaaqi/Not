@@ -206,6 +206,39 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
     }
   }
 
+  Future<void> _reorderSubtasks(
+    Task parentTask,
+    List<Task> subtasks,
+    int oldIndex,
+    int newIndex, {
+    required bool isReadOnly,
+  }) async {
+    if (isReadOnly) {
+      return;
+    }
+    if (oldIndex == newIndex) {
+      return;
+    }
+    HapticFeedback.selectionClick();
+    final reordered = List<Task>.from(subtasks);
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    try {
+      await ref
+          .read(tasksControllerProvider.notifier)
+          .reorderTasks(
+            projectId: widget.projectId,
+            status: parentTask.status,
+            parentId: parentTask.id,
+            orderedTasks: reordered,
+          );
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _saveError = _mapError(error));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
@@ -386,56 +419,95 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
               semanticLabel: AppStrings.subtasksLabel,
             ),
             const SizedBox(height: NotSpacing.sm),
-            for (final subtask in subtasks)
-              Row(
-                children: [
-                  Expanded(
-                    child: MergeSemantics(
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: NotSizes.minTouchTarget,
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              itemCount: subtasks.length,
+              onReorderItem: (oldIndex, newIndex) => _reorderSubtasks(
+                currentTask,
+                subtasks,
+                oldIndex,
+                newIndex,
+                isReadOnly: effectiveReadOnly,
+              ),
+              proxyDecorator: (child, index, animation) {
+                return Material(color: Colors.transparent, child: child);
+              },
+              itemBuilder: (context, index) {
+                final subtask = subtasks[index];
+                final canDrag = !effectiveReadOnly && subtasks.length > 1;
+                return Row(
+                  key: ValueKey('subtask_${subtask.id}'),
+                  children: [
+                    if (canDrag)
+                      ReorderableDragStartListener(
+                        index: index,
+                        child: Semantics(
+                          container: true,
+                          label: AppStrings.reorderSubtaskLabel,
+                          child: SizedBox(
+                            width: 28,
                             height: NotSizes.minTouchTarget,
-                            child: Checkbox(
-                              value: subtask.status == TaskStatus.done,
-                              onChanged: effectiveReadOnly
-                                  ? null
-                                  : (_) => _toggleSubtask(
-                                      subtask,
-                                      isReadOnly: effectiveReadOnly,
-                                    ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              subtask.title,
-                              style: textTheme.bodyMedium?.copyWith(
-                                decoration: subtask.status == TaskStatus.done
-                                    ? TextDecoration.lineThrough
-                                    : TextDecoration.none,
-                                color: subtask.status == TaskStatus.done
-                                    ? scheme.onSurfaceVariant
-                                    : scheme.onSurface,
+                            child: Center(
+                              child: Icon(
+                                LucideIcons.gripVertical,
+                                size: NotIconSize.sm,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                           ),
-                        ],
+                        ),
+                      ),
+                    Expanded(
+                      child: MergeSemantics(
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: NotSizes.minTouchTarget,
+                              height: NotSizes.minTouchTarget,
+                              child: Checkbox(
+                                value: subtask.status == TaskStatus.done,
+                                onChanged: effectiveReadOnly
+                                    ? null
+                                    : (_) => _toggleSubtask(
+                                        subtask,
+                                        isReadOnly: effectiveReadOnly,
+                                      ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                subtask.title,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  decoration: subtask.status == TaskStatus.done
+                                      ? TextDecoration.lineThrough
+                                      : TextDecoration.none,
+                                  color: subtask.status == TaskStatus.done
+                                      ? scheme.onSurfaceVariant
+                                      : scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  if (!effectiveReadOnly)
-                    NotButton(
-                      variant: NotButtonVariant.icon,
-                      icon: LucideIcons.x,
-                      semanticLabel:
-                          '${AppStrings.removeSubtaskLabel}: ${subtask.title}',
-                      onPressed: () => _deleteSubtask(
-                        subtask,
-                        isReadOnly: effectiveReadOnly,
+                    if (!effectiveReadOnly)
+                      NotButton(
+                        variant: NotButtonVariant.icon,
+                        icon: LucideIcons.x,
+                        semanticLabel:
+                            '${AppStrings.removeSubtaskLabel}: ${subtask.title}',
+                        onPressed: () => _deleteSubtask(
+                          subtask,
+                          isReadOnly: effectiveReadOnly,
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                );
+              },
+            ),
           ],
           if (!effectiveReadOnly) ...[
             const SizedBox(height: NotSpacing.sm),

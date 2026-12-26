@@ -119,6 +119,9 @@ abstract final class AppStrings {
   static const String onlyArchivedProjectsBody =
       'All your projects are archived. View archived projects or create a new one.';
   static const String advanceStatus = 'Advance status';
+  static const String moveBackStatus = 'Move back';
+  static const String reorderTaskLabel = 'Reorder task';
+  static const String reorderSubtaskLabel = 'Reorder subtask';
   static const String movedToStatus = 'Moved to';
   static const String moveToProject = 'Move to project';
   static const String taskMoved = 'Task moved';
@@ -244,6 +247,9 @@ abstract final class AppStrings {
     viewArchived,
     onlyArchivedProjectsBody,
     advanceStatus,
+    moveBackStatus,
+    reorderTaskLabel,
+    reorderSubtaskLabel,
     movedToStatus,
     moveToProject,
     taskMoved,

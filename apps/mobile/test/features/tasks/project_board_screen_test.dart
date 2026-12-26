@@ -173,7 +173,7 @@ void main() {
         await tester.tap(find.bySemanticsLabel(AppStrings.advanceStatus));
         await tester.pumpAndSettle();
 
-        expect(log.advancedIds, ['t1']);
+        expect(log.updates.first, (taskId: 't1', status: TaskStatus.doing));
         expect(
           find.text('${AppStrings.movedToStatus} ${AppStrings.statusDoing}'),
           findsOneWidget,
@@ -182,7 +182,10 @@ void main() {
         await tester.tap(find.text(AppStrings.undo));
         await tester.pumpAndSettle();
 
-        expect(log.updates, [(taskId: 't1', status: TaskStatus.todo)]);
+        expect(log.updates, [
+          (taskId: 't1', status: TaskStatus.doing),
+          (taskId: 't1', status: TaskStatus.todo),
+        ]);
       } finally {
         handle.dispose();
       }
@@ -291,4 +294,29 @@ void main() {
       }
     },
   );
+
+  testWidgets('shows drag handles when column has multiple tasks', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    try {
+      final log = _BoardCallLog();
+      final tasks = [
+        _task(id: 't1', title: 'First task', status: TaskStatus.todo),
+        _task(id: 't2', title: 'Second task', status: TaskStatus.todo),
+      ];
+
+      await tester.pumpWidget(
+        _wrapBoard(log: log, projects: [_project()], tasks: tasks),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel(AppStrings.reorderTaskLabel),
+        findsNWidgets(2),
+      );
+    } finally {
+      handle.dispose();
+    }
+  });
 }

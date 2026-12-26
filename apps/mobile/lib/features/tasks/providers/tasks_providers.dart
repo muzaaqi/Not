@@ -63,6 +63,22 @@ class TasksController extends _$TasksController {
     return ref.read(tasksRepositoryProvider).advanceStatus(taskId);
   }
 
+  Future<void> reorderTasks({
+    required String projectId,
+    required TaskStatus status,
+    String? parentId,
+    required List<Task> orderedTasks,
+  }) {
+    return ref
+        .read(tasksRepositoryProvider)
+        .reorderTasks(
+          projectId: projectId,
+          status: status,
+          parentId: parentId,
+          orderedTasks: orderedTasks,
+        );
+  }
+
   Future<void> updateTask({
     required String taskId,
     String? title,
