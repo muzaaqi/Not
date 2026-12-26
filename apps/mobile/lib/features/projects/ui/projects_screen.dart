@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/router/app_shell.dart';
 import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
@@ -257,11 +258,12 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                             )
                           else
                             SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(
+                              padding: EdgeInsets.fromLTRB(
                                 NotSpacing.lg,
                                 0,
                                 NotSpacing.lg,
-                                NotSpacing.xl,
+                                AppShell.bottomClearance +
+                                    MediaQuery.paddingOf(context).bottom,
                               ),
                               sliver: SliverList.separated(
                                 itemCount: filtered.length,

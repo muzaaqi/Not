@@ -89,112 +89,117 @@ class MarkdownToolbar extends StatelessWidget {
           top: BorderSide(color: scheme.outlineVariant, width: NotBorder.width),
         ),
       ),
-      child: SizedBox(
-        height: NotSizes.minTouchTarget,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: NotSpacing.xs),
-          child: Row(
-            children: [
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.heading2,
-                semanticLabel: AppStrings.toolbarHeading,
-                onPressed: () => _apply(
-                  (value) =>
-                      MarkdownTextFormatter.toggleLinePrefix(value, '## '),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: NotSizes.minTouchTarget,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: NotSpacing.xs),
+            child: Row(
+              children: [
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.heading2,
+                  semanticLabel: AppStrings.toolbarHeading,
+                  onPressed: () => _apply(
+                    (value) =>
+                        MarkdownTextFormatter.toggleLinePrefix(value, '## '),
+                  ),
                 ),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.bold,
-                semanticLabel: AppStrings.toolbarBold,
-                onPressed: () => _apply(
-                  (value) =>
-                      MarkdownTextFormatter.toggleInlineWrap(value, '**'),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.bold,
+                  semanticLabel: AppStrings.toolbarBold,
+                  onPressed: () => _apply(
+                    (value) =>
+                        MarkdownTextFormatter.toggleInlineWrap(value, '**'),
+                  ),
                 ),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.italic,
-                semanticLabel: AppStrings.toolbarItalic,
-                onPressed: () => _apply(
-                  (value) => MarkdownTextFormatter.toggleInlineWrap(value, '*'),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.italic,
+                  semanticLabel: AppStrings.toolbarItalic,
+                  onPressed: () => _apply(
+                    (value) =>
+                        MarkdownTextFormatter.toggleInlineWrap(value, '*'),
+                  ),
                 ),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.strikethrough,
-                semanticLabel: AppStrings.toolbarStrike,
-                onPressed: () => _apply(
-                  (value) =>
-                      MarkdownTextFormatter.toggleInlineWrap(value, '~~'),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.strikethrough,
+                  semanticLabel: AppStrings.toolbarStrike,
+                  onPressed: () => _apply(
+                    (value) =>
+                        MarkdownTextFormatter.toggleInlineWrap(value, '~~'),
+                  ),
                 ),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.list,
-                semanticLabel: AppStrings.toolbarBulletList,
-                onPressed: () => _apply(
-                  (value) =>
-                      MarkdownTextFormatter.toggleLinePrefix(value, '- '),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.list,
+                  semanticLabel: AppStrings.toolbarBulletList,
+                  onPressed: () => _apply(
+                    (value) =>
+                        MarkdownTextFormatter.toggleLinePrefix(value, '- '),
+                  ),
                 ),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.squareCheck,
-                semanticLabel: AppStrings.toolbarChecklist,
-                onPressed: () => _apply(
-                  (value) =>
-                      MarkdownTextFormatter.toggleLinePrefix(value, '- [ ] '),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.squareCheck,
+                  semanticLabel: AppStrings.toolbarChecklist,
+                  onPressed: () => _apply(
+                    (value) =>
+                        MarkdownTextFormatter.toggleLinePrefix(value, '- [ ] '),
+                  ),
                 ),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.link,
-                semanticLabel: AppStrings.toolbarLink,
-                onPressed: () => _apply(MarkdownTextFormatter.insertLink),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.code,
-                semanticLabel: AppStrings.toolbarCode,
-                onPressed: () => _apply(MarkdownTextFormatter.insertCodeBlock),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.quote,
-                semanticLabel: AppStrings.toolbarQuote,
-                onPressed: () => _apply(
-                  (value) =>
-                      MarkdownTextFormatter.toggleLinePrefix(value, '> '),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.link,
+                  semanticLabel: AppStrings.toolbarLink,
+                  onPressed: () => _apply(MarkdownTextFormatter.insertLink),
                 ),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.table,
-                semanticLabel: AppStrings.toolbarTable,
-                onPressed: () => _apply(MarkdownTextFormatter.insertTable),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.braces,
-                semanticLabel: AppStrings.toolbarWikiLink,
-                onPressed: () {
-                  if (onPickWikiLink != null) {
-                    onPickWikiLink!();
-                    return;
-                  }
-                  _apply(MarkdownTextFormatter.insertWikiLink);
-                },
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
-                icon: LucideIcons.workflow,
-                semanticLabel: AppStrings.insertDiagram,
-                onPressed: () => _showDiagramPicker(context),
-              ),
-            ],
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.code,
+                  semanticLabel: AppStrings.toolbarCode,
+                  onPressed: () =>
+                      _apply(MarkdownTextFormatter.insertCodeBlock),
+                ),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.quote,
+                  semanticLabel: AppStrings.toolbarQuote,
+                  onPressed: () => _apply(
+                    (value) =>
+                        MarkdownTextFormatter.toggleLinePrefix(value, '> '),
+                  ),
+                ),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.table,
+                  semanticLabel: AppStrings.toolbarTable,
+                  onPressed: () => _apply(MarkdownTextFormatter.insertTable),
+                ),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.braces,
+                  semanticLabel: AppStrings.toolbarWikiLink,
+                  onPressed: () {
+                    if (onPickWikiLink != null) {
+                      onPickWikiLink!();
+                      return;
+                    }
+                    _apply(MarkdownTextFormatter.insertWikiLink);
+                  },
+                ),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.workflow,
+                  semanticLabel: AppStrings.insertDiagram,
+                  onPressed: () => _showDiagramPicker(context),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -594,11 +594,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 Expanded(
                   child: switch (effectiveMode) {
                     NoteEditorMode.read => SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(
+                      padding: EdgeInsets.fromLTRB(
                         NotSpacing.lg,
                         NotSpacing.xs,
                         NotSpacing.lg,
-                        NotSpacing.xl,
+                        MediaQuery.paddingOf(context).bottom + NotSpacing.xl,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -691,38 +691,41 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                           ),
                       ],
                     ),
-                    NoteEditorMode.source => Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: NotSpacing.lg,
-                      ),
-                      child: Column(
-                        children: [
-                          NotInput(
-                            controller: _titleController,
-                            label: AppStrings.noteTitleLabel,
-                            hintText: AppStrings.untitledNote,
-                            enabled: !isReadOnly,
-                            onChanged: (_) => _scheduleSave(),
-                          ),
-                          const SizedBox(height: NotSpacing.sm),
-                          Expanded(
-                            child: TextField(
-                              controller: _bodyController,
-                              readOnly: isReadOnly,
-                              expands: true,
-                              maxLines: null,
-                              minLines: null,
-                              textAlignVertical: TextAlignVertical.top,
+                    NoteEditorMode.source => SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NotSpacing.lg,
+                        ),
+                        child: Column(
+                          children: [
+                            NotInput(
+                              controller: _titleController,
+                              label: AppStrings.noteTitleLabel,
+                              hintText: AppStrings.untitledNote,
+                              enabled: !isReadOnly,
                               onChanged: (_) => _scheduleSave(),
-                              style: textTheme.bodyMedium?.copyWith(
-                                fontFamily: 'monospace',
-                              ),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
+                            ),
+                            const SizedBox(height: NotSpacing.sm),
+                            Expanded(
+                              child: TextField(
+                                controller: _bodyController,
+                                readOnly: isReadOnly,
+                                expands: true,
+                                maxLines: null,
+                                minLines: null,
+                                textAlignVertical: TextAlignVertical.top,
+                                onChanged: (_) => _scheduleSave(),
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontFamily: 'monospace',
+                                ),
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   },
