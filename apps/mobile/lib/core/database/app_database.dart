@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../features/projects/data/project_task_counts.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
@@ -107,6 +108,44 @@ class AppDatabase extends _$AppDatabase {
         syncState: Value(syncState.name),
       ),
     );
+  }
+
+  Stream<Map<String, ProjectTaskCounts>> watchProjectTaskCounts() {
+    final query = select(localTasks)
+      ..where((table) => table.deletedAt.isNull() & table.parentId.isNull());
+    return query.watch().map((rows) {
+      final counts = <String, ({int todo, int doing, int done})>{};
+      for (final row in rows) {
+        final current =
+            counts[row.projectId] ?? (todo: 0, doing: 0, done: 0);
+        counts[row.projectId] = switch (row.status) {
+          'todo' => (
+            todo: current.todo + 1,
+            doing: current.doing,
+            done: current.done,
+          ),
+          'doing' => (
+            todo: current.todo,
+            doing: current.doing + 1,
+            done: current.done,
+          ),
+          'done' => (
+            todo: current.todo,
+            doing: current.doing,
+            done: current.done + 1,
+          ),
+          _ => current,
+        };
+      }
+      return {
+        for (final entry in counts.entries)
+          entry.key: ProjectTaskCounts(
+            todo: entry.value.todo,
+            doing: entry.value.doing,
+            done: entry.value.done,
+          ),
+      };
+    });
   }
 
   Stream<List<LocalTask>> watchProjectTasks(

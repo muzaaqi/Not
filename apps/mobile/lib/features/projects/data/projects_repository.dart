@@ -8,6 +8,7 @@ import '../../../core/database/tables.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_engine.dart';
 import 'project_model.dart';
+import 'project_task_counts.dart';
 
 class ProjectsRepository {
   ProjectsRepository({
@@ -24,6 +25,10 @@ class ProjectsRepository {
     return database
         .watchProjects(includeArchived: includeArchived)
         .map((rows) => rows.map(_toDomain).toList());
+  }
+
+  Stream<Map<String, ProjectTaskCounts>> watchProjectTaskCounts() {
+    return database.watchProjectTaskCounts();
   }
 
   Future<Project> createProject({required String name, String? icon}) async {

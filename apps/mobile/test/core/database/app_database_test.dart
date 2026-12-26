@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:not_mobile/core/database/app_database.dart';
 import 'package:not_mobile/core/database/tables.dart';
+import 'package:not_mobile/features/projects/data/project_task_counts.dart';
 
 void main() {
   late AppDatabase database;
@@ -230,6 +231,115 @@ void main() {
         outbox.single.payloadJson,
         contains(r'Mentions \"local_p\" in text'),
       );
+    },
+  );
+
+  test(
+    'watchProjectTaskCounts counts top-level active tasks by status and excludes subtasks and deleted tasks',
+    () async {
+      final now = DateTime.utc(2026, 12, 26, 7, 0);
+      await database.upsertProject(
+        id: 'p1',
+        name: 'Project 1',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertProject(
+        id: 'p2',
+        name: 'Project 2',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await database.upsertTask(
+        id: 't1',
+        projectId: 'p1',
+        title: 'Todo 1',
+        status: 'todo',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 't2',
+        projectId: 'p1',
+        title: 'Todo 2',
+        status: 'todo',
+        description: '',
+        position: 2048,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 't3',
+        projectId: 'p1',
+        title: 'Doing 1',
+        status: 'doing',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 't4',
+        projectId: 'p1',
+        title: 'Done 1',
+        status: 'done',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'sub1',
+        projectId: 'p1',
+        parentId: 't1',
+        title: 'Subtask',
+        status: 'todo',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'del1',
+        projectId: 'p1',
+        title: 'Deleted',
+        status: 'todo',
+        description: '',
+        position: 3072,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: now,
+      );
+
+      final counts = await database.watchProjectTaskCounts().first;
+      expect(
+        counts['p1'],
+        const ProjectTaskCounts(todo: 2, doing: 1, done: 1),
+      );
+      expect(counts['p1']!.total, 4);
+      expect(counts['p1']!.progress, 0.25);
+      expect(counts['p2'], isNull);
     },
   );
 }
