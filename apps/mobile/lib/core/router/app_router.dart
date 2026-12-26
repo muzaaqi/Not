@@ -7,6 +7,7 @@ import '../../features/auth/data/auth_models.dart';
 import '../../features/auth/providers/auth_controller.dart';
 import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
+import '../../features/projects/ui/project_form_sheet.dart';
 import '../../features/projects/ui/projects_screen.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../strings/app_strings.dart';
@@ -69,9 +70,32 @@ GoRouter appRouter(Ref ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
+          final projectId = state.pathParameters['projectId'];
+          final location = state.matchedLocation;
+          final isProjectsRoot =
+              navigationShell.currentIndex == 0 &&
+              location == AppRoutes.projects;
+          final isActiveTab = navigationShell.currentIndex == 1;
+
+          final (addLabel, onAdd) = isProjectsRoot
+              ? (
+                  AppStrings.createProject,
+                  () => showCreateProjectSheet(context),
+                )
+              : isActiveTab
+              ? (AppStrings.addTask, () => showQuickCaptureSheet(context))
+              : (
+                  AppStrings.quickCapture,
+                  () => showQuickCaptureSheet(
+                    context,
+                    initialProjectId: projectId,
+                  ),
+                );
+
           return AppShell(
             navigationShell: navigationShell,
-            onAddPressed: () => showQuickCaptureSheet(context),
+            onAddPressed: onAdd,
+            addSemanticLabel: addLabel,
           );
         },
         branches: [

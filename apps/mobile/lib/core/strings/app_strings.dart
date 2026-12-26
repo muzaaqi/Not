@@ -3,6 +3,9 @@ abstract final class AppStrings {
 
   static const String signInWithGoogle = 'Sign in with Google';
   static const String signOut = 'Sign out';
+  static const String signOutConfirmTitle = 'Sign out?';
+  static const String signOutConfirmBody =
+      'Unsynced changes stay on this device until you sign in again.';
   static const String sessionExpired = 'Your session expired. Sign in again.';
   static const String signInCancelled = 'Sign in was cancelled.';
   static const String signInFailed = 'Could not sign in right now. Try again.';
@@ -120,6 +123,8 @@ abstract final class AppStrings {
     appName,
     signInWithGoogle,
     signOut,
+    signOutConfirmTitle,
+    signOutConfirmBody,
     sessionExpired,
     signInCancelled,
     signInFailed,

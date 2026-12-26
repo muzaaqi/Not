@@ -16,7 +16,7 @@ Future<void> showProjectActionsSheet(
   required Project project,
 }) {
   final hostMessenger = ScaffoldMessenger.maybeOf(context);
-  final hostNavigator = Navigator.maybeOf(context);
+  final hostNavigator = Navigator.maybeOf(context, rootNavigator: true);
 
   return showNotBottomSheet<void>(
     context: context,
@@ -123,6 +123,7 @@ class _ProjectActionsSheetBody extends ConsumerWidget {
     }
     final confirmed = await showDialog<bool>(
       context: navigatorContext,
+      useRootNavigator: true,
       builder: (dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(

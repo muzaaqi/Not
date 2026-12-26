@@ -62,6 +62,38 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     });
   }
 
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NotRadius.xl4),
+          ),
+          title: const Text(AppStrings.signOutConfirmTitle),
+          content: const Text(AppStrings.signOutConfirmBody),
+          actions: [
+            NotButton(
+              label: AppStrings.cancel,
+              variant: NotButtonVariant.outline,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+            ),
+            NotButton(
+              label: AppStrings.signOut,
+              variant: NotButtonVariant.destructive,
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    await ref.read(authControllerProvider.notifier).signOut();
+  }
+
   @override
   Widget build(BuildContext context) {
     final projectsAsync = ref.watch(
@@ -103,9 +135,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 variant: NotButtonVariant.icon,
                 icon: LucideIcons.logOut,
                 semanticLabel: AppStrings.signOut,
-                onPressed: () {
-                  ref.read(authControllerProvider.notifier).signOut();
-                },
+                onPressed: _confirmSignOut,
               ),
             ],
           ),

@@ -253,4 +253,21 @@ void main() {
       expect(find.text('Old Course'), findsOneWidget);
     },
   );
+
+  testWidgets('shows confirmation dialog before signing out', (tester) async {
+    await tester.pumpWidget(
+      _wrapScreen(projectsStream: Stream.value(const <Project>[])),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel(AppStrings.signOut));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.signOutConfirmTitle), findsOneWidget);
+    expect(find.text(AppStrings.signOutConfirmBody), findsOneWidget);
+
+    await tester.tap(find.text(AppStrings.cancel));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.signOutConfirmTitle), findsNothing);
+  });
 }
