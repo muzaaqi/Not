@@ -1,0 +1,840 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/api/api_error.dart';
+import '../../../core/settings/swipe_actions_provider.dart';
+import '../../../core/settings/theme_mode_provider.dart';
+import '../../../core/strings/app_strings.dart';
+import '../../../core/theme/theme.dart';
+import '../../../core/widgets/widgets.dart';
+import '../../auth/data/auth_models.dart';
+import '../../auth/providers/auth_controller.dart';
+import '../data/api_key_model.dart';
+import '../providers/settings_providers.dart';
+
+String _projectSwipeLabel(ProjectSwipeAction action) {
+  return switch (action) {
+    ProjectSwipeAction.pin => AppStrings.pin,
+    ProjectSwipeAction.archive => AppStrings.archive,
+    ProjectSwipeAction.delete => AppStrings.delete,
+    ProjectSwipeAction.none => AppStrings.swipeActionNone,
+  };
+}
+
+String _noteSwipeLabel(NoteSwipeAction action) {
+  return switch (action) {
+    NoteSwipeAction.pin => AppStrings.pin,
+    NoteSwipeAction.move => AppStrings.moveToProject,
+    NoteSwipeAction.delete => AppStrings.delete,
+    NoteSwipeAction.none => AppStrings.swipeActionNone,
+  };
+}
+
+IconData _projectSwipeIcon(ProjectSwipeAction action) {
+  return switch (action) {
+    ProjectSwipeAction.pin => LucideIcons.pin,
+    ProjectSwipeAction.archive => LucideIcons.archive,
+    ProjectSwipeAction.delete => LucideIcons.trash2,
+    ProjectSwipeAction.none => LucideIcons.ban,
+  };
+}
+
+IconData _noteSwipeIcon(NoteSwipeAction action) {
+  return switch (action) {
+    NoteSwipeAction.pin => LucideIcons.pin,
+    NoteSwipeAction.move => LucideIcons.folderInput,
+    NoteSwipeAction.delete => LucideIcons.trash2,
+    NoteSwipeAction.none => LucideIcons.ban,
+  };
+}
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NotRadius.xl4),
+          ),
+          title: const Text(AppStrings.signOutConfirmTitle),
+          content: const Text(AppStrings.signOutConfirmBody),
+          actions: [
+            NotButton(
+              label: AppStrings.cancel,
+              variant: NotButtonVariant.outline,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+            ),
+            NotButton(
+              label: AppStrings.signOut,
+              variant: NotButtonVariant.destructive,
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await ref.read(authControllerProvider.notifier).signOut();
+  }
+
+  Future<void> _pickSwipeAction<T>({
+    required BuildContext context,
+    required String title,
+    required List<T> options,
+    required T selected,
+    required String Function(T) labelOf,
+    required IconData Function(T) iconOf,
+    required ValueChanged<T> onSelected,
+  }) async {
+    final scheme = context.colorScheme;
+    final picked = await showNotBottomSheet<T>(
+      context: context,
+      title: title,
+      builder: (sheetContext) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final option in options)
+              ListTile(
+                minTileHeight: NotSizes.minTouchTarget,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(NotRadius.xl2),
+                ),
+                leading: Icon(
+                  iconOf(option),
+                  size: NotIconSize.md,
+                  color: option == selected
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant,
+                ),
+                title: Text(labelOf(option)),
+                trailing: option == selected
+                    ? Icon(
+                        LucideIcons.check,
+                        size: NotIconSize.md,
+                        color: scheme.primary,
+                      )
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(option),
+              ),
+          ],
+        );
+      },
+    );
+    if (picked != null) {
+      onSelected(picked);
+    }
+  }
+
+  Future<void> _showCreateApiKeyFlow(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final created = await showNotBottomSheet<CreatedApiKey>(
+      context: context,
+      title: AppStrings.createApiKey,
+      builder: (sheetContext) => const _CreateApiKeySheetBody(),
+    );
+    if (created == null || !context.mounted) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: false,
+      builder: (dialogContext) => _OneTimeApiKeyDialog(created: created),
+    );
+  }
+
+  Future<void> _confirmRevokeKey(
+    BuildContext context,
+    WidgetRef ref,
+    ApiKeySummary apiKey,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NotRadius.xl4),
+          ),
+          title: const Text(AppStrings.revokeApiKeyConfirmTitle),
+          content: Text(
+            '${apiKey.name}\n\n${AppStrings.revokeApiKeyConfirmBody}',
+          ),
+          actions: [
+            NotButton(
+              label: AppStrings.cancel,
+              variant: NotButtonVariant.outline,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+            ),
+            NotButton(
+              label: AppStrings.revokeApiKey,
+              variant: NotButtonVariant.destructive,
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await ref.read(apiKeysControllerProvider.notifier).revokeKey(apiKey.id);
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(AppStrings.apiKeyRevoked),
+            ),
+          );
+      }
+    } on ApiError catch (error) {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(error.message),
+            ),
+          );
+      }
+    } on Object {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(AppStrings.errorUnknown),
+            ),
+          );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final authState = ref.watch(authControllerProvider).value;
+    final themeMode = ref.watch(themeModeSettingProvider);
+    final projectSwipe = ref.watch(projectSwipeActionsProvider);
+    final noteSwipe = ref.watch(noteSwipeActionsProvider);
+    final apiKeysAsync = ref.watch(apiKeysProvider);
+
+    final user = authState is AuthenticatedState ? authState.user : null;
+    final isOfflineSession =
+        authState is AuthenticatedState && authState.isOfflineSession;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text(AppStrings.settingsTitle)),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          NotSpacing.lg,
+          NotSpacing.md,
+          NotSpacing.lg,
+          NotSpacing.xxl + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          const _SectionHeader(title: AppStrings.settingsAccountSection),
+          const SizedBox(height: NotSpacing.sm),
+          NotCard(
+            size: NotCardSize.sm,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (user != null) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(NotRadius.full),
+                          ),
+                          child: Center(
+                            child: Icon(
+                              LucideIcons.user,
+                              size: NotIconSize.md,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: NotSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user.name,
+                              style: textTheme.titleMedium,
+                            ),
+                            if (user.email.isNotEmpty) ...[
+                              const SizedBox(height: NotSpacing.xxs),
+                              Text(
+                                user.email,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                            if (isOfflineSession) ...[
+                              const SizedBox(height: NotSpacing.xs),
+                              const NotBadge(
+                                label: AppStrings.offlineSessionLabel,
+                                icon: LucideIcons.wifiOff,
+                                variant: NotBadgeVariant.doing,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: NotSpacing.md),
+                ],
+                NotButton(
+                  label: AppStrings.signOut,
+                  icon: LucideIcons.logOut,
+                  variant: NotButtonVariant.destructive,
+                  expand: true,
+                  onPressed: () => _confirmSignOut(context, ref),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: NotSpacing.xl),
+          const _SectionHeader(title: AppStrings.settingsAppearanceSection),
+          const SizedBox(height: NotSpacing.sm),
+          NotSegmentedControl<ThemeMode>(
+            selected: themeMode,
+            onChanged: (mode) {
+              ref.read(themeModeSettingProvider.notifier).setThemeMode(mode);
+            },
+            segments: const [
+              NotSegment<ThemeMode>(
+                value: ThemeMode.system,
+                label: AppStrings.settingsThemeSystem,
+                icon: LucideIcons.smartphone,
+              ),
+              NotSegment<ThemeMode>(
+                value: ThemeMode.light,
+                label: AppStrings.settingsThemeLight,
+                icon: LucideIcons.sun,
+              ),
+              NotSegment<ThemeMode>(
+                value: ThemeMode.dark,
+                label: AppStrings.settingsThemeDark,
+                icon: LucideIcons.moon,
+              ),
+            ],
+          ),
+          const SizedBox(height: NotSpacing.xl),
+          const _SectionHeader(title: AppStrings.settingsSwipeSection),
+          const SizedBox(height: NotSpacing.sm),
+          NotCard(
+            size: NotCardSize.sm,
+            padding: EdgeInsets.zero,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _SettingsActionRow(
+                  label: AppStrings.settingsProjectSwipeRight,
+                  value: _projectSwipeLabel(projectSwipe.swipeRight),
+                  onTap: () => _pickSwipeAction<ProjectSwipeAction>(
+                    context: context,
+                    title: AppStrings.settingsProjectSwipeRight,
+                    options: ProjectSwipeAction.values,
+                    selected: projectSwipe.swipeRight,
+                    labelOf: _projectSwipeLabel,
+                    iconOf: _projectSwipeIcon,
+                    onSelected: (action) {
+                      ref
+                          .read(projectSwipeActionsProvider.notifier)
+                          .updateConfig(
+                            projectSwipe.copyWith(swipeRight: action),
+                          );
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+                _SettingsActionRow(
+                  label: AppStrings.settingsProjectSwipeLeft,
+                  value: _projectSwipeLabel(projectSwipe.swipeLeft),
+                  onTap: () => _pickSwipeAction<ProjectSwipeAction>(
+                    context: context,
+                    title: AppStrings.settingsProjectSwipeLeft,
+                    options: ProjectSwipeAction.values,
+                    selected: projectSwipe.swipeLeft,
+                    labelOf: _projectSwipeLabel,
+                    iconOf: _projectSwipeIcon,
+                    onSelected: (action) {
+                      ref
+                          .read(projectSwipeActionsProvider.notifier)
+                          .updateConfig(
+                            projectSwipe.copyWith(swipeLeft: action),
+                          );
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+                _SettingsActionRow(
+                  label: AppStrings.settingsNoteSwipeRight,
+                  value: _noteSwipeLabel(noteSwipe.swipeRight),
+                  onTap: () => _pickSwipeAction<NoteSwipeAction>(
+                    context: context,
+                    title: AppStrings.settingsNoteSwipeRight,
+                    options: NoteSwipeAction.values,
+                    selected: noteSwipe.swipeRight,
+                    labelOf: _noteSwipeLabel,
+                    iconOf: _noteSwipeIcon,
+                    onSelected: (action) {
+                      ref
+                          .read(noteSwipeActionsProvider.notifier)
+                          .updateConfig(noteSwipe.copyWith(swipeRight: action));
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+                _SettingsActionRow(
+                  label: AppStrings.settingsNoteSwipeLeft,
+                  value: _noteSwipeLabel(noteSwipe.swipeLeft),
+                  onTap: () => _pickSwipeAction<NoteSwipeAction>(
+                    context: context,
+                    title: AppStrings.settingsNoteSwipeLeft,
+                    options: NoteSwipeAction.values,
+                    selected: noteSwipe.swipeLeft,
+                    labelOf: _noteSwipeLabel,
+                    iconOf: _noteSwipeIcon,
+                    onSelected: (action) {
+                      ref
+                          .read(noteSwipeActionsProvider.notifier)
+                          .updateConfig(noteSwipe.copyWith(swipeLeft: action));
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: NotSpacing.xl),
+          const _SectionHeader(
+            title: AppStrings.settingsApiKeysSection,
+            description: AppStrings.settingsApiKeysDescription,
+          ),
+          const SizedBox(height: NotSpacing.sm),
+          NotCard(
+            size: NotCardSize.sm,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                apiKeysAsync.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: NotSpacing.lg),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (error, _) => NotEmptyState(
+                    icon: LucideIcons.wifiOff,
+                    mediaVariant: NotEmptyMediaVariant.icon,
+                    title: AppStrings.errorLoadApiKeys,
+                    description: error is ApiError
+                        ? error.message
+                        : AppStrings.errorNetwork,
+                    actionLabel: AppStrings.retry,
+                    onAction: () => ref.invalidate(apiKeysProvider),
+                  ),
+                  data: (keys) {
+                    if (keys.isEmpty) {
+                      return const NotEmptyState(
+                        icon: LucideIcons.keyRound,
+                        mediaVariant: NotEmptyMediaVariant.icon,
+                        title: AppStrings.emptyApiKeysTitle,
+                        description: AppStrings.emptyApiKeysBody,
+                      );
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var index = 0; index < keys.length; index += 1) ...[
+                          if (index > 0) const Divider(height: NotSpacing.lg),
+                          _ApiKeyRow(
+                            apiKey: keys[index],
+                            onRevoke: () => _confirmRevokeKey(
+                              context,
+                              ref,
+                              keys[index],
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: NotSpacing.md),
+                NotButton(
+                  label: AppStrings.createApiKey,
+                  icon: LucideIcons.plus,
+                  variant: NotButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () => _showCreateApiKeyFlow(context, ref),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, this.description});
+
+  final String title;
+  final String? description;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = context.textTheme;
+    final scheme = context.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: textTheme.titleMedium),
+        if (description != null) ...[
+          const SizedBox(height: NotSpacing.xxs),
+          Text(
+            description!,
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SettingsActionRow extends StatelessWidget {
+  const _SettingsActionRow({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+
+    return ListTile(
+      minTileHeight: NotSizes.minTouchTarget + NotSpacing.xs,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: NotSpacing.lg,
+        vertical: NotSpacing.xxs,
+      ),
+      title: Text(label, style: textTheme.bodyMedium),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            style: textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: NotSpacing.xs),
+          Icon(
+            LucideIcons.chevronRight,
+            size: NotIconSize.sm,
+            color: scheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _ApiKeyRow extends StatelessWidget {
+  const _ApiKeyRow({required this.apiKey, required this.onRevoke});
+
+  final ApiKeySummary apiKey;
+  final VoidCallback onRevoke;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final expiryText = apiKey.expiresAt != null
+        ? '${AppStrings.apiKeyExpiresLabel} ${DateFormat.yMMMd().format(apiKey.expiresAt!.toLocal())}'
+        : AppStrings.apiKeyNoExpiryLabel;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: NotSpacing.xs,
+                runSpacing: NotSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(apiKey.name, style: textTheme.titleSmall),
+                  if (!apiKey.enabled)
+                    const NotBadge(
+                      label: AppStrings.apiKeyDisabledLabel,
+                      variant: NotBadgeVariant.outline,
+                    ),
+                ],
+              ),
+              const SizedBox(height: NotSpacing.xxs),
+              Text(
+                '${apiKey.start}...',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontFamily: 'monospace',
+                ),
+              ),
+              const SizedBox(height: NotSpacing.xxs),
+              Text(
+                expiryText,
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        NotButton(
+          variant: NotButtonVariant.icon,
+          icon: LucideIcons.trash2,
+          semanticLabel: '${AppStrings.revokeApiKey} ${apiKey.name}',
+          onPressed: onRevoke,
+        ),
+      ],
+    );
+  }
+}
+
+class _CreateApiKeySheetBody extends ConsumerStatefulWidget {
+  const _CreateApiKeySheetBody();
+
+  @override
+  ConsumerState<_CreateApiKeySheetBody> createState() =>
+      _CreateApiKeySheetBodyState();
+}
+
+class _CreateApiKeySheetBodyState
+    extends ConsumerState<_CreateApiKeySheetBody> {
+  final TextEditingController _nameController = TextEditingController();
+  String? _errorText;
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final trimmed = _nameController.text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _errorText = AppStrings.apiKeyNameRequired);
+      return;
+    }
+
+    setState(() {
+      _errorText = null;
+      _submitting = true;
+    });
+
+    try {
+      final created = await ref
+          .read(apiKeysControllerProvider.notifier)
+          .createKey(name: trimmed);
+      if (mounted) {
+        Navigator.of(context).pop(created);
+      }
+    } on ApiError catch (error) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _errorText = error.message;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _errorText = AppStrings.errorUnknown;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NotInput(
+          label: AppStrings.apiKeyNameLabel,
+          hintText: AppStrings.apiKeyNameHint,
+          controller: _nameController,
+          errorText: _errorText,
+          autofocus: true,
+          enabled: !_submitting,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: NotSpacing.lg),
+        Row(
+          children: [
+            Expanded(
+              child: NotButton(
+                label: AppStrings.cancel,
+                variant: NotButtonVariant.outline,
+                onPressed: _submitting
+                    ? null
+                    : () => Navigator.of(context).pop(),
+              ),
+            ),
+            const SizedBox(width: NotSpacing.sm),
+            Expanded(
+              child: NotButton(
+                label: AppStrings.createApiKey,
+                isLoading: _submitting,
+                onPressed: _submit,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _OneTimeApiKeyDialog extends StatelessWidget {
+  const _OneTimeApiKeyDialog({required this.created});
+
+  final CreatedApiKey created;
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: created.rawKey));
+    if (!context.mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(AppStrings.apiKeyCopied),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final notColors = context.notColors;
+
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NotRadius.xl4),
+      ),
+      title: const Text(AppStrings.apiKeyCreatedTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(NotSpacing.md),
+              decoration: BoxDecoration(
+                color: notColors.warningSoft,
+                borderRadius: BorderRadius.circular(NotRadius.xl2),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    LucideIcons.triangleAlert,
+                    size: NotIconSize.md,
+                    color: notColors.warningSoftForeground,
+                  ),
+                  const SizedBox(width: NotSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      AppStrings.apiKeyCreatedWarning,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: notColors.warningSoftForeground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: NotSpacing.md),
+            Container(
+              padding: const EdgeInsets.all(NotSpacing.md),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(NotRadius.xl2),
+              ),
+              child: SelectableText(
+                created.rawKey,
+                style: textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        NotButton(
+          label: AppStrings.copyApiKey,
+          icon: LucideIcons.copy,
+          onPressed: () => _copy(context),
+        ),
+        NotButton(
+          label: AppStrings.doneLabel,
+          variant: NotButtonVariant.outline,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}

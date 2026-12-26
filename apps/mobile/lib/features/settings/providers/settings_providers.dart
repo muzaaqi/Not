@@ -6,12 +6,14 @@ import '../data/api_keys_repository.dart';
 
 part 'settings_providers.g.dart';
 
+Duration? _noRetry(int retryCount, Object error) => null;
+
 @Riverpod(keepAlive: true)
 ApiKeysRepository apiKeysRepository(Ref ref) {
   return ApiKeysRepository(dio: ref.watch(dioProvider));
 }
 
-@riverpod
+@Riverpod(retry: _noRetry)
 Future<List<ApiKeySummary>> apiKeys(Ref ref) {
   return ref.watch(apiKeysRepositoryProvider).listKeys();
 }
