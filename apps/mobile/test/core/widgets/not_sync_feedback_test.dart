@@ -94,8 +94,9 @@ void main() {
     });
 
     testWidgets(
-      'shows lastError text when online with zero failed outbox ops',
+      'shows lastError text and retry action when online with zero failed outbox ops',
       (tester) async {
+        var retried = 0;
         await tester.pumpWidget(
           _wrap(
             NotOfflineBanner(
@@ -104,13 +105,16 @@ void main() {
                 failedCount: 0,
                 lastError: 'Please sign in again to continue.',
               ),
-              onRetry: () {},
+              onRetry: () => retried += 1,
             ),
           ),
         );
 
         expect(find.text('Please sign in again to continue.'), findsOneWidget);
-        expect(find.text(AppStrings.retry), findsNothing);
+        expect(find.text(AppStrings.retry), findsOneWidget);
+        await tester.tap(find.text(AppStrings.retry));
+        await tester.pump();
+        expect(retried, 1);
       },
     );
 

@@ -72,7 +72,7 @@ class NotOfflineBanner extends StatelessWidget {
             scheme.onErrorContainer,
             LucideIcons.circleAlert,
             status.lastError!,
-            false,
+            true,
           )
         : (
             notColors.primarySoft,
@@ -153,7 +153,12 @@ class NotSyncStatusBanner extends ConsumerWidget {
       data: (status) => NotOfflineBanner(
         status: status,
         onRetry: () {
-          ref.read(syncEngineProvider).retryFailed();
+          final engine = ref.read(syncEngineProvider);
+          if (status.failedCount > 0) {
+            engine.retryFailed();
+          } else {
+            engine.syncNow();
+          }
         },
       ),
       orElse: () => const SizedBox.shrink(),
