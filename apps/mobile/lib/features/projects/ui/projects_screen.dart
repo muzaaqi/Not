@@ -127,12 +127,6 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               ),
               NotButton(
                 variant: NotButtonVariant.icon,
-                icon: LucideIcons.folderPlus,
-                semanticLabel: AppStrings.createProject,
-                onPressed: () => showCreateProjectSheet(context),
-              ),
-              NotButton(
-                variant: NotButtonVariant.icon,
                 icon: LucideIcons.logOut,
                 semanticLabel: AppStrings.signOut,
                 onPressed: _confirmSignOut,
