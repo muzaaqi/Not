@@ -118,6 +118,32 @@ abstract final class AppStrings {
   static const String viewArchived = 'View archived';
   static const String onlyArchivedProjectsBody =
       'All your projects are archived. View archived projects or create a new one.';
+  static const String advanceStatus = 'Advance status';
+  static const String movedToStatus = 'Moved to';
+  static const String moveToProject = 'Move to project';
+  static const String taskMoved = 'Task moved';
+  static const String duplicate = 'Duplicate';
+  static const String taskDuplicated = 'Task duplicated';
+  static const String taskDeleted = 'Task deleted';
+  static const String deleteTaskConfirmTitle = 'Delete task?';
+  static const String deleteTaskConfirmBody =
+      'This task and its subtasks will be moved to trash.';
+  static const String descriptionLabel = 'Description';
+  static const String descriptionHint = 'Add details or context';
+  static const String subtasksLabel = 'Subtasks';
+  static const String addSubtaskHint = 'Add a subtask';
+  static const String addSubtask = 'Add subtask';
+  static const String linkedNotesLabel = 'Linked notes';
+  static const String linkedNotesPlaceholder =
+      'Notes linked to this task will appear here in Phase 2.';
+  static const String taskActionsLabel = 'Task actions';
+  static const String noOtherProjects = 'Create another project to move tasks.';
+  static const String notesCountSingular = 'note';
+  static const String notesCountPlural = 'notes';
+  static const String emptyColumnBody =
+      'Tasks in this status will appear here.';
+  static const String projectNotFound = 'Project not found';
+  static const String removeSubtaskLabel = 'Remove subtask';
 
   static const List<String> allValues = [
     appName,
@@ -215,5 +241,28 @@ abstract final class AppStrings {
     archivedLabel,
     viewArchived,
     onlyArchivedProjectsBody,
+    advanceStatus,
+    movedToStatus,
+    moveToProject,
+    taskMoved,
+    duplicate,
+    taskDuplicated,
+    taskDeleted,
+    deleteTaskConfirmTitle,
+    deleteTaskConfirmBody,
+    descriptionLabel,
+    descriptionHint,
+    subtasksLabel,
+    addSubtaskHint,
+    addSubtask,
+    linkedNotesLabel,
+    linkedNotesPlaceholder,
+    taskActionsLabel,
+    noOtherProjects,
+    notesCountSingular,
+    notesCountPlural,
+    emptyColumnBody,
+    projectNotFound,
+    removeSubtaskLabel,
   ];
 }

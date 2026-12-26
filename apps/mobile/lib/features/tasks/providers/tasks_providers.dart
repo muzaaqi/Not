@@ -32,6 +32,11 @@ Stream<List<ActiveTask>> activeTasks(Ref ref) {
 }
 
 @riverpod
+Stream<Map<String, int>> projectTaskLinkCounts(Ref ref, String projectId) {
+  return ref.watch(tasksRepositoryProvider).watchTaskLinkCounts(projectId);
+}
+
+@Riverpod(keepAlive: true)
 class TasksController extends _$TasksController {
   @override
   FutureOr<void> build() {}

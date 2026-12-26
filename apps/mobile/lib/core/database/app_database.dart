@@ -370,6 +370,27 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  Stream<Map<String, int>> watchTaskLinkCounts(String projectId) {
+    final query = select(localTaskNoteLinks).join([
+      innerJoin(
+        localTasks,
+        localTasks.id.equalsExp(localTaskNoteLinks.taskId),
+      ),
+    ])..where(
+      localTasks.projectId.equals(projectId) &
+          localTasks.deletedAt.isNull() &
+          localTaskNoteLinks.deletedAt.isNull(),
+    );
+    return query.watch().map((rows) {
+      final counts = <String, int>{};
+      for (final row in rows) {
+        final link = row.readTable(localTaskNoteLinks);
+        counts[link.taskId] = (counts[link.taskId] ?? 0) + 1;
+      }
+      return counts;
+    });
+  }
+
   Future<void> softDeleteLinksForEntity({
     String? taskId,
     String? noteId,
