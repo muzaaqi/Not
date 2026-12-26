@@ -197,11 +197,13 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
     final textTheme = context.textTheme;
     return Semantics(
       button: true,
-      label: '${group.projectName}, ${AppStrings.openProjectBoardLabel}',
+      container: true,
+      hint: AppStrings.openProjectBoardLabel,
       child: InkWell(
         borderRadius: BorderRadius.circular(NotRadius.lg),
         onTap: () {
-          GoRouter.maybeOf(context)?.go(AppRoutes.projectBoard(group.projectId));
+          GoRouter.maybeOf(context)
+              ?.go(AppRoutes.projectBoard(group.projectId));
         },
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: NotSizes.minTouchTarget),
@@ -276,10 +278,7 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
                 ),
               ),
               if (totalCount > 0)
-                NotBadge(
-                  label: '$totalCount',
-                  variant: NotBadgeVariant.doing,
-                ),
+                NotBadge(label: '$totalCount', variant: NotBadgeVariant.doing),
             ],
           ),
         ),
