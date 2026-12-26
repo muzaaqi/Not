@@ -253,7 +253,9 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
         const <String, ({int total, int done})>{};
     final linkCounts =
         ref.watch(allTaskLinkCountsProvider).value ?? const <String, int>{};
-    final totalCount = activeAsync.value?.length ?? 0;
+    final totalCount = activeAsync.hasError
+        ? 0
+        : (activeAsync.value?.length ?? 0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -277,8 +279,10 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
                   style: context.textTheme.headlineMedium,
                 ),
               ),
-              if (totalCount > 0)
+              if (totalCount > 0) ...[
+                const SizedBox(width: NotSpacing.sm),
                 NotBadge(label: '$totalCount', variant: NotBadgeVariant.doing),
+              ],
             ],
           ),
         ),

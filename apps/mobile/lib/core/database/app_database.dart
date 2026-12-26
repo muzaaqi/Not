@@ -373,9 +373,7 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<Map<String, ({int total, int done})>> watchAllSubtaskCounts() {
     final query = select(localTasks)
-      ..where(
-        (table) => table.deletedAt.isNull() & table.parentId.isNotNull(),
-      );
+      ..where((table) => table.deletedAt.isNull() & table.parentId.isNotNull());
     return query.watch().map((rows) {
       final counts = <String, ({int total, int done})>{};
       for (final row in rows) {

@@ -20,6 +20,7 @@ import 'package:not_mobile/features/projects/data/project_task_counts.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
 import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
+import 'package:not_mobile/features/tasks/ui/project_board_screen.dart';
 
 class _ControlledAuthController extends AuthController {
   _ControlledAuthController(this._loader, {this._onSignIn});
@@ -556,7 +557,7 @@ void main() {
       await tester.tap(find.text('Not App'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining(AppStrings.statusDoing), findsWidgets);
+      expect(find.byType(ProjectBoardScreen), findsOneWidget);
       await tester.tap(
         find.descendant(
           of: find.byType(NotFloatingNav),
@@ -565,6 +566,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.taskTitleLabel), findsOneWidget);
+      expect(find.text(AppStrings.descriptionLabel), findsOneWidget);
+      expect(find.text(AppStrings.subtasksLabel), findsOneWidget);
+      expect(find.text(AppStrings.quickCapture), findsNothing);
+      expect(find.text(AppStrings.projectLabel), findsNothing);
     },
   );
 }

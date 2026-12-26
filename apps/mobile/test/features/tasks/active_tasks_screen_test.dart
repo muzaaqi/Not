@@ -12,6 +12,7 @@ import 'package:not_mobile/features/tasks/ui/task_card.dart';
 
 class _ActiveCallLog {
   final List<({String taskId, TaskStatus? status})> updates = [];
+  Future<void> Function(String taskId, TaskStatus? status)? onUpdate;
 }
 
 class _FakeTasksController extends TasksController {
@@ -31,6 +32,10 @@ class _FakeTasksController extends TasksController {
     int? position,
   }) async {
     _log.updates.add((taskId: taskId, status: status));
+    final handler = _log.onUpdate;
+    if (handler != null) {
+      await handler(taskId, status);
+    }
   }
 }
 
@@ -76,7 +81,9 @@ Widget _wrapScreen({
     overrides: [
       tasksControllerProvider.overrideWith(() => _FakeTasksController(log)),
       activeTasksProvider.overrideWith((ref) => activeStream()),
-      allSubtaskCountsProvider.overrideWith((ref) => Stream.value(subtaskCounts)),
+      allSubtaskCountsProvider.overrideWith(
+        (ref) => Stream.value(subtaskCounts),
+      ),
       allTaskLinkCountsProvider.overrideWith((ref) => Stream.value(linkCounts)),
     ],
   );
@@ -88,9 +95,8 @@ Widget _wrapScreen({
       theme: theme ?? NotTheme.light(),
       builder: (context, child) {
         return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(textScale),
-          ),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         );
       },
@@ -116,7 +122,8 @@ void main() {
       await tester.pumpWidget(
         _wrapScreen(
           log: log,
-          activeStream: () => Stream<List<ActiveTask>>.error(StateError('boom')),
+          activeStream: () =>
+              Stream<List<ActiveTask>>.error(StateError('boom')),
         ),
       );
       await tester.pumpAndSettle();
@@ -228,6 +235,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Draft methodology'), findsOneWidget);
       expect(find.text('Audit OpenAPI spec'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Qualitative interviews');
+      await tester.pumpAndSettle();
+      expect(find.text('Draft methodology'), findsOneWidget);
+      expect(find.text('Audit OpenAPI spec'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'API Service');
+      await tester.pumpAndSettle();
+      expect(find.text('Audit OpenAPI spec'), findsOneWidget);
+      expect(find.text('Draft methodology'), findsNothing);
     },
   );
 
@@ -273,6 +290,54 @@ void main() {
   );
 
   testWidgets(
+    'guards duplicate taps and restores task via Undo after card leaves Active',
+    (tester) async {
+      final streamController = StreamController<List<ActiveTask>>.broadcast();
+      addTearDown(streamController.close);
+      final pendingMove = Completer<void>();
+      final item = _activeTask(
+        id: 't1',
+        projectId: 'p1',
+        projectName: 'Mobile App',
+        title: 'Build Active view',
+      );
+      final log = _ActiveCallLog()
+        ..onUpdate = (taskId, status) async {
+          if (status == TaskStatus.done) {
+            await pendingMove.future;
+            streamController.add(const []);
+          } else if (status == TaskStatus.doing) {
+            streamController.add([item]);
+          }
+        };
+
+      await tester.pumpWidget(
+        _wrapScreen(log: log, activeStream: () => streamController.stream),
+      );
+      streamController.add([item]);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel(AppStrings.advanceStatus));
+      await tester.tap(find.bySemanticsLabel(AppStrings.advanceStatus));
+      await tester.pump();
+      expect(log.updates, hasLength(1));
+
+      pendingMove.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Build Active view'), findsNothing);
+      expect(
+        find.text('${AppStrings.movedToStatus} ${AppStrings.statusDone}'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(AppStrings.undo));
+      await tester.pumpAndSettle();
+      expect(log.updates.last, (taskId: 't1', status: TaskStatus.doing));
+      expect(find.text('Build Active view'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'renders cleanly without overflow at 360x800 in Light and Dark at 1.3x scale',
     (tester) async {
       tester.view.physicalSize = const Size(360, 800);
@@ -285,9 +350,12 @@ void main() {
         _activeTask(
           id: 't1',
           projectId: 'p1',
-          projectName: 'Very Long Project Name That Wraps Cleanly On Narrow Phones',
-          title: 'Implement cross-project active tasks view with clean grouping',
-          description: 'Ensure zero overflow with narrow screen and large text scale.',
+          projectName:
+              'Very Long Project Name That Wraps Cleanly On Narrow Phones',
+          title:
+              'Implement cross-project active tasks view with clean grouping',
+          description:
+              'Ensure zero overflow with narrow screen and large text scale.',
           createdBy: 'agent',
           createdByLabel: 'Assistant',
         ),
