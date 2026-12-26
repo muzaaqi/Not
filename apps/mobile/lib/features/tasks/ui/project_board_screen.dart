@@ -13,8 +13,9 @@ import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../../projects/ui/project_actions_sheet.dart';
 import '../data/task_model.dart';
+import '../providers/board_ui_providers.dart';
 import '../providers/tasks_providers.dart';
-import 'quick_capture_sheet.dart';
+import 'add_task_sheet.dart';
 import 'task_actions_sheet.dart';
 import 'task_card.dart';
 import 'task_detail_sheet.dart';
@@ -299,6 +300,9 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                   selected: _selectedStatus,
                   onChanged: (status) {
                     setState(() => _selectedStatus = status);
+                    ref
+                        .read(activeBoardStatusProvider.notifier)
+                        .setStatus(status);
                   },
                   segments: [
                     NotSegment<TaskStatus>(
@@ -335,9 +339,10 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                                     : AppStrings.addTask,
                                 onAction: isReadOnly
                                     ? null
-                                    : () => showQuickCaptureSheet(
+                                    : () => showAddTaskSheet(
                                         context,
-                                        initialProjectId: widget.projectId,
+                                        projectId: widget.projectId,
+                                        initialStatus: _selectedStatus,
                                       ),
                               ),
                             ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -46,31 +48,57 @@ class _TaskDetailSheetBody extends ConsumerStatefulWidget {
 }
 
 class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
+  static const Duration _autoSaveDelay = Duration(milliseconds: 400);
+
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _subtaskController = TextEditingController();
 
+  TasksController? _tasksController;
+  Timer? _debounceTimer;
+  String _lastSavedTitle = '';
+  String _lastSavedDescription = '';
   bool _initialized = false;
+  bool _effectiveReadOnly = false;
+  bool _hasPendingChanges = false;
   bool _isSaving = false;
+  bool _showSaved = false;
   bool _isAddingSubtask = false;
   String? _titleError;
   String? _saveError;
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
+    _flushPendingSaveOnDispose();
     _titleController.dispose();
     _descriptionController.dispose();
     _subtaskController.dispose();
     super.dispose();
   }
 
-  void _syncInitialFields(Task task) {
-    if (_initialized) {
+  void _flushPendingSaveOnDispose() {
+    if (!_hasPendingChanges || _effectiveReadOnly || _tasksController == null) {
       return;
     }
-    _titleController.text = task.title;
-    _descriptionController.text = task.description;
-    _initialized = true;
+    final trimmedTitle = _titleController.text.trim();
+    final trimmedDescription = _descriptionController.text.trim();
+    if (trimmedTitle.isEmpty) {
+      return;
+    }
+    if (trimmedTitle == _lastSavedTitle &&
+        trimmedDescription == _lastSavedDescription) {
+      return;
+    }
+    unawaited(
+      _tasksController!
+          .updateTask(
+            taskId: widget.taskId,
+            title: trimmedTitle,
+            description: trimmedDescription,
+          )
+          .catchError((Object _) {}),
+    );
   }
 
   String _mapError(Object error) {
@@ -79,6 +107,108 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
       return AppStrings.projectArchivedReadOnlyError;
     }
     return AppStrings.errorUnknown;
+  }
+
+  void _syncInitialFields(Task task) {
+    if (_initialized) {
+      return;
+    }
+    _titleController.text = task.title;
+    _descriptionController.text = task.description;
+    _lastSavedTitle = task.title.trim();
+    _lastSavedDescription = task.description.trim();
+    _initialized = true;
+  }
+
+  void _scheduleAutoSave() {
+    if (_effectiveReadOnly) {
+      return;
+    }
+    final trimmedTitle = _titleController.text.trim();
+    if (trimmedTitle.isEmpty) {
+      _debounceTimer?.cancel();
+      setState(() {
+        _titleError = AppStrings.taskTitleRequired;
+        _hasPendingChanges = false;
+        _showSaved = false;
+      });
+      return;
+    }
+    final trimmedDescription = _descriptionController.text.trim();
+    if (trimmedTitle == _lastSavedTitle &&
+        trimmedDescription == _lastSavedDescription) {
+      _debounceTimer?.cancel();
+      setState(() {
+        _titleError = null;
+        _hasPendingChanges = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _titleError = null;
+      _saveError = null;
+      _hasPendingChanges = true;
+      _showSaved = false;
+    });
+
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(_autoSaveDelay, () {
+      unawaited(_persistDetails());
+    });
+  }
+
+  Future<void> _persistDetails() async {
+    if (!mounted || _effectiveReadOnly || _isSaving) {
+      return;
+    }
+    final trimmedTitle = _titleController.text.trim();
+    final trimmedDescription = _descriptionController.text.trim();
+    if (trimmedTitle.isEmpty) {
+      setState(() => _titleError = AppStrings.taskTitleRequired);
+      return;
+    }
+    if (trimmedTitle == _lastSavedTitle &&
+        trimmedDescription == _lastSavedDescription) {
+      setState(() => _hasPendingChanges = false);
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+
+    try {
+      await ref
+          .read(tasksControllerProvider.notifier)
+          .updateTask(
+            taskId: widget.taskId,
+            title: trimmedTitle,
+            description: trimmedDescription,
+          );
+      _lastSavedTitle = trimmedTitle;
+      _lastSavedDescription = trimmedDescription;
+      if (!mounted) {
+        return;
+      }
+      final stillMatches =
+          _titleController.text.trim() == _lastSavedTitle &&
+          _descriptionController.text.trim() == _lastSavedDescription;
+      setState(() {
+        _hasPendingChanges = !stillMatches;
+        _showSaved = stillMatches;
+      });
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _saveError = _mapError(error));
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   Future<void> _updateStatus(
@@ -98,45 +228,6 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
       if (mounted) {
         setState(() => _saveError = _mapError(error));
       }
-    }
-  }
-
-  Future<void> _saveDetails(Task task, {required bool isReadOnly}) async {
-    if (isReadOnly || _isSaving) {
-      return;
-    }
-    final trimmedTitle = _titleController.text.trim();
-    if (trimmedTitle.isEmpty) {
-      setState(() => _titleError = AppStrings.taskTitleRequired);
-      return;
-    }
-
-    setState(() {
-      _titleError = null;
-      _saveError = null;
-      _isSaving = true;
-    });
-
-    try {
-      await ref
-          .read(tasksControllerProvider.notifier)
-          .updateTask(
-            taskId: task.id,
-            title: trimmedTitle,
-            description: _descriptionController.text.trim(),
-          );
-      if (!mounted) {
-        return;
-      }
-      Navigator.of(context).pop();
-    } on Object catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _saveError = _mapError(error);
-        _isSaving = false;
-      });
     }
   }
 
@@ -243,6 +334,7 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
+    _tasksController = ref.read(tasksControllerProvider.notifier);
     final tasksAsync = ref.watch(projectTasksProvider(widget.projectId));
     final projectsAsync = ref.watch(
       projectsStreamProvider(includeArchived: true),
@@ -255,6 +347,7 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
         break;
       }
     }
+    _effectiveReadOnly = effectiveReadOnly;
 
     if (tasksAsync.isLoading && !tasksAsync.hasValue) {
       return const Padding(
@@ -359,11 +452,7 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
           enabled: !effectiveReadOnly,
           errorText: _titleError,
           textInputAction: TextInputAction.next,
-          onChanged: (_) {
-            if (_titleError != null) {
-              setState(() => _titleError = null);
-            }
-          },
+          onChanged: (_) => _scheduleAutoSave(),
         ),
         const SizedBox(height: NotSpacing.md),
         NotInput(
@@ -372,23 +461,34 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
           hintText: AppStrings.descriptionHint,
           enabled: !effectiveReadOnly,
           maxLines: 3,
+          onChanged: (_) => _scheduleAutoSave(),
         ),
         if (_saveError != null) ...[
-          const SizedBox(height: NotSpacing.sm),
+          const SizedBox(height: NotSpacing.xs),
           Text(
             _saveError!,
             style: textTheme.bodySmall?.copyWith(color: scheme.error),
           ),
-        ],
-        if (!effectiveReadOnly) ...[
-          const SizedBox(height: NotSpacing.md),
+        ] else if (_isSaving) ...[
+          const SizedBox(height: NotSpacing.xs),
           Align(
             alignment: Alignment.centerRight,
-            child: NotButton(
-              label: AppStrings.save,
-              isLoading: _isSaving,
-              onPressed: () =>
-                  _saveDetails(currentTask, isReadOnly: effectiveReadOnly),
+            child: Text(
+              AppStrings.savingLabel,
+              style: textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ] else if (_showSaved) ...[
+          const SizedBox(height: NotSpacing.xs),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              AppStrings.savedLabel,
+              style: textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
@@ -547,7 +647,12 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
               color: scheme.onSurfaceVariant,
             ),
             const SizedBox(width: NotSpacing.xs),
-            Text(AppStrings.linkedNotesLabel, style: textTheme.labelLarge),
+            Flexible(
+              child: Text(
+                AppStrings.linkedNotesLabel,
+                style: textTheme.labelLarge,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: NotSpacing.xs),

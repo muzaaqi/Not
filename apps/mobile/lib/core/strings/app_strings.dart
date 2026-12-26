@@ -149,6 +149,9 @@ abstract final class AppStrings {
   static const String removeSubtaskLabel = 'Remove subtask';
   static const String moveClearsLinksWarning =
       'Moving this task removes its linked notes.';
+  static const String savingLabel = 'Saving...';
+  static const String savedLabel = 'Saved';
+  static const String draftRestoredLabel = 'Draft restored';
 
   static const List<String> allValues = [
     appName,
@@ -273,5 +276,8 @@ abstract final class AppStrings {
     projectNotFound,
     removeSubtaskLabel,
     moveClearsLinksWarning,
+    savingLabel,
+    savedLabel,
+    draftRestoredLabel,
   ];
 }

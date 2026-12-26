@@ -9,6 +9,8 @@ import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
 import '../../features/projects/ui/project_form_sheet.dart';
 import '../../features/projects/ui/projects_screen.dart';
+import '../../features/tasks/providers/board_ui_providers.dart';
+import '../../features/tasks/ui/add_task_sheet.dart';
 import '../../features/tasks/ui/project_board_screen.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../strings/app_strings.dart';
@@ -83,14 +85,17 @@ GoRouter appRouter(Ref ref) {
                   AppStrings.createProject,
                   () => showCreateProjectSheet(context),
                 )
-              : isActiveTab || projectId != null
+              : projectId != null
               ? (
                   AppStrings.addTask,
-                  () => showQuickCaptureSheet(
+                  () => showAddTaskSheet(
                     context,
-                    initialProjectId: projectId,
+                    projectId: projectId,
+                    initialStatus: ref.read(activeBoardStatusProvider),
                   ),
                 )
+              : isActiveTab
+              ? (AppStrings.addTask, () => showQuickCaptureSheet(context))
               : (AppStrings.quickCapture, () => showQuickCaptureSheet(context));
 
           return AppShell(

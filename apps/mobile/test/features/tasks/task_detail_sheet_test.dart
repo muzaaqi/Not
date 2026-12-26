@@ -149,7 +149,7 @@ Widget _host(
 }
 
 void main() {
-  testWidgets('changes status and saves updated title and description', (
+  testWidgets('changes status and auto-saves updated title and description', (
     tester,
   ) async {
     final log = _DetailCallLog();
@@ -161,6 +161,8 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
+    expect(find.text(AppStrings.save), findsNothing);
+
     await tester.tap(find.text(AppStrings.statusDoing));
     await tester.pump();
     expect(log.updates.first.status, TaskStatus.doing);
@@ -168,7 +170,7 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Updated spec');
     await tester.enterText(fields.at(1), 'New details');
-    await tester.tap(find.text(AppStrings.save));
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
     expect(
@@ -180,6 +182,7 @@ void main() {
       ),
       isTrue,
     );
+    expect(find.text(AppStrings.savedLabel), findsOneWidget);
   });
 
   testWidgets(

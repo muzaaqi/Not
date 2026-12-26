@@ -447,6 +447,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(AppStrings.taskTitleLabel), findsOneWidget);
+      expect(find.text(AppStrings.descriptionLabel), findsOneWidget);
+      expect(find.text(AppStrings.subtasksLabel), findsOneWidget);
+      expect(find.text(AppStrings.linkedNotesLabel), findsOneWidget);
+      expect(find.text(AppStrings.projectLabel), findsNothing);
       expect(find.text(AppStrings.projectNameLabel), findsNothing);
     },
   );
