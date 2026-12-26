@@ -59,9 +59,9 @@ class _MainAppState extends ConsumerState<MainApp> {
       if (!mounted) {
         return;
       }
-      await ref.read(sampleProjectSeederProvider).seedIfFirstRun(
-        userId: userId,
-      );
+      await ref
+          .read(sampleProjectSeederProvider)
+          .seedIfFirstRun(userId: userId);
     } on Object {
       _seededUserIds.remove(userId);
     }

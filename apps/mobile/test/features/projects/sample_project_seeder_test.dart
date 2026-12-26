@@ -75,115 +75,109 @@ void main() {
     );
   }
 
-  test(
-    'seeds sample project with tasks, subtasks, and linked Mermaid note on first run when only General exists',
-    () async {
-      final projectsRepo = _MockProjectsRepository();
-      final tasksRepo = _MockTasksRepository();
-      final notesRepo = _MockNotesRepository();
-      final storage = _MockSecureStorage();
+  test('seeds sample project with tasks, subtasks, and linked Mermaid note on first run when only General exists', () async {
+    final projectsRepo = _MockProjectsRepository();
+    final tasksRepo = _MockTasksRepository();
+    final notesRepo = _MockNotesRepository();
+    final storage = _MockSecureStorage();
 
-      when(() => storage.read(key: 'not_sample_seeded_user-1'))
-          .thenAnswer((_) async => null);
-      when(() => storage.write(key: 'not_sample_seeded_user-1', value: 'true'))
-          .thenAnswer((_) async {});
-      when(() => projectsRepo.watchProjects(includeArchived: true)).thenAnswer(
-        (_) => Stream.value([
-          makeProject(id: 'inbox-1', name: 'General', isInbox: true),
-        ]),
+    when(() => storage.read(key: 'not_sample_seeded_user-1'))
+        .thenAnswer((_) async => null);
+    when(() => storage.write(key: 'not_sample_seeded_user-1', value: 'true'))
+        .thenAnswer((_) async {});
+    when(() => projectsRepo.watchProjects(includeArchived: true)).thenAnswer(
+      (_) => Stream.value([
+        makeProject(id: 'inbox-1', name: 'General', isInbox: true),
+      ]),
+    );
+    when(() => projectsRepo.createProject(name: any(named: 'name'))).thenAnswer(
+      (_) async =>
+          makeProject(id: 'sample-1', name: 'Getting Started', isInbox: false),
+    );
+    var taskCounter = 0;
+    when(
+      () => tasksRepo.createTask(
+        projectId: any(named: 'projectId'),
+        title: any(named: 'title'),
+        description: any(named: 'description'),
+        status: any(named: 'status'),
+        parentId: any(named: 'parentId'),
+      ),
+    ).thenAnswer((invocation) async {
+      taskCounter += 1;
+      return makeTask(
+        id: 'task-$taskCounter',
+        projectId: invocation.namedArguments[#projectId] as String,
+        title: invocation.namedArguments[#title] as String,
+        status: invocation.namedArguments[#status] as TaskStatus,
+        parentId: invocation.namedArguments[#parentId] as String?,
       );
-      when(
-        () => projectsRepo.createProject(name: any(named: 'name')),
-      ).thenAnswer(
-        (_) async =>
-            makeProject(id: 'sample-1', name: 'Getting Started', isInbox: false),
-      );
-      var taskCounter = 0;
-      when(
-        () => tasksRepo.createTask(
-          projectId: any(named: 'projectId'),
-          title: any(named: 'title'),
-          description: any(named: 'description'),
-          status: any(named: 'status'),
-          parentId: any(named: 'parentId'),
-        ),
-      ).thenAnswer((invocation) async {
-        taskCounter += 1;
-        return makeTask(
-          id: 'task-$taskCounter',
-          projectId: invocation.namedArguments[#projectId] as String,
-          title: invocation.namedArguments[#title] as String,
-          status: invocation.namedArguments[#status] as TaskStatus,
-          parentId: invocation.namedArguments[#parentId] as String?,
-        );
-      });
-      when(
-        () => notesRepo.createNoteFromTask(
-          taskId: any(named: 'taskId'),
-          title: any(named: 'title'),
-          bodyMarkdown: any(named: 'bodyMarkdown'),
-        ),
-      ).thenAnswer(
-        (_) async => (
-          note: makeNote(id: 'note-1', projectId: 'sample-1'),
-          link: TaskNoteLink(
-            id: 'link-1',
-            projectId: 'sample-1',
-            taskId: 'task-1',
-            noteId: 'note-1',
-            createdBy: 'human',
-            version: 1,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        ),
-      );
-
-      final seeder = SampleProjectSeeder(
-        projectsRepository: projectsRepo,
-        tasksRepository: tasksRepo,
-        notesRepository: notesRepo,
-        secureStorage: storage,
-      );
-
-      final seeded = await seeder.seedIfFirstRun(userId: 'user-1');
-
-      expect(seeded, isTrue);
-      verify(() => projectsRepo.createProject(name: 'Getting Started'))
-          .called(1);
-      verify(
-        () => tasksRepo.createTask(
+    });
+    when(
+      () => notesRepo.createNoteFromTask(
+        taskId: any(named: 'taskId'),
+        title: any(named: 'title'),
+        bodyMarkdown: any(named: 'bodyMarkdown'),
+      ),
+    ).thenAnswer(
+      (_) async => (
+        note: makeNote(id: 'note-1', projectId: 'sample-1'),
+        link: TaskNoteLink(
+          id: 'link-1',
           projectId: 'sample-1',
-          title: any(named: 'title'),
-          description: any(named: 'description'),
-          status: any(named: 'status'),
-          parentId: null,
-        ),
-      ).called(3);
-      verify(
-        () => tasksRepo.createTask(
-          projectId: 'sample-1',
-          title: any(named: 'title'),
-          description: any(named: 'description'),
-          status: any(named: 'status'),
-          parentId: 'task-1',
-        ),
-      ).called(2);
-      final noteCall = verify(
-        () => notesRepo.createNoteFromTask(
           taskId: 'task-1',
-          title: any(named: 'title'),
-          bodyMarkdown: captureAny(named: 'bodyMarkdown'),
+          noteId: 'note-1',
+          createdBy: 'human',
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
         ),
-      );
-      noteCall.called(1);
-      final markdown = noteCall.captured.single as String;
-      expect(markdown, contains('```mermaid'));
-      expect(markdown, contains('[['));
-      verify(() => storage.write(key: 'not_sample_seeded_user-1', value: 'true'))
-          .called(1);
-    },
-  );
+      ),
+    );
+
+    final seeder = SampleProjectSeeder(
+      projectsRepository: projectsRepo,
+      tasksRepository: tasksRepo,
+      notesRepository: notesRepo,
+      secureStorage: storage,
+    );
+
+    final seeded = await seeder.seedIfFirstRun(userId: 'user-1');
+
+    expect(seeded, isTrue);
+    verify(() => projectsRepo.createProject(name: 'Getting Started')).called(1);
+    verify(
+      () => tasksRepo.createTask(
+        projectId: 'sample-1',
+        title: any(named: 'title'),
+        description: any(named: 'description'),
+        status: any(named: 'status'),
+        parentId: null,
+      ),
+    ).called(3);
+    verify(
+      () => tasksRepo.createTask(
+        projectId: 'sample-1',
+        title: any(named: 'title'),
+        description: any(named: 'description'),
+        status: any(named: 'status'),
+        parentId: 'task-1',
+      ),
+    ).called(2);
+    final noteCall = verify(
+      () => notesRepo.createNoteFromTask(
+        taskId: 'task-1',
+        title: any(named: 'title'),
+        bodyMarkdown: captureAny(named: 'bodyMarkdown'),
+      ),
+    );
+    noteCall.called(1);
+    final markdown = noteCall.captured.single as String;
+    expect(markdown, contains('```mermaid'));
+    expect(markdown, contains('[['));
+    verify(() => storage.write(key: 'not_sample_seeded_user-1', value: 'true'))
+        .called(1);
+  });
 
   test(
     'does not re-seed when already marked seeded or when custom projects exist',
@@ -207,8 +201,12 @@ void main() {
 
       when(() => storage.read(key: 'not_sample_seeded_user-existing'))
           .thenAnswer((_) async => null);
-      when(() => storage.write(key: 'not_sample_seeded_user-existing', value: 'true'))
-          .thenAnswer((_) async {});
+      when(
+        () => storage.write(
+          key: 'not_sample_seeded_user-existing',
+          value: 'true',
+        ),
+      ).thenAnswer((_) async {});
       when(() => projectsRepo.watchProjects(includeArchived: true)).thenAnswer(
         (_) => Stream.value([
           makeProject(id: 'inbox-1', name: 'General', isInbox: true),
@@ -219,7 +217,10 @@ void main() {
       expect(await seeder.seedIfFirstRun(userId: 'user-existing'), isFalse);
       verifyNever(() => projectsRepo.createProject(name: any(named: 'name')));
       verify(
-        () => storage.write(key: 'not_sample_seeded_user-existing', value: 'true'),
+        () => storage.write(
+          key: 'not_sample_seeded_user-existing',
+          value: 'true',
+        ),
       ).called(1);
     },
   );

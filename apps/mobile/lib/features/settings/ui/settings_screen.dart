@@ -289,10 +289,7 @@ class SettingsScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              user.name,
-                              style: textTheme.titleMedium,
-                            ),
+                            Text(user.name, style: textTheme.titleMedium),
                             if (user.email.isNotEmpty) ...[
                               const SizedBox(height: NotSpacing.xxs),
                               Text(
@@ -478,15 +475,16 @@ class SettingsScreen extends ConsumerWidget {
                     return Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (var index = 0; index < keys.length; index += 1) ...[
+                        for (
+                          var index = 0;
+                          index < keys.length;
+                          index += 1
+                        ) ...[
                           if (index > 0) const Divider(height: NotSpacing.lg),
                           _ApiKeyRow(
                             apiKey: keys[index],
-                            onRevoke: () => _confirmRevokeKey(
-                              context,
-                              ref,
-                              keys[index],
-                            ),
+                            onRevoke: () =>
+                                _confirmRevokeKey(context, ref, keys[index]),
                           ),
                         ],
                       ],

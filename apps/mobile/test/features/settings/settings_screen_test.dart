@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,17 +20,17 @@ import 'package:not_mobile/features/settings/ui/settings_screen.dart';
 class _MockApiKeysRepository extends Mock implements ApiKeysRepository {}
 
 class _FakeAuthController extends AuthController {
-  _FakeAuthController(this._initialState);
+  _FakeAuthController(this._initialState, {this._onSignOut});
 
   final AuthState _initialState;
-  int signOutCalls = 0;
+  final VoidCallback? _onSignOut;
 
   @override
   Future<AuthState> build() async => _initialState;
 
   @override
   Future<void> signOut() async {
-    signOutCalls += 1;
+    _onSignOut?.call();
     state = const AsyncValue.data(AuthState.unauthenticated());
   }
 }
@@ -92,7 +90,11 @@ void main() {
   testWidgets('displays signed-in user profile and confirms sign out', (
     tester,
   ) async {
-    final auth = _FakeAuthController(const AuthState.authenticated(testUser));
+    var signOutCalls = 0;
+    final auth = _FakeAuthController(
+      const AuthState.authenticated(testUser),
+      onSignOut: () => signOutCalls += 1,
+    );
     final repo = _MockApiKeysRepository();
     when(() => repo.listKeys()).thenAnswer((_) async => const []);
 
@@ -110,7 +112,7 @@ void main() {
     expect(find.text(AppStrings.signOutConfirmTitle), findsOneWidget);
     await tester.tap(find.text(AppStrings.cancel));
     await tester.pumpAndSettle();
-    expect(auth.signOutCalls, 0);
+    expect(signOutCalls, 0);
 
     await tester.tap(find.text(AppStrings.signOut));
     await tester.pumpAndSettle();
@@ -120,7 +122,7 @@ void main() {
     );
     await tester.tap(dialogSignOut);
     await tester.pumpAndSettle();
-    expect(auth.signOutCalls, 1);
+    expect(signOutCalls, 1);
   });
 
   testWidgets('switches ThemeMode between System, Light, and Dark', (
@@ -268,16 +270,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('Claude Desktop'),
-        200,
-      );
+      await tester.scrollUntilVisible(find.text('Claude Desktop'), 200);
       expect(find.text('not_abcd12...'), findsOneWidget);
 
-      await tester.scrollUntilVisible(
-        find.text(AppStrings.createApiKey),
-        200,
-      );
+      await tester.scrollUntilVisible(find.text(AppStrings.createApiKey), 200);
       await tester.ensureVisible(find.text(AppStrings.createApiKey));
       await tester.pumpAndSettle();
       await tester.tap(find.text(AppStrings.createApiKey));
@@ -304,7 +300,9 @@ void main() {
       expect(find.text('not_xyz999_one_time_secret'), findsNothing);
       expect(find.text('Cursor MCP'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('${AppStrings.revokeApiKey} Claude Desktop'));
+      await tester.tap(
+        find.bySemanticsLabel('${AppStrings.revokeApiKey} Claude Desktop'),
+      );
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.revokeApiKeyConfirmTitle), findsOneWidget);
 
@@ -315,35 +313,36 @@ void main() {
     },
   );
 
-  testWidgets('shows offline error state with Retry when loading API keys fails', (
-    tester,
-  ) async {
-    final auth = _FakeAuthController(const AuthState.authenticated(testUser));
-    final repo = _MockApiKeysRepository();
-    var attempts = 0;
-    when(() => repo.listKeys()).thenAnswer((_) async {
-      attempts += 1;
-      if (attempts == 1) {
-        throw const NetworkError(AppStrings.errorNetwork);
-      }
-      return [existingKey];
-    });
+  testWidgets(
+    'shows offline error state with Retry when loading API keys fails',
+    (tester) async {
+      final auth = _FakeAuthController(const AuthState.authenticated(testUser));
+      final repo = _MockApiKeysRepository();
+      var attempts = 0;
+      when(() => repo.listKeys()).thenAnswer((_) async {
+        attempts += 1;
+        if (attempts == 1) {
+          throw const NetworkError(AppStrings.errorNetwork);
+        }
+        return [existingKey];
+      });
 
-    await tester.pumpWidget(
-      wrapSettings(authController: auth, apiKeysRepo: repo),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        wrapSettings(authController: auth, apiKeysRepo: repo),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.settingsThemeDark), findsOneWidget);
-    await tester.scrollUntilVisible(find.text(AppStrings.retry), 200);
-    await tester.ensureVisible(find.text(AppStrings.retry));
-    await tester.pumpAndSettle();
-    expect(find.text(AppStrings.errorLoadApiKeys), findsOneWidget);
+      expect(find.text(AppStrings.settingsThemeDark), findsOneWidget);
+      await tester.scrollUntilVisible(find.text(AppStrings.retry), 200);
+      await tester.ensureVisible(find.text(AppStrings.retry));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.errorLoadApiKeys), findsOneWidget);
 
-    await tester.tap(find.text(AppStrings.retry));
-    await tester.pumpAndSettle();
-    expect(find.text('Claude Desktop'), findsOneWidget);
-  });
+      await tester.tap(find.text(AppStrings.retry));
+      await tester.pumpAndSettle();
+      expect(find.text('Claude Desktop'), findsOneWidget);
+    },
+  );
 
   for (final (label, theme) in [
     ('Light', NotTheme.light()),

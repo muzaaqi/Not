@@ -92,7 +92,8 @@ class ApiKeysRepository {
     final rawName = (map['name'] as String?)?.trim();
     final name = (rawName != null && rawName.isNotEmpty) ? rawName : start;
     final enabled = map['enabled'] is bool ? map['enabled']! as bool : true;
-    final createdAt = _parseDateTime(map['createdAt']) ?? DateTime.now().toUtc();
+    final createdAt =
+        _parseDateTime(map['createdAt']) ?? DateTime.now().toUtc();
     final expiresAt = _parseDateTime(map['expiresAt']);
 
     return ApiKeySummary(

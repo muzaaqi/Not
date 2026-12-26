@@ -15,7 +15,9 @@ const String _projectLeftKey = 'swipe_project_left';
 const String _noteRightKey = 'swipe_note_right';
 const String _noteLeftKey = 'swipe_note_left';
 
-const FlutterSecureStorage _storage = FlutterSecureStorage();
+const FlutterSecureStorage _storage = FlutterSecureStorage(
+  aOptions: AndroidOptions(resetOnError: true),
+);
 
 @immutable
 class ProjectSwipeConfig {

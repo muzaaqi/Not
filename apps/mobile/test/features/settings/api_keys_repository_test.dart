@@ -43,87 +43,93 @@ ResponseBody _jsonResponse(Object body, {int statusCode = 200}) {
 
 void main() {
   group('ApiKeysRepository', () {
-    test('listKeys parses Better Auth /api/auth/api-key/list response', () async {
-      final adapter = _StubAdapter((options) async {
-        expect(options.method, 'GET');
-        expect(options.path, '/api/auth/api-key/list');
-        return _jsonResponse({
-          'apiKeys': [
-            {
-              'id': 'key_1',
-              'name': 'Claude Desktop',
-              'start': 'not_abcd12',
-              'prefix': 'not_',
-              'enabled': true,
-              'createdAt': '2026-12-20T10:00:00.000Z',
-              'expiresAt': '2027-03-20T10:00:00.000Z',
-            },
-            {
-              'id': 'key_2',
-              'name': null,
-              'start': 'not_efgh34',
-              'enabled': false,
-              'createdAt': '2026-12-21T10:00:00.000Z',
-              'expiresAt': null,
-            },
-          ],
-          'total': 2,
+    test(
+      'listKeys parses Better Auth /api/auth/api-key/list response',
+      () async {
+        final adapter = _StubAdapter((options) async {
+          expect(options.method, 'GET');
+          expect(options.path, '/api/auth/api-key/list');
+          return _jsonResponse({
+            'apiKeys': [
+              {
+                'id': 'key_1',
+                'name': 'Claude Desktop',
+                'start': 'not_abcd12',
+                'prefix': 'not_',
+                'enabled': true,
+                'createdAt': '2026-12-20T10:00:00.000Z',
+                'expiresAt': '2027-03-20T10:00:00.000Z',
+              },
+              {
+                'id': 'key_2',
+                'name': null,
+                'start': 'not_efgh34',
+                'enabled': false,
+                'createdAt': '2026-12-21T10:00:00.000Z',
+                'expiresAt': null,
+              },
+            ],
+            'total': 2,
+          });
         });
-      });
 
-      final dio = Dio()..httpClientAdapter = adapter;
-      final repository = ApiKeysRepository(dio: dio);
+        final dio = Dio()..httpClientAdapter = adapter;
+        final repository = ApiKeysRepository(dio: dio);
 
-      final keys = await repository.listKeys();
+        final keys = await repository.listKeys();
 
-      expect(keys, hasLength(2));
-      expect(keys[0].id, 'key_1');
-      expect(keys[0].name, 'Claude Desktop');
-      expect(keys[0].start, 'not_abcd12');
-      expect(keys[0].enabled, isTrue);
-      expect(keys[0].createdAt, DateTime.utc(2026, 12, 20, 10, 0));
-      expect(keys[0].expiresAt, DateTime.utc(2027, 3, 20, 10, 0));
-      expect(keys[1].id, 'key_2');
-      expect(keys[1].name, 'not_efgh34');
-      expect(keys[1].enabled, isFalse);
-      expect(keys[1].expiresAt, isNull);
-    });
+        expect(keys, hasLength(2));
+        expect(keys[0].id, 'key_1');
+        expect(keys[0].name, 'Claude Desktop');
+        expect(keys[0].start, 'not_abcd12');
+        expect(keys[0].enabled, isTrue);
+        expect(keys[0].createdAt, DateTime.utc(2026, 12, 20, 10, 0));
+        expect(keys[0].expiresAt, DateTime.utc(2027, 3, 20, 10, 0));
+        expect(keys[1].id, 'key_2');
+        expect(keys[1].name, 'not_efgh34');
+        expect(keys[1].enabled, isFalse);
+        expect(keys[1].expiresAt, isNull);
+      },
+    );
 
-    test('createKey sends name and not_ prefix and returns one-time rawKey', () async {
-      final adapter = _StubAdapter((options) async {
-        expect(options.method, 'POST');
-        expect(options.path, '/api/auth/api-key/create');
-        expect(options.data, {
-          'name': 'Cursor MCP',
-          'prefix': 'not_',
-          'expiresIn': 60 * 60 * 24 * 30,
+    test(
+      'createKey sends name and not_ prefix and returns one-time rawKey',
+      () async {
+        final adapter = _StubAdapter((options) async {
+          expect(options.method, 'POST');
+          expect(options.path, '/api/auth/api-key/create');
+          expect(options.data, {
+            'name': 'Cursor MCP',
+            'prefix': 'not_',
+            'expiresIn': 60 * 60 * 24 * 30,
+          });
+          return _jsonResponse({
+            'id': 'key_new',
+            'name': 'Cursor MCP',
+            'start': 'not_secret',
+            'prefix': 'not_',
+            'key': 'not_secret_full_one_time_value',
+            'enabled': true,
+            'createdAt': '2026-12-26T05:00:00.000Z',
+            'expiresAt': '2027-01-25T05:00:00.000Z',
+          });
         });
-        return _jsonResponse({
-          'id': 'key_new',
-          'name': 'Cursor MCP',
-          'start': 'not_secret',
-          'prefix': 'not_',
-          'key': 'not_secret_full_one_time_value',
-          'enabled': true,
-          'createdAt': '2026-12-26T05:00:00.000Z',
-          'expiresAt': '2027-01-25T05:00:00.000Z',
-        });
-      });
 
-      final dio = Dio()..httpClientAdapter = adapter;
-      final repository = ApiKeysRepository(dio: dio);
+        final dio = Dio()..httpClientAdapter = adapter;
+        final repository = ApiKeysRepository(dio: dio);
 
-      final created = await repository.createKey(
-        name: '  Cursor MCP  ',
-        expiresInDays: 30,
-      );
+        final created = await repository.createKey(
+          name: '  Cursor MCP  ',
+          expiresInDays: 30,
+        );
 
-      expect(created.summary.id, 'key_new');
-      expect(created.summary.name, 'Cursor MCP');
-      expect(created.summary.start, 'not_secret');
-      expect(created.summary.enabled, isTrue);
-      expect(created.rawKey, 'not_secret_full_one_time_value');
-    });
+        expect(created.summary.id, 'key_new');
+        expect(created.summary.name, 'Cursor MCP');
+        expect(created.summary.start, 'not_secret');
+        expect(created.summary.enabled, isTrue);
+        expect(created.rawKey, 'not_secret_full_one_time_value');
+      },
+    );
 
     test('createKey rejects blank name without hitting network', () async {
       final adapter = _StubAdapter((_) async {

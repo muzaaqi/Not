@@ -78,8 +78,7 @@ class SampleProjectSeeder {
     await tasksRepository.createTask(
       projectId: project.id,
       title: 'Write a quick Markdown note',
-      description:
-          'Switch between Read, Live Edit, and Source modes from the editor bar.',
+      description: 'Switch between Read, Live Edit, and Source modes from the editor bar.',
       status: TaskStatus.doing,
     );
     await tasksRepository.createTask(
