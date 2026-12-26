@@ -7,6 +7,7 @@ import '../../features/auth/data/auth_models.dart';
 import '../../features/auth/providers/auth_controller.dart';
 import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
+import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../strings/app_strings.dart';
 import '../widgets/widgets.dart';
 import 'app_routes.dart';
@@ -67,7 +68,10 @@ GoRouter appRouter(Ref ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return AppShell(navigationShell: navigationShell);
+          return AppShell(
+            navigationShell: navigationShell,
+            onAddPressed: () => showQuickCaptureSheet(context),
+          );
         },
         branches: [
           StatefulShellBranch(

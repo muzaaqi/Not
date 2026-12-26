@@ -1,0 +1,194 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/strings/app_strings.dart';
+import '../../../core/theme/theme.dart';
+import '../../../core/widgets/widgets.dart';
+import '../../projects/data/project_model.dart';
+import '../../projects/providers/projects_providers.dart';
+import '../data/task_model.dart';
+import '../providers/tasks_providers.dart';
+
+Future<Task?> showQuickCaptureSheet(
+  BuildContext context, {
+  String? initialProjectId,
+}) {
+  return showNotBottomSheet<Task>(
+    context: context,
+    title: AppStrings.quickCapture,
+    builder: (sheetContext) {
+      return _QuickCaptureSheetBody(
+        initialProjectId: initialProjectId,
+        hostMessenger: ScaffoldMessenger.maybeOf(context),
+      );
+    },
+  );
+}
+
+class _QuickCaptureSheetBody extends ConsumerStatefulWidget {
+  const _QuickCaptureSheetBody({
+    this.initialProjectId,
+    this.hostMessenger,
+  });
+
+  final String? initialProjectId;
+  final ScaffoldMessengerState? hostMessenger;
+
+  @override
+  ConsumerState<_QuickCaptureSheetBody> createState() =>
+      _QuickCaptureSheetBodyState();
+}
+
+class _QuickCaptureSheetBodyState
+    extends ConsumerState<_QuickCaptureSheetBody> {
+  final TextEditingController _titleController = TextEditingController();
+  String? _selectedProjectId;
+  String? _errorText;
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  String? _resolveProjectId(List<Project> projects) {
+    if (projects.isEmpty) {
+      return null;
+    }
+    if (_selectedProjectId != null &&
+        projects.any((project) => project.id == _selectedProjectId)) {
+      return _selectedProjectId;
+    }
+    if (widget.initialProjectId != null &&
+        projects.any((project) => project.id == widget.initialProjectId)) {
+      return widget.initialProjectId;
+    }
+    for (final project in projects) {
+      if (project.isInbox) {
+        return project.id;
+      }
+    }
+    return projects.first.id;
+  }
+
+  Future<void> _submit(String? targetProjectId) async {
+    final trimmed = _titleController.text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _errorText = AppStrings.taskTitleRequired);
+      return;
+    }
+    if (targetProjectId == null) {
+      return;
+    }
+
+    setState(() {
+      _errorText = null;
+      _isSubmitting = true;
+    });
+
+    try {
+      final created = await ref
+          .read(tasksControllerProvider.notifier)
+          .createTask(projectId: targetProjectId, title: trimmed);
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop(created);
+      widget.hostMessenger?.hideCurrentSnackBar();
+      widget.hostMessenger?.showSnackBar(
+        const SnackBar(content: Text(AppStrings.taskCreated)),
+      );
+    } on Object {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _errorText = AppStrings.errorUnknown;
+        _isSubmitting = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = context.textTheme;
+    final projectsAsync = ref.watch(
+      projectsStreamProvider(includeArchived: false),
+    );
+    final projects = projectsAsync.value ?? const <Project>[];
+    final selectedProjectId = _resolveProjectId(projects);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NotInput(
+          label: AppStrings.taskTitleLabel,
+          controller: _titleController,
+          hintText: AppStrings.taskTitleHint,
+          errorText: _errorText,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) {
+            if (_errorText != null) {
+              setState(() => _errorText = null);
+            }
+          },
+          onSubmitted: (_) => _submit(selectedProjectId),
+        ),
+        const SizedBox(height: NotSpacing.lg),
+        Text(AppStrings.projectLabel, style: textTheme.labelLarge),
+        const SizedBox(height: NotSpacing.xxs),
+        Text(
+          AppStrings.quickCaptureProjectHelper,
+          style: textTheme.bodySmall,
+        ),
+        const SizedBox(height: NotSpacing.sm),
+        if (projects.isNotEmpty && selectedProjectId != null)
+          NotFilterBar<String>(
+            variant: NotFilterVariant.outline,
+            selected: selectedProjectId,
+            onSelected: (projectId) {
+              setState(() => _selectedProjectId = projectId);
+            },
+            options: [
+              for (final project in projects)
+                NotFilterOption<String>(
+                  value: project.id,
+                  label: project.name,
+                  icon: project.isInbox
+                      ? LucideIcons.inbox
+                      : LucideIcons.folderKanban,
+                ),
+            ],
+          ),
+        const SizedBox(height: NotSpacing.xl),
+        Row(
+          children: [
+            NotButton(
+              label: AppStrings.cancel,
+              variant: NotButtonVariant.outline,
+              onPressed: _isSubmitting
+                  ? null
+                  : () => Navigator.of(context).pop(),
+            ),
+            const SizedBox(width: NotSpacing.sm),
+            Expanded(
+              child: NotButton(
+                label: AppStrings.addTask,
+                icon: LucideIcons.plus,
+                expand: true,
+                isLoading: _isSubmitting,
+                onPressed: selectedProjectId == null
+                    ? null
+                    : () => _submit(selectedProjectId),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
