@@ -166,114 +166,121 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
 
               final filtered = _applyFilters(allProjects);
 
-              return RefreshIndicator(
-                onRefresh: () => ref.read(syncEngineProvider).syncNow(),
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NotSpacing.lg,
-                          NotSpacing.xs,
-                          NotSpacing.lg,
-                          NotSpacing.md,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NotSpacing.lg,
+                      NotSpacing.xs,
+                      NotSpacing.lg,
+                      NotSpacing.md,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        NotSearchBar(
+                          controller: _searchController,
+                          onChanged: (value) {
+                            setState(() => _query = value);
+                          },
+                          onClear: () {
+                            setState(() => _query = '');
+                          },
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            NotSearchBar(
-                              controller: _searchController,
-                              onChanged: (value) {
-                                setState(() => _query = value);
-                              },
-                              onClear: () {
-                                setState(() => _query = '');
-                              },
+                        const SizedBox(height: NotSpacing.sm),
+                        NotFilterBar<_ProjectFilter>(
+                          variant: NotFilterVariant.outline,
+                          selected: _filter,
+                          onSelected: (value) {
+                            setState(() => _filter = value);
+                          },
+                          options: const [
+                            NotFilterOption<_ProjectFilter>(
+                              value: _ProjectFilter.all,
+                              label: AppStrings.filterAll,
+                              icon: LucideIcons.layers,
                             ),
-                            const SizedBox(height: NotSpacing.sm),
-                            NotFilterBar<_ProjectFilter>(
-                              variant: NotFilterVariant.outline,
-                              selected: _filter,
-                              onSelected: (value) {
-                                setState(() => _filter = value);
-                              },
-                              options: const [
-                                NotFilterOption<_ProjectFilter>(
-                                  value: _ProjectFilter.all,
-                                  label: AppStrings.filterAll,
-                                  icon: LucideIcons.layers,
-                                ),
-                                NotFilterOption<_ProjectFilter>(
-                                  value: _ProjectFilter.pinned,
-                                  label: AppStrings.filterPinned,
-                                  icon: LucideIcons.pin,
-                                ),
-                                NotFilterOption<_ProjectFilter>(
-                                  value: _ProjectFilter.archived,
-                                  label: AppStrings.filterArchived,
-                                  icon: LucideIcons.archive,
-                                ),
-                              ],
+                            NotFilterOption<_ProjectFilter>(
+                              value: _ProjectFilter.pinned,
+                              label: AppStrings.filterPinned,
+                              icon: LucideIcons.pin,
+                            ),
+                            NotFilterOption<_ProjectFilter>(
+                              value: _ProjectFilter.archived,
+                              label: AppStrings.filterArchived,
+                              icon: LucideIcons.archive,
                             ),
                           ],
                         ),
-                      ),
+                      ],
                     ),
-                    if (filtered.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child:
-                            (_filter == _ProjectFilter.all &&
-                                _query.trim().isEmpty)
-                            ? NotEmptyState(
-                                icon: LucideIcons.archive,
-                                mediaVariant: NotEmptyMediaVariant.icon,
-                                title: AppStrings.emptyProjectsTitle,
-                                description:
-                                    AppStrings.onlyArchivedProjectsBody,
-                                actionLabel: AppStrings.viewArchived,
-                                onAction: () {
-                                  setState(
-                                    () => _filter = _ProjectFilter.archived,
+                  ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: () => ref.read(syncEngineProvider).syncNow(),
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          if (filtered.isEmpty)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child:
+                                  (_filter == _ProjectFilter.all &&
+                                      _query.trim().isEmpty)
+                                  ? NotEmptyState(
+                                      icon: LucideIcons.archive,
+                                      mediaVariant: NotEmptyMediaVariant.icon,
+                                      title: AppStrings.emptyProjectsTitle,
+                                      description:
+                                          AppStrings.onlyArchivedProjectsBody,
+                                      actionLabel: AppStrings.viewArchived,
+                                      onAction: () {
+                                        setState(
+                                          () =>
+                                              _filter = _ProjectFilter.archived,
+                                        );
+                                      },
+                                    )
+                                  : NotEmptyState(
+                                      icon: LucideIcons.searchX,
+                                      mediaVariant: NotEmptyMediaVariant.icon,
+                                      title: AppStrings.noMatchingProjectsTitle,
+                                      description:
+                                          AppStrings.noMatchingProjectsBody,
+                                      actionLabel: AppStrings.clearFilters,
+                                      onAction: _clearFilters,
+                                    ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                NotSpacing.lg,
+                                0,
+                                NotSpacing.lg,
+                                NotSpacing.xl,
+                              ),
+                              sliver: SliverList.separated(
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: NotSpacing.md),
+                                itemBuilder: (context, index) {
+                                  final project = filtered[index];
+                                  final counts =
+                                      countsMap[project.id] ??
+                                      const ProjectTaskCounts();
+                                  return _ProjectCard(
+                                    project: project,
+                                    counts: counts,
                                   );
                                 },
-                              )
-                            : NotEmptyState(
-                                icon: LucideIcons.searchX,
-                                mediaVariant: NotEmptyMediaVariant.icon,
-                                title: AppStrings.noMatchingProjectsTitle,
-                                description: AppStrings.noMatchingProjectsBody,
-                                actionLabel: AppStrings.clearFilters,
-                                onAction: _clearFilters,
                               ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NotSpacing.lg,
-                          0,
-                          NotSpacing.lg,
-                          NotSpacing.xl,
-                        ),
-                        sliver: SliverList.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: NotSpacing.md),
-                          itemBuilder: (context, index) {
-                            final project = filtered[index];
-                            final counts =
-                                countsMap[project.id] ??
-                                const ProjectTaskCounts();
-                            return _ProjectCard(
-                              project: project,
-                              counts: counts,
-                            );
-                          },
-                        ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                ],
               );
             },
           ),

@@ -153,106 +153,112 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
               final filtered = _applyFilters(allNotes, projectNames);
 
-              return RefreshIndicator(
-                onRefresh: () => ref.read(syncEngineProvider).syncNow(),
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NotSpacing.lg,
-                          NotSpacing.xs,
-                          NotSpacing.lg,
-                          NotSpacing.md,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NotSpacing.lg,
+                      NotSpacing.xs,
+                      NotSpacing.lg,
+                      NotSpacing.md,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        NotSearchBar(
+                          controller: _searchController,
+                          onChanged: (value) {
+                            setState(() => _query = value);
+                          },
+                          onClear: () {
+                            setState(() => _query = '');
+                          },
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            NotSearchBar(
-                              controller: _searchController,
-                              onChanged: (value) {
-                                setState(() => _query = value);
-                              },
-                              onClear: () {
-                                setState(() => _query = '');
-                              },
+                        const SizedBox(height: NotSpacing.sm),
+                        NotFilterBar<_NoteFilter>(
+                          variant: NotFilterVariant.outline,
+                          selected: _filter,
+                          onSelected: (value) {
+                            setState(() => _filter = value);
+                          },
+                          options: const [
+                            NotFilterOption<_NoteFilter>(
+                              value: _NoteFilter.all,
+                              label: AppStrings.filterAll,
+                              icon: LucideIcons.layers,
                             ),
-                            const SizedBox(height: NotSpacing.sm),
-                            NotFilterBar<_NoteFilter>(
-                              variant: NotFilterVariant.outline,
-                              selected: _filter,
-                              onSelected: (value) {
-                                setState(() => _filter = value);
-                              },
-                              options: const [
-                                NotFilterOption<_NoteFilter>(
-                                  value: _NoteFilter.all,
-                                  label: AppStrings.filterAll,
-                                  icon: LucideIcons.layers,
-                                ),
-                                NotFilterOption<_NoteFilter>(
-                                  value: _NoteFilter.pinned,
-                                  label: AppStrings.filterPinned,
-                                  icon: LucideIcons.pin,
-                                ),
-                                NotFilterOption<_NoteFilter>(
-                                  value: _NoteFilter.diagrams,
-                                  label: AppStrings.filterWithDiagrams,
-                                  icon: LucideIcons.workflow,
-                                ),
-                                NotFilterOption<_NoteFilter>(
-                                  value: _NoteFilter.agent,
-                                  label: AppStrings.filterAgent,
-                                  icon: LucideIcons.bot,
-                                ),
-                              ],
+                            NotFilterOption<_NoteFilter>(
+                              value: _NoteFilter.pinned,
+                              label: AppStrings.filterPinned,
+                              icon: LucideIcons.pin,
+                            ),
+                            NotFilterOption<_NoteFilter>(
+                              value: _NoteFilter.diagrams,
+                              label: AppStrings.filterWithDiagrams,
+                              icon: LucideIcons.workflow,
+                            ),
+                            NotFilterOption<_NoteFilter>(
+                              value: _NoteFilter.agent,
+                              label: AppStrings.filterAgent,
+                              icon: LucideIcons.bot,
                             ),
                           ],
                         ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: () => ref.read(syncEngineProvider).syncNow(),
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          if (filtered.isEmpty)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: NotEmptyState(
+                                icon: LucideIcons.searchX,
+                                mediaVariant: NotEmptyMediaVariant.icon,
+                                title: AppStrings.noMatchingNotesTitle,
+                                description: AppStrings.noMatchingNotesBody,
+                                actionLabel: AppStrings.clearFilters,
+                                onAction: _clearFilters,
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                NotSpacing.lg,
+                                0,
+                                NotSpacing.lg,
+                                NotSpacing.xl,
+                              ),
+                              sliver: SliverList.separated(
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: NotSpacing.md),
+                                itemBuilder: (context, index) {
+                                  final note = filtered[index];
+                                  return NoteCard(
+                                    note: note,
+                                    projectName: projectNames[note.projectId],
+                                    linkedTasksCount: linkCounts[note.id] ?? 0,
+                                    onTap: () => GoRouter.maybeOf(context)
+                                        ?.push(AppRoutes.noteDetail(note.id)),
+                                    onLongPress: () => showNoteActionsSheet(
+                                      context,
+                                      note: note,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (filtered.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: NotEmptyState(
-                          icon: LucideIcons.searchX,
-                          mediaVariant: NotEmptyMediaVariant.icon,
-                          title: AppStrings.noMatchingNotesTitle,
-                          description: AppStrings.noMatchingNotesBody,
-                          actionLabel: AppStrings.clearFilters,
-                          onAction: _clearFilters,
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NotSpacing.lg,
-                          0,
-                          NotSpacing.lg,
-                          NotSpacing.xl,
-                        ),
-                        sliver: SliverList.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: NotSpacing.md),
-                          itemBuilder: (context, index) {
-                            final note = filtered[index];
-                            return NoteCard(
-                              note: note,
-                              projectName: projectNames[note.projectId],
-                              linkedTasksCount: linkCounts[note.id] ?? 0,
-                              onTap: () =>
-                                  GoRouter.maybeOf(context)
-                                      ?.push(AppRoutes.noteDetail(note.id)),
-                              onLongPress: () =>
-                                  showNoteActionsSheet(context, note: note),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               );
             },
           ),

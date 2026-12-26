@@ -267,76 +267,81 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                     )
                     .toList();
 
-          return RefreshIndicator(
-            onRefresh: () => ref.read(syncEngineProvider).syncNow(),
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      NotSpacing.lg,
-                      0,
-                      NotSpacing.lg,
-                      NotSpacing.md,
-                    ),
-                    child: NotSearchBar(
-                      controller: _notesSearchController,
-                      onChanged: (value) {
-                        setState(() => _notesQuery = value);
-                      },
-                      onClear: () {
-                        setState(() => _notesQuery = '');
-                      },
-                    ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NotSpacing.lg,
+                  0,
+                  NotSpacing.lg,
+                  NotSpacing.md,
+                ),
+                child: NotSearchBar(
+                  controller: _notesSearchController,
+                  onChanged: (value) {
+                    setState(() => _notesQuery = value);
+                  },
+                  onClear: () {
+                    setState(() => _notesQuery = '');
+                  },
+                ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => ref.read(syncEngineProvider).syncNow(),
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      if (filtered.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: NotEmptyState(
+                            icon: LucideIcons.searchX,
+                            mediaVariant: NotEmptyMediaVariant.icon,
+                            title: AppStrings.noMatchingNotesTitle,
+                            description: AppStrings.noMatchingNotesBody,
+                            actionLabel: AppStrings.clearFilters,
+                            onAction: () {
+                              _notesSearchController.clear();
+                              setState(() => _notesQuery = '');
+                            },
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(
+                            NotSpacing.lg,
+                            0,
+                            NotSpacing.lg,
+                            NotSpacing.xl,
+                          ),
+                          sliver: SliverList.separated(
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: NotSpacing.md),
+                            itemBuilder: (context, index) {
+                              final note = filtered[index];
+                              return NoteCard(
+                                note: note,
+                                linkedTasksCount: noteLinkCounts[note.id] ?? 0,
+                                onTap: () =>
+                                    GoRouter.maybeOf(context)
+                                        ?.push(AppRoutes.noteDetail(note.id)),
+                                onLongPress: () => showNoteActionsSheet(
+                                  context,
+                                  note: note,
+                                  isReadOnly: isReadOnly,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (filtered.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: NotEmptyState(
-                      icon: LucideIcons.searchX,
-                      mediaVariant: NotEmptyMediaVariant.icon,
-                      title: AppStrings.noMatchingNotesTitle,
-                      description: AppStrings.noMatchingNotesBody,
-                      actionLabel: AppStrings.clearFilters,
-                      onAction: () {
-                        _notesSearchController.clear();
-                        setState(() => _notesQuery = '');
-                      },
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      NotSpacing.lg,
-                      0,
-                      NotSpacing.lg,
-                      NotSpacing.xl,
-                    ),
-                    sliver: SliverList.separated(
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: NotSpacing.md),
-                      itemBuilder: (context, index) {
-                        final note = filtered[index];
-                        return NoteCard(
-                          note: note,
-                          linkedTasksCount: noteLinkCounts[note.id] ?? 0,
-                          onTap: () =>
-                              GoRouter.maybeOf(context)
-                                  ?.push(AppRoutes.noteDetail(note.id)),
-                          onLongPress: () => showNoteActionsSheet(
-                            context,
-                            note: note,
-                            isReadOnly: isReadOnly,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
+              ),
+            ],
           );
         },
       );
