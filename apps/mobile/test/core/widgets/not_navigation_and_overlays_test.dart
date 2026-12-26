@@ -101,6 +101,95 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'aligns active tab pill with equal top, bottom, and left inset',
+      (tester) async {
+        final theme = NotTheme.light();
+        final notColors = theme.extension<NotColors>()!;
+
+        for (final scale in [1.0, 1.3]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: const Size(360, 800),
+                  textScaler: TextScaler.linear(scale),
+                  disableAnimations: true,
+                ),
+                child: Scaffold(
+                  body: const SizedBox.expand(),
+                  bottomNavigationBar: Padding(
+                    padding: const EdgeInsets.all(NotSpacing.lg),
+                    child: NotFloatingNav(
+                      selectedIndex: 0,
+                      onSelect: (_) {},
+                      onAddPressed: () {},
+                      addSemanticLabel: 'Quick capture',
+                      destinations: const [
+                        NotNavDestination(
+                          label: 'Projects',
+                          icon: LucideIcons.folderKanban,
+                        ),
+                        NotNavDestination(
+                          label: 'Active',
+                          icon: LucideIcons.listTodo,
+                        ),
+                        NotNavDestination(
+                          label: 'Notes',
+                          icon: LucideIcons.notebookPen,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isNull);
+
+          final outerFinder = find.descendant(
+            of: find.byType(NotFloatingNav),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Material &&
+                  widget.color == theme.colorScheme.surfaceContainerLow,
+            ),
+          );
+          final activeFinder = find.descendant(
+            of: find.byType(NotFloatingNav),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Material && widget.color == notColors.primarySoft,
+            ),
+          );
+
+          expect(outerFinder, findsOneWidget);
+          expect(activeFinder, findsOneWidget);
+
+          final outerRect = tester.getRect(outerFinder);
+          final activeRect = tester.getRect(activeFinder);
+
+          expect(
+            activeRect.left - outerRect.left,
+            closeTo(NotSpacing.xs, 0.5),
+            reason: 'left inset at scale $scale',
+          );
+          expect(
+            activeRect.top - outerRect.top,
+            closeTo(NotSpacing.xs, 0.5),
+            reason: 'top inset at scale $scale',
+          );
+          expect(
+            outerRect.bottom - activeRect.bottom,
+            closeTo(NotSpacing.xs, 0.5),
+            reason: 'bottom inset at scale $scale',
+          );
+        }
+      },
+    );
   });
 
   group('NotEmptyState', () {
