@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../notes/providers/notes_providers.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../data/task_model.dart';
@@ -38,9 +39,12 @@ class _QuickCaptureSheetBody extends ConsumerStatefulWidget {
       _QuickCaptureSheetBodyState();
 }
 
+enum _QuickCaptureType { task, note }
+
 class _QuickCaptureSheetBodyState
     extends ConsumerState<_QuickCaptureSheetBody> {
   final TextEditingController _titleController = TextEditingController();
+  _QuickCaptureType _type = _QuickCaptureType.task;
   String? _selectedProjectId;
   String? _errorText;
   bool _isSubmitting = false;
@@ -90,6 +94,23 @@ class _QuickCaptureSheetBodyState
     });
 
     try {
+      if (_type == _QuickCaptureType.note) {
+        await ref
+            .read(notesControllerProvider.notifier)
+            .createNote(projectId: targetProjectId, title: trimmed);
+        if (!mounted) {
+          return;
+        }
+        Navigator.of(context).pop();
+        if (widget.hostMessenger != null && widget.hostMessenger!.mounted) {
+          widget.hostMessenger!
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text(AppStrings.noteCreated)),
+            );
+        }
+        return;
+      }
       final created = await ref
           .read(tasksControllerProvider.notifier)
           .createTask(projectId: targetProjectId, title: trimmed);
@@ -127,14 +148,38 @@ class _QuickCaptureSheetBodyState
           (project) => project.id == selectedProjectId && project.isInbox,
         );
 
+    final isNote = _type == _QuickCaptureType.note;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        NotSegmentedControl<_QuickCaptureType>(
+          selected: _type,
+          onChanged: (nextType) {
+            setState(() {
+              _type = nextType;
+              _errorText = null;
+            });
+          },
+          segments: const [
+            NotSegment<_QuickCaptureType>(
+              value: _QuickCaptureType.task,
+              label: AppStrings.quickCaptureTypeTask,
+              icon: LucideIcons.squareCheck,
+            ),
+            NotSegment<_QuickCaptureType>(
+              value: _QuickCaptureType.note,
+              label: AppStrings.quickCaptureTypeNote,
+              icon: LucideIcons.notebookPen,
+            ),
+          ],
+        ),
+        const SizedBox(height: NotSpacing.md),
         NotInput(
-          label: AppStrings.taskTitleLabel,
+          label: isNote ? AppStrings.noteTitleLabel : AppStrings.taskTitleLabel,
           controller: _titleController,
-          hintText: AppStrings.taskTitleHint,
+          hintText: isNote ? AppStrings.untitledNote : AppStrings.taskTitleHint,
           errorText: _errorText,
           autofocus: true,
           textInputAction: TextInputAction.done,
@@ -198,7 +243,7 @@ class _QuickCaptureSheetBodyState
             const SizedBox(width: NotSpacing.sm),
             Expanded(
               child: NotButton(
-                label: AppStrings.addTask,
+                label: isNote ? AppStrings.createNote : AppStrings.addTask,
                 icon: LucideIcons.plus,
                 expand: true,
                 isLoading: _isSubmitting,
