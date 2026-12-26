@@ -9,6 +9,7 @@ import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
 import '../../features/projects/ui/project_form_sheet.dart';
 import '../../features/projects/ui/projects_screen.dart';
+import '../../features/tasks/ui/project_board_screen.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../strings/app_strings.dart';
 import '../widgets/widgets.dart';
@@ -82,15 +83,15 @@ GoRouter appRouter(Ref ref) {
                   AppStrings.createProject,
                   () => showCreateProjectSheet(context),
                 )
-              : isActiveTab
-              ? (AppStrings.addTask, () => showQuickCaptureSheet(context))
-              : (
-                  AppStrings.quickCapture,
+              : isActiveTab || projectId != null
+              ? (
+                  AppStrings.addTask,
                   () => showQuickCaptureSheet(
                     context,
                     initialProjectId: projectId,
                   ),
-                );
+                )
+              : (AppStrings.quickCapture, () => showQuickCaptureSheet(context));
 
           return AppShell(
             navigationShell: navigationShell,
@@ -108,16 +109,8 @@ GoRouter appRouter(Ref ref) {
                   GoRoute(
                     path: ':projectId',
                     builder: (context, state) {
-                      return Scaffold(
-                        appBar: AppBar(
-                          title: const Text(AppStrings.navProjects),
-                        ),
-                        body: const NotEmptyState(
-                          icon: LucideIcons.kanban,
-                          mediaVariant: NotEmptyMediaVariant.icon,
-                          title: AppStrings.emptyTasksTitle,
-                          description: AppStrings.boardComingSoon,
-                        ),
+                      return ProjectBoardScreen(
+                        projectId: state.pathParameters['projectId']!,
                       );
                     },
                   ),

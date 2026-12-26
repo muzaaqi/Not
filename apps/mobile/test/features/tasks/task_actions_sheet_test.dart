@@ -100,9 +100,8 @@ Widget _host(
   final container = ProviderContainer(
     overrides: [
       tasksControllerProvider.overrideWith(() => _FakeTasksController(log)),
-      projectsStreamProvider(
-        includeArchived: false,
-      ).overrideWith((ref) => Stream.value(projects)),
+      projectsStreamProvider(includeArchived: false)
+          .overrideWith((ref) => Stream.value(projects)),
     ],
   );
   addTearDown(container.dispose);
@@ -161,11 +160,7 @@ void main() {
 
       expect(log.moveCalls, [
         (taskId: 'task_1', targetProjectId: 'proj_b', status: null),
-        (
-          taskId: 'task_1',
-          targetProjectId: 'proj_a',
-          status: TaskStatus.doing,
-        ),
+        (taskId: 'task_1', targetProjectId: 'proj_a', status: TaskStatus.doing),
       ]);
     },
   );

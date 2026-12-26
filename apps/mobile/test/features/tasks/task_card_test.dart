@@ -29,11 +29,7 @@ Task _task({
   );
 }
 
-Widget _wrap(
-  Widget child, {
-  ThemeData? theme,
-  double textScale = 1.0,
-}) {
+Widget _wrap(Widget child, {ThemeData? theme, double textScale = 1.0}) {
   return MaterialApp(
     theme: theme ?? NotTheme.light(),
     home: MediaQuery(
@@ -59,10 +55,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           TaskCard(
-            task: _task(
-              createdBy: 'agent',
-              createdByLabel: 'claude-code',
-            ),
+            task: _task(createdBy: 'agent', createdByLabel: 'claude-code'),
             totalSubtasks: 4,
             doneSubtasks: 2,
             linkedNotesCount: 3,
@@ -81,35 +74,36 @@ void main() {
     },
   );
 
-  testWidgets('calls onAdvance when tapping the arrow button or swiping right', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    try {
-      var advanceCount = 0;
+  testWidgets(
+    'calls onAdvance when tapping the arrow button or swiping right',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        var advanceCount = 0;
 
-      await tester.pumpWidget(
-        _wrap(
-          TaskCard(
-            task: _task(),
-            onTap: () {},
-            onLongPress: () {},
-            onAdvance: () => advanceCount++,
+        await tester.pumpWidget(
+          _wrap(
+            TaskCard(
+              task: _task(),
+              onTap: () {},
+              onLongPress: () {},
+              onAdvance: () => advanceCount++,
+            ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.bySemanticsLabel(AppStrings.advanceStatus));
-      await tester.pump();
-      expect(advanceCount, 1);
+        await tester.tap(find.bySemanticsLabel(AppStrings.advanceStatus));
+        await tester.pump();
+        expect(advanceCount, 1);
 
-      await tester.drag(find.byType(Dismissible), const Offset(500, 0));
-      await tester.pumpAndSettle();
-      expect(advanceCount, 2);
-    } finally {
-      handle.dispose();
-    }
-  });
+        await tester.drag(find.byType(Dismissible), const Offset(500, 0));
+        await tester.pumpAndSettle();
+        expect(advanceCount, 2);
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
 
   testWidgets(
     'hides advance button and disables swipe on Done tasks and when read-only',
@@ -159,8 +153,7 @@ void main() {
           _wrap(
             TaskCard(
               task: _task(
-                title:
-                    'Implement long offline conflict handling flow for coursework board',
+                title: 'Implement long offline conflict handling flow for coursework board',
                 createdBy: 'agent',
                 createdByLabel: 'automation-agent-worker',
               ),

@@ -44,9 +44,7 @@ class TaskCard extends StatelessWidget {
     final canAdvance =
         !isReadOnly && task.status != TaskStatus.done && onAdvance != null;
     final hasBadges =
-        totalSubtasks > 0 ||
-        linkedNotesCount > 0 ||
-        task.createdBy == 'agent';
+        totalSubtasks > 0 || linkedNotesCount > 0 || task.createdBy == 'agent';
 
     final card = NotCard(
       size: NotCardSize.sm,

@@ -337,75 +337,72 @@ void main() {
     expect(counts['p2'], isNull);
   });
 
-  test(
-    'watchTaskLinkCounts counts active linked notes per task and excludes deleted links',
-    () async {
-      final now = DateTime.utc(2026, 12, 26, 8, 0);
-      await database.upsertProject(
-        id: 'p1',
-        name: 'Project 1',
-        isInbox: false,
-        createdBy: 'human',
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      );
-      await database.upsertTask(
-        id: 't1',
-        projectId: 'p1',
-        title: 'Task 1',
-        status: 'todo',
-        description: '',
-        position: 1024,
-        createdBy: 'human',
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      );
-      await database.upsertNote(
-        id: 'n1',
-        projectId: 'p1',
-        title: 'Note 1',
-        bodyPreview: 'Body',
-        createdBy: 'human',
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      );
-      await database.upsertNote(
-        id: 'n2',
-        projectId: 'p1',
-        title: 'Note 2',
-        bodyPreview: 'Body',
-        createdBy: 'human',
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      );
-      await database.upsertLink(
-        id: 'l1',
-        projectId: 'p1',
-        taskId: 't1',
-        noteId: 'n1',
-        createdBy: 'human',
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      );
-      await database.upsertLink(
-        id: 'l2',
-        projectId: 'p1',
-        taskId: 't1',
-        noteId: 'n2',
-        createdBy: 'human',
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: now,
-      );
+  test('watchTaskLinkCounts counts active linked notes per task and excludes deleted links', () async {
+    final now = DateTime.utc(2026, 12, 26, 8, 0);
+    await database.upsertProject(
+      id: 'p1',
+      name: 'Project 1',
+      isInbox: false,
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await database.upsertTask(
+      id: 't1',
+      projectId: 'p1',
+      title: 'Task 1',
+      status: 'todo',
+      description: '',
+      position: 1024,
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await database.upsertNote(
+      id: 'n1',
+      projectId: 'p1',
+      title: 'Note 1',
+      bodyPreview: 'Body',
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await database.upsertNote(
+      id: 'n2',
+      projectId: 'p1',
+      title: 'Note 2',
+      bodyPreview: 'Body',
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await database.upsertLink(
+      id: 'l1',
+      projectId: 'p1',
+      taskId: 't1',
+      noteId: 'n1',
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await database.upsertLink(
+      id: 'l2',
+      projectId: 'p1',
+      taskId: 't1',
+      noteId: 'n2',
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: now,
+    );
 
-      final counts = await database.watchTaskLinkCounts('p1').first;
-      expect(counts, {'t1': 1});
-    },
-  );
+    final counts = await database.watchTaskLinkCounts('p1').first;
+    expect(counts, {'t1': 1});
+  });
 }
