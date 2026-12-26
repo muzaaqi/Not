@@ -84,87 +84,104 @@ GoRouter appRouter(Ref ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          final projectId = state.pathParameters['projectId'];
-          final location = state.matchedLocation;
-          final isProjectsRoot =
-              navigationShell.currentIndex == 0 &&
-              location == AppRoutes.projects;
-          final isActiveTab = navigationShell.currentIndex == 1;
-          final isNotesTab = navigationShell.currentIndex == 2;
-          final currentSection = ref.watch(activeProjectSectionProvider);
+          return Consumer(
+            builder: (consumerContext, shellRef, _) {
+              final projectId = state.pathParameters['projectId'];
+              final location = state.matchedLocation;
+              final isProjectsRoot =
+                  navigationShell.currentIndex == 0 &&
+                  location == AppRoutes.projects;
+              final isActiveTab = navigationShell.currentIndex == 1;
+              final isNotesTab = navigationShell.currentIndex == 2;
+              final currentSection = shellRef.watch(
+                activeProjectSectionProvider,
+              );
 
-          final (addLabel, onAdd) = isProjectsRoot
-              ? (
-                  AppStrings.createProject,
-                  () => showCreateProjectSheet(context),
-                )
-              : projectId != null
-              ? currentSection == ProjectSection.notes
-                    ? (
-                        AppStrings.createNote,
-                        () {
-                          final projects =
-                              ProviderScope.containerOf(context)
-                                  .read(
-                                    projectsStreamProvider(
-                                      includeArchived: true,
-                                    ),
-                                  )
-                                  .value ??
-                              const <Project>[];
-                          final isArchived = projects.any(
-                            (project) =>
-                                project.id == projectId &&
-                                project.archivedAt != null,
-                          );
-                          if (isArchived) {
-                            showQuickCaptureSheet(context);
-                            return;
-                          }
-                          showCreateNoteSheet(
-                            context,
-                            initialProjectId: projectId,
-                          );
-                        },
-                      )
-                    : (
-                        AppStrings.addTask,
-                        () {
-                          final projects =
-                              ProviderScope.containerOf(context)
-                                  .read(
-                                    projectsStreamProvider(
-                                      includeArchived: true,
-                                    ),
-                                  )
-                                  .value ??
-                              const <Project>[];
-                          final isArchived = projects.any(
-                            (project) =>
-                                project.id == projectId &&
-                                project.archivedAt != null,
-                          );
-                          if (isArchived) {
-                            showQuickCaptureSheet(context);
-                            return;
-                          }
-                          showAddTaskSheet(
-                            context,
-                            projectId: projectId,
-                            initialStatus: ref.read(activeBoardStatusProvider),
-                          );
-                        },
-                      )
-              : isActiveTab
-              ? (AppStrings.addTask, () => showQuickCaptureSheet(context))
-              : isNotesTab
-              ? (AppStrings.createNote, () => showCreateNoteSheet(context))
-              : (AppStrings.quickCapture, () => showQuickCaptureSheet(context));
+              final (addLabel, onAdd) = isProjectsRoot
+                  ? (
+                      AppStrings.createProject,
+                      () => showCreateProjectSheet(consumerContext),
+                    )
+                  : projectId != null
+                  ? currentSection == ProjectSection.notes
+                        ? (
+                            AppStrings.createNote,
+                            () {
+                              final projects =
+                                  shellRef
+                                      .read(
+                                        projectsStreamProvider(
+                                          includeArchived: true,
+                                        ),
+                                      )
+                                      .value ??
+                                  const <Project>[];
+                              final isArchived = projects.any(
+                                (project) =>
+                                    project.id == projectId &&
+                                    project.archivedAt != null,
+                              );
+                              if (isArchived) {
+                                showQuickCaptureSheet(consumerContext);
+                                return;
+                              }
+                              showCreateNoteSheet(
+                                consumerContext,
+                                initialProjectId: projectId,
+                              );
+                            },
+                          )
+                        : (
+                            AppStrings.addTask,
+                            () {
+                              final projects =
+                                  shellRef
+                                      .read(
+                                        projectsStreamProvider(
+                                          includeArchived: true,
+                                        ),
+                                      )
+                                      .value ??
+                                  const <Project>[];
+                              final isArchived = projects.any(
+                                (project) =>
+                                    project.id == projectId &&
+                                    project.archivedAt != null,
+                              );
+                              if (isArchived) {
+                                showQuickCaptureSheet(consumerContext);
+                                return;
+                              }
+                              showAddTaskSheet(
+                                consumerContext,
+                                projectId: projectId,
+                                initialStatus: shellRef.read(
+                                  activeBoardStatusProvider,
+                                ),
+                              );
+                            },
+                          )
+                  : isActiveTab
+                  ? (
+                      AppStrings.addTask,
+                      () => showQuickCaptureSheet(consumerContext),
+                    )
+                  : isNotesTab
+                  ? (
+                      AppStrings.createNote,
+                      () => showCreateNoteSheet(consumerContext),
+                    )
+                  : (
+                      AppStrings.quickCapture,
+                      () => showQuickCaptureSheet(consumerContext),
+                    );
 
-          return AppShell(
-            navigationShell: navigationShell,
-            onAddPressed: onAdd,
-            addSemanticLabel: addLabel,
+              return AppShell(
+                navigationShell: navigationShell,
+                onAddPressed: onAdd,
+                addSemanticLabel: addLabel,
+              );
+            },
           );
         },
         branches: [
