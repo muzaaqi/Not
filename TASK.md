@@ -56,7 +56,7 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **Flutter UI shell (`router`, `theme`, `widgets`)** - `[MVP]` `lib/core/{router,theme,widgets}` (Plus Jakarta Sans, neutral cards, Slate blue `primary`, teal agent accent, split floating bottom nav), native/bootstrap splash, and `AppShell` complete; `lib/features/*/ui` screens remaining
 - [ ] **Android release checks** - `[MVP]` confirm `minSdk` and `flutter_secure_storage` Android options, and pass `--dart-define=MOBILE_API_BASE_URL=https://...` in release builds
 - [x] ~~Sign-in screen~~ (2026-12-26) - 3-slide `WelcomeSignInScreen` with sticky Google Sign-In, `AppStrings`, and `go_router` auth guard wired to `AuthController`; verified end-to-end on Android emulator (`emulator-5554`)
-- [ ] **Home: project list** - `[MVP]` General first, then pinned and active projects; pin and archive
+- [x] ~~Home: project list~~ (2026-12-26) - `ProjectsScreen` (ordered `General` -> pinned -> recent), search bar, `All`/`Pinned`/`Archived` filters, status/agent count chips, progress bar, create/rename/actions sheets (with `General` protection, Undo archive toast, delete and sign-out confirmation dialogs), and contextual floating `+` button; verified with `123/123` tests
 - [ ] **Board screen** - `[MVP]` R3: status bar with counts, one column at a time, full-width cards, floating + button
 - [ ] **Swipe to advance and the → button** - `[MVP]` with haptic feedback
 - [ ] **Task detail sheet** - `[MVP]` status, short description, subtask checklist with progress, linked notes placeholder

@@ -7,6 +7,9 @@ import '../../features/auth/data/auth_models.dart';
 import '../../features/auth/providers/auth_controller.dart';
 import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
+import '../../features/projects/ui/project_form_sheet.dart';
+import '../../features/projects/ui/projects_screen.dart';
+import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../strings/app_strings.dart';
 import '../widgets/widgets.dart';
 import 'app_routes.dart';
@@ -67,18 +70,58 @@ GoRouter appRouter(Ref ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return AppShell(navigationShell: navigationShell);
+          final projectId = state.pathParameters['projectId'];
+          final location = state.matchedLocation;
+          final isProjectsRoot =
+              navigationShell.currentIndex == 0 &&
+              location == AppRoutes.projects;
+          final isActiveTab = navigationShell.currentIndex == 1;
+
+          final (addLabel, onAdd) = isProjectsRoot
+              ? (
+                  AppStrings.createProject,
+                  () => showCreateProjectSheet(context),
+                )
+              : isActiveTab
+              ? (AppStrings.addTask, () => showQuickCaptureSheet(context))
+              : (
+                  AppStrings.quickCapture,
+                  () => showQuickCaptureSheet(
+                    context,
+                    initialProjectId: projectId,
+                  ),
+                );
+
+          return AppShell(
+            navigationShell: navigationShell,
+            onAddPressed: onAdd,
+            addSemanticLabel: addLabel,
+          );
         },
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: AppRoutes.projects,
-                builder: (context, state) => const NotEmptyState(
-                  icon: LucideIcons.folderPlus,
-                  title: AppStrings.emptyProjectsTitle,
-                  description: AppStrings.emptyProjectsBody,
-                ),
+                builder: (context, state) => const ProjectsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':projectId',
+                    builder: (context, state) {
+                      return Scaffold(
+                        appBar: AppBar(
+                          title: const Text(AppStrings.navProjects),
+                        ),
+                        body: const NotEmptyState(
+                          icon: LucideIcons.kanban,
+                          mediaVariant: NotEmptyMediaVariant.icon,
+                          title: AppStrings.emptyTasksTitle,
+                          description: AppStrings.boardComingSoon,
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),

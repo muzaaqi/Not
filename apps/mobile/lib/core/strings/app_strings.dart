@@ -3,6 +3,9 @@ abstract final class AppStrings {
 
   static const String signInWithGoogle = 'Sign in with Google';
   static const String signOut = 'Sign out';
+  static const String signOutConfirmTitle = 'Sign out?';
+  static const String signOutConfirmBody =
+      'Unsynced changes stay on this device until you sign in again.';
   static const String sessionExpired = 'Your session expired. Sign in again.';
   static const String signInCancelled = 'Sign in was cancelled.';
   static const String signInFailed = 'Could not sign in right now. Try again.';
@@ -43,6 +46,8 @@ abstract final class AppStrings {
   static const String errorRateLimited = 'Too many requests. Wait a moment.';
   static const String errorServer = 'Server error. Try again shortly.';
   static const String errorUnknown = 'Something went wrong. Try again.';
+  static const String errorLoadProjects =
+      'Could not load projects from device storage.';
 
   static const String generalProjectName = 'General';
   static const String generalProtectedError =
@@ -82,11 +87,44 @@ abstract final class AppStrings {
   static const String navActive = 'Active';
   static const String navNotes = 'Notes';
   static const String quickAddLabel = 'Quick capture';
+  static const String taskTitleHint = 'What needs to be done?';
+  static const String taskTitleRequired = 'Enter a task title.';
+  static const String quickCaptureProjectHelper =
+      'Tasks go to General unless you pick another project.';
+  static const String taskCreated = 'Task added';
+  static const String projectNameLabel = 'Project name';
+  static const String projectNameHint = 'Course, thesis, or side project';
+  static const String projectNameRequired = 'Enter a project name.';
+  static const String renameProject = 'Rename project';
+  static const String pin = 'Pin';
+  static const String unpin = 'Unpin';
+  static const String projectActionsLabel = 'Project actions';
+  static const String projectArchived = 'Project archived';
+  static const String projectUnarchived = 'Project unarchived';
+  static const String projectDeleted = 'Project deleted';
+  static const String deleteProjectConfirmTitle = 'Delete project?';
+  static const String deleteProjectConfirmBody =
+      'Tasks and notes in this project will be moved to trash.';
+  static const String filterAll = 'All';
+  static const String filterPinned = 'Pinned';
+  static const String filterArchived = 'Archived';
+  static const String noMatchingProjectsTitle = 'No matching projects';
+  static const String noMatchingProjectsBody =
+      'Try a different search or filter.';
+  static const String clearFilters = 'Clear filters';
+  static const String boardComingSoon = 'Board view coming next.';
+  static const String pinnedLabel = 'Pinned';
+  static const String archivedLabel = 'Archived';
+  static const String viewArchived = 'View archived';
+  static const String onlyArchivedProjectsBody =
+      'All your projects are archived. View archived projects or create a new one.';
 
   static const List<String> allValues = [
     appName,
     signInWithGoogle,
     signOut,
+    signOutConfirmTitle,
+    signOutConfirmBody,
     sessionExpired,
     signInCancelled,
     signInFailed,
@@ -117,6 +155,7 @@ abstract final class AppStrings {
     errorRateLimited,
     errorServer,
     errorUnknown,
+    errorLoadProjects,
     generalProjectName,
     generalProtectedError,
     projectArchivedReadOnlyError,
@@ -149,5 +188,32 @@ abstract final class AppStrings {
     navActive,
     navNotes,
     quickAddLabel,
+    taskTitleHint,
+    taskTitleRequired,
+    quickCaptureProjectHelper,
+    taskCreated,
+    projectNameLabel,
+    projectNameHint,
+    projectNameRequired,
+    renameProject,
+    pin,
+    unpin,
+    projectActionsLabel,
+    projectArchived,
+    projectUnarchived,
+    projectDeleted,
+    deleteProjectConfirmTitle,
+    deleteProjectConfirmBody,
+    filterAll,
+    filterPinned,
+    filterArchived,
+    noMatchingProjectsTitle,
+    noMatchingProjectsBody,
+    clearFilters,
+    boardComingSoon,
+    pinnedLabel,
+    archivedLabel,
+    viewArchived,
+    onlyArchivedProjectsBody,
   ];
 }

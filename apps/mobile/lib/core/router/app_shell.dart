@@ -7,10 +7,16 @@ import '../theme/theme.dart';
 import '../widgets/widgets.dart';
 
 class AppShell extends StatelessWidget {
-  const AppShell({super.key, required this.navigationShell, this.onAddPressed});
+  const AppShell({
+    super.key,
+    required this.navigationShell,
+    this.onAddPressed,
+    this.addSemanticLabel = AppStrings.quickCapture,
+  });
 
   final StatefulNavigationShell navigationShell;
   final VoidCallback? onAddPressed;
+  final String addSemanticLabel;
 
   static const List<NotNavDestination> _destinations = [
     NotNavDestination(
@@ -64,7 +70,7 @@ class AppShell extends StatelessWidget {
               );
             },
             onAddPressed: onAddPressed ?? () {},
-            addSemanticLabel: AppStrings.quickCapture,
+            addSemanticLabel: addSemanticLabel,
           ),
         ),
       ),

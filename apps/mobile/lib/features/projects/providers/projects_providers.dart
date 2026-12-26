@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../data/project_model.dart';
+import '../data/project_task_counts.dart';
 import '../data/projects_repository.dart';
 
 part 'projects_providers.g.dart';
@@ -23,6 +24,11 @@ Stream<List<Project>> projectsStream(Ref ref, {bool includeArchived = false}) {
 }
 
 @riverpod
+Stream<Map<String, ProjectTaskCounts>> projectTaskCounts(Ref ref) {
+  return ref.watch(projectsRepositoryProvider).watchProjectTaskCounts();
+}
+
+@Riverpod(keepAlive: true)
 class ProjectsController extends _$ProjectsController {
   @override
   FutureOr<void> build() {}

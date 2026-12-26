@@ -59,21 +59,28 @@ class NotFloatingNav extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(NotSpacing.xs),
-                  child: Row(
-                    children: [
-                      for (var index = 0; index < destinations.length; index++)
-                        Expanded(
-                          child: _NavTabItem(
-                            destination: destinations[index],
-                            isSelected: index == selectedIndex,
-                            onTap: () => onSelect(index),
-                            scheme: scheme,
-                            notColors: notColors,
-                            textTheme: textTheme,
-                            duration: duration,
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (
+                          var index = 0;
+                          index < destinations.length;
+                          index++
+                        )
+                          Expanded(
+                            child: _NavTabItem(
+                              destination: destinations[index],
+                              isSelected: index == selectedIndex,
+                              onTap: () => onSelect(index),
+                              scheme: scheme,
+                              notColors: notColors,
+                              textTheme: textTheme,
+                              duration: duration,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

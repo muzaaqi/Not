@@ -15,6 +15,9 @@ import 'package:not_mobile/features/auth/data/auth_models.dart';
 import 'package:not_mobile/features/auth/providers/auth_controller.dart';
 import 'package:not_mobile/features/auth/ui/splash_screen.dart';
 import 'package:not_mobile/features/auth/ui/welcome_sign_in_screen.dart';
+import 'package:not_mobile/features/projects/data/project_model.dart';
+import 'package:not_mobile/features/projects/data/project_task_counts.dart';
+import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 
 class _ControlledAuthController extends AuthController {
   _ControlledAuthController(this._loader, {this._onSignIn});
@@ -55,6 +58,13 @@ void main() {
           ),
           syncStatusProvider.overrideWith(
             (ref) => Stream.value(const SyncStatus()),
+          ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectsStreamProvider(includeArchived: false)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
           ),
         ],
       );
@@ -133,6 +143,11 @@ void main() {
           syncStatusProvider.overrideWith(
             (ref) => Stream.value(const SyncStatus(isOnline: false)),
           ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -196,6 +211,13 @@ void main() {
           syncStatusProvider.overrideWith(
             (ref) => Stream.value(const SyncStatus()),
           ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectsStreamProvider(includeArchived: false)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -254,6 +276,11 @@ void main() {
                 const SyncStatus(isOnline: false, pendingCount: 3),
               ),
             ),
+            projectsStreamProvider(includeArchived: true)
+                .overrideWith((ref) => Stream.value(const <Project>[])),
+            projectTaskCountsProvider.overrideWith(
+              (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -284,4 +311,71 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'AppShell floating add button opens Create project on Projects and Quick capture on Active',
+    (tester) async {
+      const user = AuthUser(
+        id: 'user-1',
+        email: 'pilot@example.com',
+        name: 'Pilot',
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(
+            () => _ControlledAuthController(
+              () async => const AuthState.authenticated(user),
+            ),
+          ),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus()),
+          ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectsStreamProvider(includeArchived: false)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: NotTheme.light(),
+            routerConfig: container.read(appRouterProvider),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NotFloatingNav),
+          matching: find.bySemanticsLabel(AppStrings.createProject),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.projectNameLabel), findsOneWidget);
+
+      await tester.tap(find.text(AppStrings.cancel));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppStrings.navActive));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NotFloatingNav),
+          matching: find.bySemanticsLabel(AppStrings.addTask),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.taskTitleLabel), findsOneWidget);
+      expect(find.text(AppStrings.addTask), findsOneWidget);
+    },
+  );
 }

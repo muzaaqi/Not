@@ -14,6 +14,9 @@ import 'package:not_mobile/core/theme/theme.dart';
 import 'package:not_mobile/features/auth/data/auth_models.dart';
 import 'package:not_mobile/features/auth/providers/auth_controller.dart';
 import 'package:not_mobile/features/auth/ui/welcome_sign_in_screen.dart';
+import 'package:not_mobile/features/projects/data/project_model.dart';
+import 'package:not_mobile/features/projects/data/project_task_counts.dart';
+import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/main.dart';
 
 class _MockSyncEngine extends Mock implements SyncEngine {}
@@ -50,6 +53,11 @@ void main() {
             syncEngineProvider.overrideWithValue(mockSyncEngine),
             syncStatusProvider.overrideWith(
               (ref) => Stream.value(const SyncStatus()),
+            ),
+            projectsStreamProvider(includeArchived: true)
+                .overrideWith((ref) => Stream.value(const <Project>[])),
+            projectTaskCountsProvider.overrideWith(
+              (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
             ),
           ],
           child: const MainApp(),
@@ -106,6 +114,11 @@ void main() {
             syncEngineProvider.overrideWithValue(mockSyncEngine),
             syncStatusProvider.overrideWith(
               (ref) => Stream.value(const SyncStatus()),
+            ),
+            projectsStreamProvider(includeArchived: true)
+                .overrideWith((ref) => Stream.value(const <Project>[])),
+            projectTaskCountsProvider.overrideWith(
+              (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
             ),
           ],
           child: const MainApp(),
