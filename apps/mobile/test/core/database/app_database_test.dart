@@ -142,6 +142,19 @@ void main() {
         createdAt: now,
         updatedAt: now,
       );
+      await database.upsertTask(
+        id: 'task_doing_subtask',
+        projectId: 'proj_active',
+        parentId: 'task_doing',
+        title: 'Doing subtask',
+        status: 'doing',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
 
       final active = await database.watchActiveTasks().first;
       expect(active.map((row) => row.task.id).toList(), ['task_doing']);
@@ -405,4 +418,159 @@ void main() {
     final counts = await database.watchTaskLinkCounts('p1').first;
     expect(counts, {'t1': 1});
   });
+
+  test(
+    'watchAllSubtaskCounts and watchAllTaskLinkCounts aggregate active rows across projects',
+    () async {
+      final now = DateTime.utc(2026, 12, 26, 9, 0);
+      for (final id in ['p1', 'p2']) {
+        await database.upsertProject(
+          id: id,
+          name: 'Project $id',
+          isInbox: false,
+          createdBy: 'human',
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        );
+      }
+      await database.upsertTask(
+        id: 't1',
+        projectId: 'p1',
+        title: 'Parent 1',
+        status: 'doing',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 't2',
+        projectId: 'p2',
+        title: 'Parent 2',
+        status: 'doing',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'sub1',
+        projectId: 'p1',
+        parentId: 't1',
+        title: 'Done sub',
+        status: 'done',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'sub2',
+        projectId: 'p1',
+        parentId: 't1',
+        title: 'Todo sub',
+        status: 'todo',
+        description: '',
+        position: 2048,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 'sub_deleted',
+        projectId: 'p1',
+        parentId: 't1',
+        title: 'Deleted sub',
+        status: 'done',
+        description: '',
+        position: 3072,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: now,
+      );
+      await database.upsertTask(
+        id: 'sub3',
+        projectId: 'p2',
+        parentId: 't2',
+        title: 'P2 sub',
+        status: 'doing',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertNote(
+        id: 'n1',
+        projectId: 'p1',
+        title: 'Note 1',
+        bodyPreview: 'Body',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertNote(
+        id: 'n2',
+        projectId: 'p2',
+        title: 'Note 2',
+        bodyPreview: 'Body',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertLink(
+        id: 'l1',
+        projectId: 'p1',
+        taskId: 't1',
+        noteId: 'n1',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertLink(
+        id: 'l2',
+        projectId: 'p2',
+        taskId: 't2',
+        noteId: 'n2',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertLink(
+        id: 'l_deleted',
+        projectId: 'p2',
+        taskId: 't2',
+        noteId: 'n2',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: now,
+      );
+
+      final subtaskCounts = await database.watchAllSubtaskCounts().first;
+      expect(subtaskCounts, {
+        't1': (total: 2, done: 1),
+        't2': (total: 1, done: 0),
+      });
+
+      final linkCounts = await database.watchAllTaskLinkCounts().first;
+      expect(linkCounts, {'t1': 1, 't2': 1});
+    },
+  );
 }
