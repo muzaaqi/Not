@@ -18,6 +18,8 @@ import 'package:not_mobile/features/auth/ui/welcome_sign_in_screen.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/data/project_task_counts.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
+import 'package:not_mobile/features/tasks/data/task_model.dart';
+import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
 
 class _ControlledAuthController extends AuthController {
   _ControlledAuthController(this._loader, {this._onSignIn});
@@ -376,6 +378,76 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.taskTitleLabel), findsOneWidget);
       expect(find.text(AppStrings.addTask), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'floating add button opens QuickCaptureSheet after tapping a project card',
+    (tester) async {
+      const user = AuthUser(
+        id: 'user-1',
+        email: 'pilot@example.com',
+        name: 'Pilot',
+      );
+      final now = DateTime.utc(2026, 12, 26, 8, 0);
+      final project = Project(
+        id: 'proj_app',
+        name: 'Not App',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(
+            () => _ControlledAuthController(
+              () async => const AuthState.authenticated(user),
+            ),
+          ),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus()),
+          ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value([project])),
+          projectsStreamProvider(includeArchived: false)
+              .overrideWith((ref) => Stream.value([project])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
+          projectTasksProvider('proj_app')
+              .overrideWith((ref) => Stream.value(const <Task>[])),
+          projectTaskLinkCountsProvider('proj_app')
+              .overrideWith((ref) => Stream.value(const <String, int>{})),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: NotTheme.light(),
+            routerConfig: container.read(appRouterProvider),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Not App'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NotFloatingNav),
+          matching: find.bySemanticsLabel(AppStrings.addTask),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(AppStrings.taskTitleLabel), findsOneWidget);
+      expect(find.text(AppStrings.projectNameLabel), findsNothing);
     },
   );
 }
