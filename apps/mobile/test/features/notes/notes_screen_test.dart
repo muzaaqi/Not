@@ -156,6 +156,31 @@ void main() {
     },
   );
 
+  testWidgets('strips raw markdown symbols from NoteCard preview text', (
+    tester,
+  ) async {
+    final notes = [
+      _note(
+        id: 'n1',
+        projectId: 'p1',
+        title: 'Bikin Aturan untuk AI Agents',
+        bodyPreview: '## Membuat AGENTS.md\n- Aturan\n- **Wajib** dibaca',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      _wrapNotesScreen(
+        notesStream: () => Stream.value(notes),
+        projects: sampleProjects,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Membuat AGENTS.md Aturan Wajib dibaca'), findsOneWidget);
+    expect(find.textContaining('##'), findsNothing);
+    expect(find.textContaining('**'), findsNothing);
+  });
+
   testWidgets(
     'filters notes by search query and All, Pinned, With diagrams, Agent chips and clears filters',
     (tester) async {

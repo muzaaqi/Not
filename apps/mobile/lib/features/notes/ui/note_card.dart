@@ -1,10 +1,48 @@
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../data/note_model.dart';
+
+String stripMarkdownPreview(String raw) {
+  if (raw.trim().isEmpty) {
+    return '';
+  }
+  var text = raw;
+  text = text.replaceAll(RegExp(r'```[\s\S]*?```'), ' ');
+  text = text.replaceAll(RegExp(r'```[\s\S]*$'), ' ');
+  text = text.replaceAll(RegExp(r'!\[([^\]]*)\]\([^)]*\)'), r'$1');
+  text = text.replaceAll(RegExp(r'\[([^\]]+)\]\([^)]*\)'), r'$1');
+  text = text.replaceAll(RegExp(r'\[\[([^\[\]]+)\]\]'), r'$1');
+  final lines = text
+      .split('\n')
+      .map((line) {
+        var cleaned = line.trim();
+        cleaned = cleaned.replaceFirst(RegExp(r'^#{1,6}\s+'), '');
+        cleaned = cleaned.replaceFirst(RegExp(r'^>\s*'), '');
+        cleaned = cleaned.replaceFirst(RegExp(r'^[-*+]\s+\[[ xX]\]\s+'), '');
+        cleaned = cleaned.replaceFirst(RegExp(r'^[-*+]\s+'), '');
+        cleaned = cleaned.replaceFirst(RegExp(r'^\d+\.\s+'), '');
+        cleaned = cleaned.replaceAll(RegExp(r'^\|?\s*:?-{3,}.*$'), '');
+        cleaned = cleaned.replaceAll('|', ' ');
+        return cleaned.trim();
+      })
+      .where((line) => line.isNotEmpty)
+      .join(' ');
+  text = lines
+      .replaceAll('**', '')
+      .replaceAll('__', '')
+      .replaceAll('~~', '')
+      .replaceAll('`', '')
+      .replaceAll(RegExp(r'(?<!\w)\*|\*(?!\w)'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return text;
+}
 
 class NoteCard extends StatelessWidget {
   const NoteCard({
@@ -14,6 +52,10 @@ class NoteCard extends StatelessWidget {
     required this.onLongPress,
     this.projectName,
     this.linkedTasksCount = 0,
+    this.swipeRightAction = NoteSwipeAction.none,
+    this.swipeLeftAction = NoteSwipeAction.none,
+    this.onSwipeRight,
+    this.onSwipeLeft,
   });
 
   final NoteSummary note;
@@ -21,12 +63,80 @@ class NoteCard extends StatelessWidget {
   final VoidCallback onLongPress;
   final String? projectName;
   final int linkedTasksCount;
+  final NoteSwipeAction swipeRightAction;
+  final NoteSwipeAction swipeLeftAction;
+  final VoidCallback? onSwipeRight;
+  final VoidCallback? onSwipeLeft;
+
+  Widget _buildSwipeBackground(
+    BuildContext context, {
+    required NoteSwipeAction action,
+    required bool isStartToEnd,
+  }) {
+    final scheme = context.colorScheme;
+    final notColors = context.notColors;
+    final (background, foreground, icon, label) = switch (action) {
+      NoteSwipeAction.pin => (
+        notColors.primarySoft,
+        notColors.primarySoftForeground,
+        note.pinnedAt != null ? LucideIcons.pinOff : LucideIcons.pin,
+        note.pinnedAt != null ? AppStrings.unpin : AppStrings.pin,
+      ),
+      NoteSwipeAction.move => (
+        notColors.warningSoft,
+        notColors.warningSoftForeground,
+        LucideIcons.folderInput,
+        AppStrings.moveToProject,
+      ),
+      NoteSwipeAction.delete => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        LucideIcons.trash2,
+        AppStrings.delete,
+      ),
+      NoteSwipeAction.none => (
+        Colors.transparent,
+        Colors.transparent,
+        LucideIcons.circle,
+        '',
+      ),
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(NotRadius.xl4),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: NotSpacing.lg),
+      alignment: isStartToEnd ? Alignment.centerLeft : Alignment.centerRight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!isStartToEnd) ...[
+            Text(
+              label,
+              style: context.textTheme.labelLarge?.copyWith(color: foreground),
+            ),
+            const SizedBox(width: NotSpacing.xs),
+          ],
+          Icon(icon, size: NotIconSize.md, color: foreground),
+          if (isStartToEnd) ...[
+            const SizedBox(width: NotSpacing.xs),
+            Text(
+              label,
+              style: context.textTheme.labelLarge?.copyWith(color: foreground),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
-    final preview = note.bodyPreview.trim();
+    final preview = stripMarkdownPreview(note.bodyPreview);
     final hasPreview = preview.isNotEmpty;
     final hasDiagram = note.bodyPreview.contains('```mermaid');
     final hasBadges =
@@ -36,7 +146,7 @@ class NoteCard extends StatelessWidget {
         linkedTasksCount > 0 ||
         note.createdBy == 'agent';
 
-    return NotCard(
+    final card = NotCard(
       size: NotCardSize.sm,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -118,6 +228,49 @@ class NoteCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+
+    final canSwipeRight =
+        swipeRightAction != NoteSwipeAction.none && onSwipeRight != null;
+    final canSwipeLeft =
+        swipeLeftAction != NoteSwipeAction.none && onSwipeLeft != null;
+    if (!canSwipeRight && !canSwipeLeft) {
+      return card;
+    }
+
+    final direction = canSwipeRight && canSwipeLeft
+        ? DismissDirection.horizontal
+        : (canSwipeRight
+              ? DismissDirection.startToEnd
+              : DismissDirection.endToStart);
+
+    return Dismissible(
+      key: ValueKey('note_swipe_${note.id}'),
+      direction: direction,
+      confirmDismiss: (dismissDirection) async {
+        HapticFeedback.lightImpact();
+        if (dismissDirection == DismissDirection.startToEnd) {
+          onSwipeRight?.call();
+        } else if (dismissDirection == DismissDirection.endToStart) {
+          onSwipeLeft?.call();
+        }
+        return false;
+      },
+      background: canSwipeRight
+          ? _buildSwipeBackground(
+              context,
+              action: swipeRightAction,
+              isStartToEnd: true,
+            )
+          : const SizedBox.shrink(),
+      secondaryBackground: canSwipeLeft
+          ? _buildSwipeBackground(
+              context,
+              action: swipeLeftAction,
+              isStartToEnd: false,
+            )
+          : const SizedBox.shrink(),
+      child: card,
     );
   }
 }

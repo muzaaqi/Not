@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
@@ -85,6 +86,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     final totalCount = notesAsync.hasError
         ? 0
         : (notesAsync.value?.length ?? 0);
+    final swipeConfig = ref.watch(noteSwipeActionsProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -240,10 +242,38 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                     const SizedBox(height: NotSpacing.md),
                                 itemBuilder: (context, index) {
                                   final note = filtered[index];
+                                  void runNoteSwipe(NoteSwipeAction action) {
+                                    switch (action) {
+                                      case NoteSwipeAction.pin:
+                                        ref
+                                            .read(
+                                              notesControllerProvider.notifier,
+                                            )
+                                            .updateNote(
+                                              noteId: note.id,
+                                              pinned: note.pinnedAt == null,
+                                            );
+                                      case NoteSwipeAction.move:
+                                      case NoteSwipeAction.delete:
+                                        showNoteActionsSheet(
+                                          context,
+                                          note: note,
+                                        );
+                                      case NoteSwipeAction.none:
+                                        return;
+                                    }
+                                  }
+
                                   return NoteCard(
                                     note: note,
                                     projectName: projectNames[note.projectId],
                                     linkedTasksCount: linkCounts[note.id] ?? 0,
+                                    swipeRightAction: swipeConfig.swipeRight,
+                                    swipeLeftAction: swipeConfig.swipeLeft,
+                                    onSwipeRight: () =>
+                                        runNoteSwipe(swipeConfig.swipeRight),
+                                    onSwipeLeft: () =>
+                                        runNoteSwipe(swipeConfig.swipeLeft),
                                     onTap: () => GoRouter.maybeOf(context)
                                         ?.push(AppRoutes.noteDetail(note.id)),
                                     onLongPress: () => showNoteActionsSheet(

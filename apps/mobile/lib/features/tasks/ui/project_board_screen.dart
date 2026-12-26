@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
@@ -225,6 +226,7 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
       final notesAsync = ref.watch(projectNotesProvider(widget.projectId));
       final noteLinkCounts =
           ref.watch(allNoteLinkCountsProvider).value ?? const <String, int>{};
+      final noteSwipeConfig = ref.watch(noteSwipeActionsProvider);
 
       return notesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -322,9 +324,49 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                                 const SizedBox(height: NotSpacing.md),
                             itemBuilder: (context, index) {
                               final note = filtered[index];
+                              void runNoteSwipe(NoteSwipeAction action) {
+                                if (isReadOnly) {
+                                  return;
+                                }
+                                switch (action) {
+                                  case NoteSwipeAction.pin:
+                                    ref
+                                        .read(notesControllerProvider.notifier)
+                                        .updateNote(
+                                          noteId: note.id,
+                                          pinned: note.pinnedAt == null,
+                                        );
+                                  case NoteSwipeAction.move:
+                                  case NoteSwipeAction.delete:
+                                    showNoteActionsSheet(
+                                      context,
+                                      note: note,
+                                      isReadOnly: isReadOnly,
+                                    );
+                                  case NoteSwipeAction.none:
+                                    return;
+                                }
+                              }
+
                               return NoteCard(
                                 note: note,
                                 linkedTasksCount: noteLinkCounts[note.id] ?? 0,
+                                swipeRightAction: isReadOnly
+                                    ? NoteSwipeAction.none
+                                    : noteSwipeConfig.swipeRight,
+                                swipeLeftAction: isReadOnly
+                                    ? NoteSwipeAction.none
+                                    : noteSwipeConfig.swipeLeft,
+                                onSwipeRight: isReadOnly
+                                    ? null
+                                    : () => runNoteSwipe(
+                                        noteSwipeConfig.swipeRight,
+                                      ),
+                                onSwipeLeft: isReadOnly
+                                    ? null
+                                    : () => runNoteSwipe(
+                                        noteSwipeConfig.swipeLeft,
+                                      ),
                                 onTap: () =>
                                     GoRouter.maybeOf(context)
                                         ?.push(AppRoutes.noteDetail(note.id)),
