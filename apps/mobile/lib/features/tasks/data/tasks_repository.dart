@@ -32,6 +32,14 @@ class TasksRepository {
     return database.watchTaskLinkCounts(projectId);
   }
 
+  Stream<Map<String, ({int total, int done})>> watchAllSubtaskCounts() {
+    return database.watchAllSubtaskCounts();
+  }
+
+  Stream<Map<String, int>> watchAllTaskLinkCounts() {
+    return database.watchAllTaskLinkCounts();
+  }
+
   Stream<List<ActiveTask>> watchActiveTasks() {
     return database.watchActiveTasks().map(
       (rows) => rows

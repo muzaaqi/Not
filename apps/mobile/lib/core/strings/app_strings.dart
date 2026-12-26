@@ -153,6 +153,13 @@ abstract final class AppStrings {
   static const String savedLabel = 'Saved';
   static const String draftRestoredLabel = 'Draft restored';
   static const String taskDetailsTitle = 'Task details';
+  static const String filterHuman = 'Human';
+  static const String filterAgent = 'Agent';
+  static const String noMatchingTasksTitle = 'No matching tasks';
+  static const String noMatchingTasksBody = 'Try a different search or filter.';
+  static const String errorLoadTasks =
+      'Could not load tasks from device storage.';
+  static const String openProjectBoardLabel = 'Open project board';
 
   static const List<String> allValues = [
     appName,
@@ -281,5 +288,11 @@ abstract final class AppStrings {
     savedLabel,
     draftRestoredLabel,
     taskDetailsTitle,
+    filterHuman,
+    filterAgent,
+    noMatchingTasksTitle,
+    noMatchingTasksBody,
+    errorLoadTasks,
+    openProjectBoardLabel,
   ];
 }

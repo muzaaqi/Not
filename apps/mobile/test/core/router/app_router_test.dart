@@ -20,6 +20,7 @@ import 'package:not_mobile/features/projects/data/project_task_counts.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
 import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
+import 'package:not_mobile/features/tasks/ui/project_board_screen.dart';
 
 class _ControlledAuthController extends AuthController {
   _ControlledAuthController(this._loader, {this._onSignIn});
@@ -149,6 +150,15 @@ void main() {
               .overrideWith((ref) => Stream.value(const <Project>[])),
           projectTaskCountsProvider.overrideWith(
             (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
+          activeTasksProvider.overrideWith(
+            (ref) => Stream.value(const <ActiveTask>[]),
+          ),
+          allSubtaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ({int total, int done})>{}),
+          ),
+          allTaskLinkCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, int>{}),
           ),
         ],
       );
@@ -339,6 +349,15 @@ void main() {
           projectTaskCountsProvider.overrideWith(
             (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
           ),
+          activeTasksProvider.overrideWith(
+            (ref) => Stream.value(const <ActiveTask>[]),
+          ),
+          allSubtaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ({int total, int done})>{}),
+          ),
+          allTaskLinkCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, int>{}),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -377,7 +396,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.taskTitleLabel), findsOneWidget);
-      expect(find.text(AppStrings.addTask), findsOneWidget);
+      expect(find.text(AppStrings.quickCapture), findsOneWidget);
     },
   );
 
@@ -452,6 +471,105 @@ void main() {
       expect(find.text(AppStrings.linkedNotesLabel), findsOneWidget);
       expect(find.text(AppStrings.projectLabel), findsNothing);
       expect(find.text(AppStrings.projectNameLabel), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'tapping project header on Active tab navigates to ProjectBoardScreen',
+    (tester) async {
+      const user = AuthUser(
+        id: 'user-1',
+        email: 'pilot@example.com',
+        name: 'Pilot',
+      );
+      final now = DateTime.utc(2026, 12, 26, 9, 0);
+      final project = Project(
+        id: 'proj_app',
+        name: 'Not App',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final activeTask = ActiveTask(
+        task: Task(
+          id: 'task_doing_1',
+          projectId: 'proj_app',
+          title: 'Build Active view',
+          status: TaskStatus.doing,
+          description: 'Group tasks by project',
+          position: 1024,
+          createdBy: 'human',
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        projectName: 'Not App',
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(
+            () => _ControlledAuthController(
+              () async => const AuthState.authenticated(user),
+            ),
+          ),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus()),
+          ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value([project])),
+          projectsStreamProvider(includeArchived: false)
+              .overrideWith((ref) => Stream.value([project])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
+          activeTasksProvider.overrideWith((ref) => Stream.value([activeTask])),
+          allSubtaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ({int total, int done})>{}),
+          ),
+          allTaskLinkCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, int>{}),
+          ),
+          projectTasksProvider('proj_app')
+              .overrideWith((ref) => Stream.value([activeTask.task])),
+          projectTaskLinkCountsProvider('proj_app')
+              .overrideWith((ref) => Stream.value(const <String, int>{})),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: NotTheme.light(),
+            routerConfig: container.read(appRouterProvider),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppStrings.navActive));
+      await tester.pumpAndSettle();
+      expect(find.text('Build Active view'), findsOneWidget);
+
+      await tester.tap(find.text('Not App'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProjectBoardScreen), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NotFloatingNav),
+          matching: find.bySemanticsLabel(AppStrings.addTask),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.taskTitleLabel), findsOneWidget);
+      expect(find.text(AppStrings.descriptionLabel), findsOneWidget);
+      expect(find.text(AppStrings.subtasksLabel), findsOneWidget);
+      expect(find.text(AppStrings.quickCapture), findsNothing);
+      expect(find.text(AppStrings.projectLabel), findsNothing);
     },
   );
 }

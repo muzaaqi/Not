@@ -177,6 +177,7 @@ class AppDatabase extends _$AppDatabase {
           ])
           ..where(
             localTasks.status.equals('doing') &
+                localTasks.parentId.isNull() &
                 localTasks.deletedAt.isNull() &
                 localProjects.deletedAt.isNull() &
                 localProjects.archivedAt.isNull(),
@@ -368,6 +369,46 @@ class AppDatabase extends _$AppDatabase {
         syncState: Value(syncState.name),
       ),
     );
+  }
+
+  Stream<Map<String, ({int total, int done})>> watchAllSubtaskCounts() {
+    final query = select(localTasks)
+      ..where((table) => table.deletedAt.isNull() & table.parentId.isNotNull());
+    return query.watch().map((rows) {
+      final counts = <String, ({int total, int done})>{};
+      for (final row in rows) {
+        final parentId = row.parentId;
+        if (parentId == null) {
+          continue;
+        }
+        final current = counts[parentId] ?? (total: 0, done: 0);
+        counts[parentId] = (
+          total: current.total + 1,
+          done: current.done + (row.status == 'done' ? 1 : 0),
+        );
+      }
+      return counts;
+    });
+  }
+
+  Stream<Map<String, int>> watchAllTaskLinkCounts() {
+    final query =
+        select(localTaskNoteLinks).join([
+          innerJoin(
+            localTasks,
+            localTasks.id.equalsExp(localTaskNoteLinks.taskId),
+          ),
+        ])..where(
+          localTasks.deletedAt.isNull() & localTaskNoteLinks.deletedAt.isNull(),
+        );
+    return query.watch().map((rows) {
+      final counts = <String, int>{};
+      for (final row in rows) {
+        final link = row.readTable(localTaskNoteLinks);
+        counts[link.taskId] = (counts[link.taskId] ?? 0) + 1;
+      }
+      return counts;
+    });
   }
 
   Stream<Map<String, int>> watchTaskLinkCounts(String projectId) {

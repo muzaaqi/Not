@@ -96,7 +96,7 @@ Phase 0 and Phase 1 are the current focus.
 
 ### Views and navigation
 
-- [ ] **Active view** - `[MVP]` all tasks in Doing across projects, grouped by project (R7; `tasks_active_idx` already in DB)
+- [x] ~~Active view~~ (2026-12-26) - `ActiveTasksScreen` at `/active` showing top-level `Doing` tasks across active projects grouped by project, with search, `All`/`Human`/`Agent` filters, subtask/link/agent chips, bidirectional swipe and arrow status actions with Undo toast, one-tap `TaskDetailSheet`, and project header navigation to `ProjectBoardScreen` (R7)
 - [ ] **Global search** - `[P1]` tasks and notes, fuzzy matching (add `pg_trgm` / GIN index migration here)
 - [ ] **Quick switcher and recently opened** - `[P1]` jump to a project, task or note
 - [ ] **Trash with restore** - `[P1]` uses soft delete
