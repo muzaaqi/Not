@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:not_mobile/core/sync/sync_engine.dart';
 import 'package:not_mobile/features/notes/data/note_model.dart';
 import 'package:not_mobile/features/notes/data/notes_repository.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
@@ -16,6 +17,8 @@ class _MockTasksRepository extends Mock implements TasksRepository {}
 class _MockNotesRepository extends Mock implements NotesRepository {}
 
 class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
+
+class _MockSyncEngine extends Mock implements SyncEngine {}
 
 void main() {
   setUpAll(() {
@@ -80,7 +83,10 @@ void main() {
     final tasksRepo = _MockTasksRepository();
     final notesRepo = _MockNotesRepository();
     final storage = _MockSecureStorage();
+    final syncEngine = _MockSyncEngine();
 
+    when(() => projectsRepo.syncEngine).thenReturn(syncEngine);
+    when(() => syncEngine.syncNow()).thenAnswer((_) async {});
     when(() => storage.read(key: 'not_sample_seeded_user-1'))
         .thenAnswer((_) async => null);
     when(() => storage.write(key: 'not_sample_seeded_user-1', value: 'true'))
@@ -90,7 +96,12 @@ void main() {
         makeProject(id: 'inbox-1', name: 'General', isInbox: true),
       ]),
     );
-    when(() => projectsRepo.createProject(name: any(named: 'name'))).thenAnswer(
+    when(
+      () => projectsRepo.createProject(
+        name: any(named: 'name'),
+        triggerSync: any(named: 'triggerSync'),
+      ),
+    ).thenAnswer(
       (_) async =>
           makeProject(id: 'sample-1', name: 'Getting Started', isInbox: false),
     );
@@ -102,6 +113,7 @@ void main() {
         description: any(named: 'description'),
         status: any(named: 'status'),
         parentId: any(named: 'parentId'),
+        triggerSync: any(named: 'triggerSync'),
       ),
     ).thenAnswer((invocation) async {
       taskCounter += 1;
@@ -118,6 +130,7 @@ void main() {
         taskId: any(named: 'taskId'),
         title: any(named: 'title'),
         bodyMarkdown: any(named: 'bodyMarkdown'),
+        triggerSync: any(named: 'triggerSync'),
       ),
     ).thenAnswer(
       (_) async => (
@@ -145,7 +158,12 @@ void main() {
     final seeded = await seeder.seedIfFirstRun(userId: 'user-1');
 
     expect(seeded, isTrue);
-    verify(() => projectsRepo.createProject(name: 'Getting Started')).called(1);
+    verify(
+      () => projectsRepo.createProject(
+        name: 'Getting Started',
+        triggerSync: false,
+      ),
+    ).called(1);
     verify(
       () => tasksRepo.createTask(
         projectId: 'sample-1',
@@ -153,6 +171,7 @@ void main() {
         description: any(named: 'description'),
         status: any(named: 'status'),
         parentId: null,
+        triggerSync: false,
       ),
     ).called(3);
     verify(
@@ -162,6 +181,7 @@ void main() {
         description: any(named: 'description'),
         status: any(named: 'status'),
         parentId: 'task-1',
+        triggerSync: false,
       ),
     ).called(2);
     final noteCall = verify(
@@ -169,9 +189,11 @@ void main() {
         taskId: 'task-1',
         title: any(named: 'title'),
         bodyMarkdown: captureAny(named: 'bodyMarkdown'),
+        triggerSync: false,
       ),
     );
     noteCall.called(1);
+    verify(() => syncEngine.syncNow()).called(1);
     final markdown = noteCall.captured.single as String;
     expect(markdown, contains('```mermaid'));
     expect(markdown, contains('[['));

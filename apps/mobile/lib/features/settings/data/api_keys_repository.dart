@@ -25,7 +25,10 @@ class ApiKeysRepository {
       final items = <ApiKeySummary>[];
       for (final rawItem in rawItems) {
         if (rawItem is Map<Object?, Object?>) {
-          items.add(_parseSummary(rawItem));
+          final parsed = _tryParseSummary(rawItem);
+          if (parsed != null) {
+            items.add(parsed);
+          }
         }
       }
       return items;
@@ -63,7 +66,11 @@ class ApiKeysRepository {
       if (rawKey is! String || rawKey.trim().isEmpty) {
         throw const UnknownApiError('Missing API key in server response.');
       }
-      return CreatedApiKey(summary: _parseSummary(data), rawKey: rawKey);
+      final summary = _tryParseSummary(data);
+      if (summary == null) {
+        throw const UnknownApiError('Missing API key ID in server response.');
+      }
+      return CreatedApiKey(summary: summary, rawKey: rawKey);
     } on DioException catch (error) {
       throw ApiError.fromDioException(error);
     }
@@ -84,13 +91,15 @@ class ApiKeysRepository {
     }
   }
 
-  ApiKeySummary _parseSummary(Map<Object?, Object?> map) {
-    final id = (map['id'] as String?) ?? '';
-    final rawStart = (map['start'] as String?)?.trim() ?? '';
-    final rawPrefix = (map['prefix'] as String?)?.trim() ?? apiKeyPrefix;
-    final start = rawStart.isNotEmpty ? rawStart : rawPrefix;
-    final rawName = (map['name'] as String?)?.trim();
-    final name = (rawName != null && rawName.isNotEmpty) ? rawName : start;
+  ApiKeySummary? _tryParseSummary(Map<Object?, Object?> map) {
+    final id = _readString(map['id']);
+    if (id == null) {
+      return null;
+    }
+    final rawStart = _readString(map['start']);
+    final rawPrefix = _readString(map['prefix']) ?? apiKeyPrefix;
+    final start = rawStart ?? rawPrefix;
+    final name = _readString(map['name']) ?? start;
     final enabled = map['enabled'] is bool ? map['enabled']! as bool : true;
     final createdAt =
         _parseDateTime(map['createdAt']) ?? DateTime.now().toUtc();
@@ -104,6 +113,14 @@ class ApiKeysRepository {
       expiresAt: expiresAt,
       enabled: enabled,
     );
+  }
+
+  String? _readString(Object? raw) {
+    if (raw is! String) {
+      return null;
+    }
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   DateTime? _parseDateTime(Object? raw) {

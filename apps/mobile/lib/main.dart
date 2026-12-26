@@ -55,8 +55,24 @@ class _MainAppState extends ConsumerState<MainApp> {
 
   Future<void> _syncThenSeed(String userId) async {
     try {
-      await ref.read(syncEngineProvider).syncNow();
+      final engine = ref.read(syncEngineProvider);
+      await engine.syncNow();
       if (!mounted) {
+        return;
+      }
+      final currentAuth = ref.read(authControllerProvider).value;
+      if (currentAuth is! AuthenticatedState ||
+          currentAuth.isOfflineSession ||
+          currentAuth.user.id != userId) {
+        return;
+      }
+      final status = engine.currentStatus;
+      final syncSucceeded =
+          status.isOnline &&
+          status.lastError == null &&
+          status.lastSyncedAt != null;
+      if (!syncSucceeded) {
+        _seededUserIds.remove(userId);
         return;
       }
       await ref
@@ -85,7 +101,12 @@ class _MainAppState extends ConsumerState<MainApp> {
     });
 
     ref.listen<AsyncValue<AuthState>>(authControllerProvider, (previous, next) {
-      _maybeSeedSampleProject(next.value);
+      final authState = next.value;
+      if (authState is! AuthenticatedState) {
+        _seededUserIds.clear();
+        return;
+      }
+      _maybeSeedSampleProject(authState);
     });
 
     final router = ref.watch(appRouterProvider);

@@ -172,5 +172,47 @@ void main() {
         throwsA(isA<RateLimitedError>()),
       );
     });
+
+    test('listKeys skips entries with missing or empty id and handles non-string fields safely', () async {
+      final adapter = _StubAdapter((_) async {
+        return _jsonResponse({
+          'apiKeys': [
+            {'id': '', 'name': 'Missing ID'},
+            {'id': 123, 'name': 'Non-string ID'},
+            {
+              'id': 'key_valid',
+              'name': 42,
+              'start': null,
+              'prefix': 'not_',
+              'enabled': true,
+              'createdAt': '2026-12-20T10:00:00.000Z',
+            },
+          ],
+        });
+      });
+      final dio = Dio()..httpClientAdapter = adapter;
+      final repository = ApiKeysRepository(dio: dio);
+
+      final keys = await repository.listKeys();
+      expect(keys, hasLength(1));
+      expect(keys.single.id, 'key_valid');
+      expect(keys.single.name, 'not_');
+    });
+
+    test('createKey throws UnknownApiError when response omits id', () async {
+      final adapter = _StubAdapter((_) async {
+        return _jsonResponse({
+          'name': 'Bad Key',
+          'key': 'not_secret_without_id',
+        });
+      });
+      final dio = Dio()..httpClientAdapter = adapter;
+      final repository = ApiKeysRepository(dio: dio);
+
+      await expectLater(
+        () => repository.createKey(name: 'Bad Key'),
+        throwsA(isA<UnknownApiError>()),
+      );
+    });
   });
 }

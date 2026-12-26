@@ -60,6 +60,7 @@ class TasksRepository {
     String description = '',
     TaskStatus status = TaskStatus.todo,
     String? parentId,
+    bool triggerSync = true,
   }) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) {
@@ -122,7 +123,9 @@ class TasksRepository {
       );
     });
 
-    unawaited(syncEngine.syncNow());
+    if (triggerSync) {
+      unawaited(syncEngine.syncNow());
+    }
     return Task(
       id: id,
       projectId: projectId,

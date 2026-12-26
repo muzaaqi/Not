@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../notes/data/notes_repository.dart';
@@ -55,6 +57,7 @@ class SampleProjectSeeder {
 
     final project = await projectsRepository.createProject(
       name: sampleProjectName,
+      triggerSync: false,
     );
     final firstTask = await tasksRepository.createTask(
       projectId: project.id,
@@ -62,30 +65,35 @@ class SampleProjectSeeder {
       description:
           'Swipe right on a card to move it forward, or drag to reorder tasks.',
       status: TaskStatus.todo,
+      triggerSync: false,
     );
     await tasksRepository.createTask(
       projectId: project.id,
       parentId: firstTask.id,
       title: 'Open the linked overview note',
       status: TaskStatus.todo,
+      triggerSync: false,
     );
     await tasksRepository.createTask(
       projectId: project.id,
       parentId: firstTask.id,
       title: 'Try creating an Agent API key in Settings',
       status: TaskStatus.todo,
+      triggerSync: false,
     );
     await tasksRepository.createTask(
       projectId: project.id,
       title: 'Write a quick Markdown note',
       description: 'Switch between Read, Live Edit, and Source modes from the editor bar.',
       status: TaskStatus.doing,
+      triggerSync: false,
     );
     await tasksRepository.createTask(
       projectId: project.id,
       title: 'Sign in with Google',
       description: 'Your tasks and notes sync across devices automatically.',
       status: TaskStatus.done,
+      triggerSync: false,
     );
 
     await notesRepository.createNoteFromTask(
@@ -111,9 +119,11 @@ flowchart LR
 - Connect an AI agent through Settings using a scoped MCP API key.
 - Link notes inside the same project with [[Project workflow overview]].
 ''',
+      triggerSync: false,
     );
 
     await _markSeeded(storageKey);
+    unawaited(projectsRepository.syncEngine.syncNow());
     return true;
   }
 
