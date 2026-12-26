@@ -8,6 +8,8 @@ import 'package:not_mobile/core/theme/theme.dart';
 import 'package:not_mobile/core/widgets/not_progress_bar.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
+import 'package:not_mobile/features/notes/data/note_model.dart';
+import 'package:not_mobile/features/notes/providers/notes_providers.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
 import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
 import 'package:not_mobile/features/tasks/ui/task_detail_sheet.dart';
@@ -123,6 +125,10 @@ Widget _host(
         ]),
       ),
       projectTasksProvider('proj_1').overrideWith((ref) => Stream.value(tasks)),
+      taskLinksProvider('t1')
+          .overrideWith((ref) => Stream.value(const <TaskNoteLink>[])),
+      projectNotesProvider('proj_1')
+          .overrideWith((ref) => Stream.value(const <NoteSummary>[])),
     ],
   );
   addTearDown(container.dispose);
@@ -245,13 +251,23 @@ void main() {
       final tasks = [_task(id: 't1', title: 'Archived task')];
 
       await tester.pumpWidget(
-        _host(tester, log: log, tasks: tasks, isReadOnly: true),
+        ProviderScope(
+          overrides: [
+            taskLinksProvider('t1')
+                .overrideWith((ref) => Stream.value(const <TaskNoteLink>[])),
+            projectNotesProvider('proj_1')
+                .overrideWith((ref) => Stream.value(const <NoteSummary>[])),
+          ],
+          child: _host(tester, log: log, tasks: tasks, isReadOnly: true),
+        ),
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
       expect(find.text(AppStrings.linkedNotesLabel), findsOneWidget);
-      expect(find.text(AppStrings.linkedNotesPlaceholder), findsOneWidget);
+      expect(find.text(AppStrings.noLinkedNotes), findsOneWidget);
+      expect(find.text(AppStrings.linkNote), findsNothing);
+      expect(find.text(AppStrings.createLinkedNote), findsNothing);
       expect(find.text(AppStrings.save), findsNothing);
       expect(find.bySemanticsLabel(AppStrings.addSubtask), findsNothing);
 

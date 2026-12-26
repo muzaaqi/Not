@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/router/app_routes.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../notes/data/note_model.dart';
+import '../../notes/providers/notes_providers.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../data/task_model.dart';
@@ -685,6 +689,115 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
           ],
         ],
         const SizedBox(height: NotSpacing.xl),
+        _TaskLinkedNotesSection(
+          task: currentTask,
+          isReadOnly: effectiveReadOnly,
+        ),
+      ],
+    );
+  }
+}
+
+class _TaskLinkedNotesSection extends ConsumerWidget {
+  const _TaskLinkedNotesSection({
+    required this.task,
+    required this.isReadOnly,
+  });
+
+  final Task task;
+  final bool isReadOnly;
+
+  Future<void> _createLinkedNote(BuildContext context, WidgetRef ref) async {
+    final router = GoRouter.maybeOf(context);
+    final navigator = Navigator.of(context);
+    final result = await ref
+        .read(notesControllerProvider.notifier)
+        .createNoteFromTask(taskId: task.id, title: task.title);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
+    router?.push(AppRoutes.noteDetail(result.note.id));
+  }
+
+  Future<void> _showLinkNotePicker(
+    BuildContext context,
+    WidgetRef ref,
+    List<NoteSummary> unlinkedNotes,
+  ) async {
+    final selectedNoteId = await showNotBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              AppStrings.selectNoteToLink,
+              style: sheetContext.textTheme.headlineSmall,
+            ),
+            const SizedBox(height: NotSpacing.sm),
+            if (unlinkedNotes.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: NotSpacing.md),
+                child: Text(
+                  AppStrings.emptyNotesTitle,
+                  style: sheetContext.textTheme.bodyMedium?.copyWith(
+                    color: sheetContext.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              for (final note in unlinkedNotes)
+                ListTile(
+                  minTileHeight: NotSizes.minTouchTarget,
+                  leading: const Icon(
+                    LucideIcons.notebookText,
+                    size: NotIconSize.md,
+                  ),
+                  title: Text(
+                    note.title.isEmpty ? AppStrings.untitledNote : note.title,
+                  ),
+                  onTap: () => Navigator.of(sheetContext).pop(note.id),
+                ),
+          ],
+        );
+      },
+    );
+    if (selectedNoteId == null) {
+      return;
+    }
+    await ref
+        .read(notesControllerProvider.notifier)
+        .linkTaskAndNote(taskId: task.id, noteId: selectedNoteId);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final links =
+        ref.watch(taskLinksProvider(task.id)).value ?? const <TaskNoteLink>[];
+    final projectNotes =
+        ref.watch(projectNotesProvider(task.projectId)).value ??
+        const <NoteSummary>[];
+    final notesById = <String, NoteSummary>{
+      for (final note in projectNotes) note.id: note,
+    };
+    final linkedPairs = <({TaskNoteLink link, NoteSummary note})>[];
+    for (final link in links) {
+      final note = notesById[link.noteId];
+      if (note != null) {
+        linkedPairs.add((link: link, note: note));
+      }
+    }
+    final linkedIds = links.map((link) => link.noteId).toSet();
+    final unlinkedNotes = projectNotes
+        .where((note) => !linkedIds.contains(note.id))
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Row(
           children: [
             Icon(
@@ -693,16 +806,75 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
               color: scheme.onSurfaceVariant,
             ),
             const SizedBox(width: NotSpacing.xs),
-            Flexible(
+            Expanded(
               child: Text(
                 AppStrings.linkedNotesLabel,
                 style: textTheme.labelLarge,
               ),
             ),
+            if (!isReadOnly) ...[
+              NotButton(
+                label: AppStrings.linkNote,
+                size: NotButtonSize.sm,
+                variant: NotButtonVariant.outline,
+                onPressed: () =>
+                    _showLinkNotePicker(context, ref, unlinkedNotes),
+              ),
+              const SizedBox(width: NotSpacing.xs),
+              NotButton(
+                label: AppStrings.createLinkedNote,
+                icon: LucideIcons.plus,
+                size: NotButtonSize.sm,
+                variant: NotButtonVariant.secondary,
+                onPressed: () => _createLinkedNote(context, ref),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: NotSpacing.xs),
-        Text(AppStrings.linkedNotesPlaceholder, style: textTheme.bodySmall),
+        if (linkedPairs.isEmpty)
+          Text(AppStrings.noLinkedNotes, style: textTheme.bodySmall)
+        else
+          for (final pair in linkedPairs) ...[
+            NotCard(
+              size: NotCardSize.sm,
+              onTap: () {
+                final router = GoRouter.maybeOf(context);
+                Navigator.of(context).pop();
+                router?.push(AppRoutes.noteDetail(pair.note.id));
+              },
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.notebookText,
+                    size: NotIconSize.sm,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: NotSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      pair.note.title.isEmpty
+                          ? AppStrings.untitledNote
+                          : pair.note.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyMedium,
+                    ),
+                  ),
+                  if (!isReadOnly)
+                    NotButton(
+                      variant: NotButtonVariant.icon,
+                      icon: LucideIcons.unlink,
+                      semanticLabel: AppStrings.unlink,
+                      onPressed: () => ref
+                          .read(notesControllerProvider.notifier)
+                          .unlinkTaskAndNote(pair.link.id),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: NotSpacing.xs),
+          ],
       ],
     );
   }

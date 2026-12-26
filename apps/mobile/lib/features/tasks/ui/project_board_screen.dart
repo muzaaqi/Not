@@ -2,13 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/router/app_routes.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../notes/data/note_model.dart';
+import '../../notes/providers/notes_providers.dart';
+import '../../notes/ui/create_note_sheet.dart';
+import '../../notes/ui/note_actions_sheet.dart';
+import '../../notes/ui/note_card.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../../projects/ui/project_actions_sheet.dart';
@@ -30,7 +37,10 @@ class ProjectBoardScreen extends ConsumerStatefulWidget {
 }
 
 class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
+  final TextEditingController _notesSearchController = TextEditingController();
+  ProjectSection _section = ProjectSection.board;
   TaskStatus _selectedStatus = TaskStatus.todo;
+  String _notesQuery = '';
   final Set<String> _advancingTaskIds = <String>{};
 
   @override
@@ -41,7 +51,16 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
         return;
       }
       ref.read(activeBoardStatusProvider.notifier).setStatus(_selectedStatus);
+      ref
+          .read(activeProjectSectionProvider.notifier)
+          .setSection(ProjectSection.board);
     });
+  }
+
+  @override
+  void dispose() {
+    _notesSearchController.dispose();
+    super.dispose();
   }
 
   String _statusLabel(TaskStatus status) {
@@ -203,6 +222,127 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
     final currentProject = project;
     final isReadOnly = currentProject.archivedAt != null;
 
+    Widget buildNotesSection() {
+      final notesAsync = ref.watch(projectNotesProvider(widget.projectId));
+      final noteLinkCounts =
+          ref.watch(allNoteLinkCountsProvider).value ?? const <String, int>{};
+
+      return notesAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => NotEmptyState(
+          icon: LucideIcons.circleAlert,
+          mediaVariant: NotEmptyMediaVariant.icon,
+          title: AppStrings.errorUnknown,
+          description: AppStrings.errorLoadNotes,
+          actionLabel: AppStrings.retry,
+          onAction: () =>
+              ref.invalidate(projectNotesProvider(widget.projectId)),
+        ),
+        data: (notes) {
+          if (notes.isEmpty) {
+            return NotEmptyState(
+              icon: LucideIcons.notebookPen,
+              mediaVariant: NotEmptyMediaVariant.icon,
+              title: AppStrings.emptyNotesTitle,
+              description: AppStrings.emptyNotesBody,
+              actionLabel: isReadOnly ? null : AppStrings.createNote,
+              onAction: isReadOnly
+                  ? null
+                  : () => showCreateNoteSheet(
+                      context,
+                      initialProjectId: widget.projectId,
+                    ),
+            );
+          }
+
+          final normalizedQuery = _notesQuery.trim().toLowerCase();
+          final filtered = normalizedQuery.isEmpty
+              ? notes
+              : notes
+                    .where(
+                      (note) =>
+                          note.title.toLowerCase().contains(normalizedQuery) ||
+                          note.bodyPreview.toLowerCase().contains(
+                            normalizedQuery,
+                          ),
+                    )
+                    .toList();
+
+          return RefreshIndicator(
+            onRefresh: () => ref.read(syncEngineProvider).syncNow(),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NotSpacing.lg,
+                      0,
+                      NotSpacing.lg,
+                      NotSpacing.md,
+                    ),
+                    child: NotSearchBar(
+                      controller: _notesSearchController,
+                      onChanged: (value) {
+                        setState(() => _notesQuery = value);
+                      },
+                      onClear: () {
+                        setState(() => _notesQuery = '');
+                      },
+                    ),
+                  ),
+                ),
+                if (filtered.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: NotEmptyState(
+                      icon: LucideIcons.searchX,
+                      mediaVariant: NotEmptyMediaVariant.icon,
+                      title: AppStrings.noMatchingNotesTitle,
+                      description: AppStrings.noMatchingNotesBody,
+                      actionLabel: AppStrings.clearFilters,
+                      onAction: () {
+                        _notesSearchController.clear();
+                        setState(() => _notesQuery = '');
+                      },
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NotSpacing.lg,
+                      0,
+                      NotSpacing.lg,
+                      NotSpacing.xl,
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: NotSpacing.md),
+                      itemBuilder: (context, index) {
+                        final note = filtered[index];
+                        return NoteCard(
+                          note: note,
+                          linkedTasksCount: noteLinkCounts[note.id] ?? 0,
+                          onTap: () => GoRouter.maybeOf(context)?.push(
+                            AppRoutes.noteDetail(note.id),
+                          ),
+                          onLongPress: () => showNoteActionsSheet(
+                            context,
+                            note: note,
+                            isReadOnly: isReadOnly,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -220,7 +360,42 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
           ),
         ],
       ),
-      body: tasksAsync.when(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              NotSpacing.lg,
+              NotSpacing.xs,
+              NotSpacing.lg,
+              NotSpacing.sm,
+            ),
+            child: NotSegmentedControl<ProjectSection>(
+              selected: _section,
+              onChanged: (section) {
+                setState(() => _section = section);
+                ref
+                    .read(activeProjectSectionProvider.notifier)
+                    .setSection(section);
+              },
+              segments: const [
+                NotSegment<ProjectSection>(
+                  value: ProjectSection.board,
+                  label: AppStrings.tabBoard,
+                  icon: LucideIcons.kanban,
+                ),
+                NotSegment<ProjectSection>(
+                  value: ProjectSection.notes,
+                  label: AppStrings.tabNotes,
+                  icon: LucideIcons.notebookPen,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _section == ProjectSection.notes
+                ? buildNotesSection()
+                : tasksAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => NotEmptyState(
           icon: LucideIcons.circleAlert,
@@ -452,6 +627,9 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
             ],
           );
         },
+      ),
+          ),
+        ],
       ),
       backgroundColor: scheme.surface,
     );

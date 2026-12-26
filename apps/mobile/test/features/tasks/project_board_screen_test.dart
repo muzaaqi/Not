@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:not_mobile/core/strings/app_strings.dart';
 import 'package:not_mobile/core/theme/theme.dart';
+import 'package:not_mobile/features/notes/data/note_model.dart';
+import 'package:not_mobile/features/notes/providers/notes_providers.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
@@ -90,6 +92,7 @@ Widget _wrapBoard({
   required List<Project> projects,
   required List<Task> tasks,
   Map<String, int> linkCounts = const {},
+  List<NoteSummary> notes = const [],
   ThemeData? theme,
   double textScale = 1.0,
 }) {
@@ -98,6 +101,10 @@ Widget _wrapBoard({
       tasksControllerProvider.overrideWith(() => _FakeTasksController(log)),
       projectsStreamProvider(includeArchived: true)
           .overrideWith((ref) => Stream.value(projects)),
+      projectNotesProvider('proj_1')
+          .overrideWith((ref) => Stream.value(notes)),
+      allNoteLinkCountsProvider
+          .overrideWith((ref) => Stream.value(const <String, int>{})),
       projectTasksProvider('proj_1').overrideWith((ref) => Stream.value(tasks)),
       projectTaskLinkCountsProvider('proj_1')
           .overrideWith((ref) => Stream.value(linkCounts)),
@@ -319,4 +326,40 @@ void main() {
       handle.dispose();
     }
   });
+
+  testWidgets(
+    'switches to Notes tab and renders project notes with search and empty state',
+    (tester) async {
+      final log = _BoardCallLog();
+      final now = DateTime.utc(2026, 12, 26, 10, 0);
+      final note = NoteSummary(
+        id: 'n1',
+        projectId: 'proj_1',
+        title: 'Sprint Plan',
+        bodyPreview: 'Milestone checklist',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await tester.pumpWidget(
+        _wrapBoard(
+          log: log,
+          projects: [_project()],
+          tasks: const [],
+          notes: [note],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppStrings.tabNotes));
+      await tester.pumpAndSettle();
+      expect(find.text('Sprint Plan'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Missing');
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.noMatchingNotesTitle), findsOneWidget);
+    },
+  );
 }
