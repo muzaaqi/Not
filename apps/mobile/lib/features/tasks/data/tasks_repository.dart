@@ -28,6 +28,10 @@ class TasksRepository {
         .map((rows) => rows.map(_toDomain).toList());
   }
 
+  Stream<Map<String, int>> watchTaskLinkCounts(String projectId) {
+    return database.watchTaskLinkCounts(projectId);
+  }
+
   Stream<List<ActiveTask>> watchActiveTasks() {
     return database.watchActiveTasks().map(
       (rows) => rows

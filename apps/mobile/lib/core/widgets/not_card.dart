@@ -61,7 +61,7 @@ class NotCard extends StatelessWidget {
       ),
     );
 
-    if (semanticLabel == null && !hasInteraction) {
+    if (semanticLabel == null) {
       return material;
     }
 

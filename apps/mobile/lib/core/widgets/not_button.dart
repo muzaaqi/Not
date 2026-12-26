@@ -191,6 +191,7 @@ class NotButton extends StatelessWidget {
     final effectiveLabel = semanticLabel ?? label;
 
     return Semantics(
+      container: true,
       button: true,
       enabled: _isInteractive,
       label: effectiveLabel,

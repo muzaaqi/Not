@@ -293,7 +293,7 @@ class _ProjectCard extends StatelessWidget {
     return NotCard(
       size: NotCardSize.sm,
       onTap: () {
-        GoRouter.maybeOf(context)?.push(AppRoutes.projectBoard(project.id));
+        GoRouter.maybeOf(context)?.go(AppRoutes.projectBoard(project.id));
       },
       onLongPress: () => showProjectActionsSheet(context, project: project),
       child: Column(

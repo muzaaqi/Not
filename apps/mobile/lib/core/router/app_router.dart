@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,8 +8,13 @@ import '../../features/auth/data/auth_models.dart';
 import '../../features/auth/providers/auth_controller.dart';
 import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
+import '../../features/projects/data/project_model.dart';
+import '../../features/projects/providers/projects_providers.dart';
 import '../../features/projects/ui/project_form_sheet.dart';
 import '../../features/projects/ui/projects_screen.dart';
+import '../../features/tasks/providers/board_ui_providers.dart';
+import '../../features/tasks/ui/add_task_sheet.dart';
+import '../../features/tasks/ui/project_board_screen.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../strings/app_strings.dart';
 import '../widgets/widgets.dart';
@@ -82,15 +88,33 @@ GoRouter appRouter(Ref ref) {
                   AppStrings.createProject,
                   () => showCreateProjectSheet(context),
                 )
+              : projectId != null
+              ? (
+                  AppStrings.addTask,
+                  () {
+                    final projects =
+                        ProviderScope.containerOf(context)
+                            .read(projectsStreamProvider(includeArchived: true))
+                            .value ??
+                        const <Project>[];
+                    final isArchived = projects.any(
+                      (project) =>
+                          project.id == projectId && project.archivedAt != null,
+                    );
+                    if (isArchived) {
+                      showQuickCaptureSheet(context);
+                      return;
+                    }
+                    showAddTaskSheet(
+                      context,
+                      projectId: projectId,
+                      initialStatus: ref.read(activeBoardStatusProvider),
+                    );
+                  },
+                )
               : isActiveTab
               ? (AppStrings.addTask, () => showQuickCaptureSheet(context))
-              : (
-                  AppStrings.quickCapture,
-                  () => showQuickCaptureSheet(
-                    context,
-                    initialProjectId: projectId,
-                  ),
-                );
+              : (AppStrings.quickCapture, () => showQuickCaptureSheet(context));
 
           return AppShell(
             navigationShell: navigationShell,
@@ -108,16 +132,8 @@ GoRouter appRouter(Ref ref) {
                   GoRoute(
                     path: ':projectId',
                     builder: (context, state) {
-                      return Scaffold(
-                        appBar: AppBar(
-                          title: const Text(AppStrings.navProjects),
-                        ),
-                        body: const NotEmptyState(
-                          icon: LucideIcons.kanban,
-                          mediaVariant: NotEmptyMediaVariant.icon,
-                          title: AppStrings.emptyTasksTitle,
-                          description: AppStrings.boardComingSoon,
-                        ),
+                      return ProjectBoardScreen(
+                        projectId: state.pathParameters['projectId']!,
                       );
                     },
                   ),

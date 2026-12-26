@@ -19,12 +19,14 @@ class NotSegmentedControl<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.variant = NotSegmentedVariant.pill,
+    this.enabled = true,
   });
 
   final List<NotSegment<T>> segments;
   final T selected;
   final ValueChanged<T> onChanged;
   final NotSegmentedVariant variant;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,7 @@ class NotSegmentedControl<T> extends StatelessWidget {
             child: _SegmentItem<T>(
               segment: segment,
               isSelected: segment.value == selected,
+              enabled: enabled,
               onChanged: onChanged,
               variant: variant,
               scheme: scheme,
@@ -79,6 +82,7 @@ class _SegmentItem<T> extends StatelessWidget {
   const _SegmentItem({
     required this.segment,
     required this.isSelected,
+    required this.enabled,
     required this.onChanged,
     required this.variant,
     required this.scheme,
@@ -88,6 +92,7 @@ class _SegmentItem<T> extends StatelessWidget {
 
   final NotSegment<T> segment;
   final bool isSelected;
+  final bool enabled;
   final ValueChanged<T> onChanged;
   final NotSegmentedVariant variant;
   final ColorScheme scheme;
@@ -96,7 +101,9 @@ class _SegmentItem<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = isSelected ? scheme.onSurface : scheme.onSurfaceVariant;
+    final foreground = !enabled
+        ? scheme.onSurfaceVariant.withValues(alpha: 0.6)
+        : (isSelected ? scheme.onSurface : scheme.onSurfaceVariant);
     final isLine = variant == NotSegmentedVariant.line;
     final targetColor = isLine
         ? Colors.transparent
@@ -108,7 +115,7 @@ class _SegmentItem<T> extends StatelessWidget {
     final borderRadius = BorderRadius.circular(isLine ? 0 : NotRadius.full);
 
     final content = InkWell(
-      onTap: () => onChanged(segment.value),
+      onTap: enabled ? () => onChanged(segment.value) : null,
       borderRadius: borderRadius,
       focusColor: scheme.primary.withValues(alpha: 0.12),
       child: ConstrainedBox(
@@ -144,6 +151,7 @@ class _SegmentItem<T> extends StatelessWidget {
 
     return Semantics(
       button: true,
+      enabled: enabled,
       selected: isSelected,
       label: segment.label,
       excludeSemantics: true,

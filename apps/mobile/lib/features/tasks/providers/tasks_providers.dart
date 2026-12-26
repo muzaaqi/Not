@@ -32,6 +32,11 @@ Stream<List<ActiveTask>> activeTasks(Ref ref) {
 }
 
 @riverpod
+Stream<Map<String, int>> projectTaskLinkCounts(Ref ref, String projectId) {
+  return ref.watch(tasksRepositoryProvider).watchTaskLinkCounts(projectId);
+}
+
+@Riverpod(keepAlive: true)
 class TasksController extends _$TasksController {
   @override
   FutureOr<void> build() {}
@@ -56,6 +61,22 @@ class TasksController extends _$TasksController {
 
   Future<void> advanceStatus(String taskId) {
     return ref.read(tasksRepositoryProvider).advanceStatus(taskId);
+  }
+
+  Future<void> reorderTasks({
+    required String projectId,
+    required TaskStatus status,
+    String? parentId,
+    required List<Task> orderedTasks,
+  }) {
+    return ref
+        .read(tasksRepositoryProvider)
+        .reorderTasks(
+          projectId: projectId,
+          status: status,
+          parentId: parentId,
+          orderedTasks: orderedTasks,
+        );
   }
 
   Future<void> updateTask({
