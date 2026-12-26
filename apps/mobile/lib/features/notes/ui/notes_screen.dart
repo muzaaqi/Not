@@ -47,7 +47,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       final matchesFilter = switch (_filter) {
         _NoteFilter.all => true,
         _NoteFilter.pinned => note.pinnedAt != null,
-        _NoteFilter.diagrams => note.bodyPreview.contains('```mermaid'),
+        _NoteFilter.diagrams =>
+          note.hasDiagram || note.bodyPreview.contains('```mermaid'),
         _NoteFilter.agent => note.createdBy == 'agent',
       };
       if (!matchesFilter) {
@@ -144,13 +145,24 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             ),
             data: (allNotes) {
               if (allNotes.isEmpty) {
-                return NotEmptyState(
-                  icon: LucideIcons.notebookPen,
-                  mediaVariant: NotEmptyMediaVariant.icon,
-                  title: AppStrings.emptyNotesTitle,
-                  description: AppStrings.emptyNotesBody,
-                  actionLabel: AppStrings.createNote,
-                  onAction: () => showCreateNoteSheet(context),
+                return RefreshIndicator(
+                  onRefresh: () => ref.read(syncEngineProvider).syncNow(),
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: NotEmptyState(
+                          icon: LucideIcons.notebookPen,
+                          mediaVariant: NotEmptyMediaVariant.icon,
+                          title: AppStrings.emptyNotesTitle,
+                          description: AppStrings.emptyNotesBody,
+                          actionLabel: AppStrings.createNote,
+                          onAction: () => showCreateNoteSheet(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               }
 
@@ -256,8 +268,12 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                               pinned: note.pinnedAt == null,
                                             );
                                       case NoteSwipeAction.move:
-                                      case NoteSwipeAction.delete:
                                         showNoteActionsSheet(
+                                          context,
+                                          note: note,
+                                        );
+                                      case NoteSwipeAction.delete:
+                                        confirmAndDeleteNote(
                                           context,
                                           note: note,
                                         );

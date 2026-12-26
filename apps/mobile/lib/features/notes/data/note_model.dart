@@ -16,6 +16,7 @@ sealed class NoteSummary with _$NoteSummary {
     required DateTime createdAt,
     required DateTime updatedAt,
     @Default(false) bool hasPendingSync,
+    @Default(false) bool hasDiagram,
   }) = _NoteSummary;
 }
 

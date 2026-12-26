@@ -32,6 +32,58 @@ String _sanitizeFilename(String title) {
   return '$base.md';
 }
 
+Future<bool> confirmAndDeleteNote(
+  BuildContext context, {
+  required NoteSummary note,
+  VoidCallback? onDeleted,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final controller = container.read(notesControllerProvider.notifier);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    useRootNavigator: true,
+    builder: (dialogContext) {
+      return AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NotRadius.xl4),
+        ),
+        title: const Text(AppStrings.deleteNoteConfirmTitle),
+        content: const Text(AppStrings.deleteNoteConfirmBody),
+        actions: [
+          NotButton(
+            label: AppStrings.cancel,
+            variant: NotButtonVariant.outline,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          NotButton(
+            label: AppStrings.delete,
+            variant: NotButtonVariant.destructive,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      );
+    },
+  );
+  if (confirmed != true) {
+    return false;
+  }
+  await controller.deleteNote(note.id);
+  onDeleted?.call();
+  if (messenger != null && messenger.mounted) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: NotDuration.toast,
+          content: Text(AppStrings.noteDeleted),
+        ),
+      );
+  }
+  return true;
+}
+
 Future<void> showNoteActionsSheet(
   BuildContext context, {
   required NoteSummary note,
@@ -297,49 +349,11 @@ Future<void> showNoteActionsSheet(
               ),
               onTap: () async {
                 Navigator.of(sheetContext).pop();
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  useRootNavigator: true,
-                  builder: (dialogContext) {
-                    return AlertDialog(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(NotRadius.xl4),
-                      ),
-                      title: const Text(AppStrings.deleteNoteConfirmTitle),
-                      content: const Text(AppStrings.deleteNoteConfirmBody),
-                      actions: [
-                        NotButton(
-                          label: AppStrings.cancel,
-                          variant: NotButtonVariant.outline,
-                          onPressed: () =>
-                              Navigator.of(dialogContext).pop(false),
-                        ),
-                        NotButton(
-                          label: AppStrings.delete,
-                          variant: NotButtonVariant.destructive,
-                          onPressed: () =>
-                              Navigator.of(dialogContext).pop(true),
-                        ),
-                      ],
-                    );
-                  },
+                await confirmAndDeleteNote(
+                  context,
+                  note: note,
+                  onDeleted: onDeleted,
                 );
-                if (confirmed != true) {
-                  return;
-                }
-                await controller.deleteNote(note.id);
-                onDeleted?.call();
-                if (messenger != null && messenger.mounted) {
-                  messenger
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        behavior: SnackBarBehavior.floating,
-                        duration: NotDuration.toast,
-                        content: Text(AppStrings.noteDeleted),
-                      ),
-                    );
-                }
               },
             ),
         ],

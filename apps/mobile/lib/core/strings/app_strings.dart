@@ -219,6 +219,11 @@ abstract final class AppStrings {
   static const String toolbarWikiLink = 'Wiki link';
   static const String tasksCountSingular = 'task';
   static const String tasksCountPlural = 'tasks';
+  static const String agentLabel = 'Agent';
+  static const String noteBodyHint = 'Write in Markdown...';
+  static const String noteTitleRequired = 'Enter a note title.';
+  static const String saveFailed = 'Could not save changes.';
+  static const String externalLinkCopied = 'Link copied';
 
   static const List<String> allValues = [
     appName,
@@ -408,5 +413,10 @@ abstract final class AppStrings {
     toolbarWikiLink,
     tasksCountSingular,
     tasksCountPlural,
+    agentLabel,
+    noteBodyHint,
+    noteTitleRequired,
+    saveFailed,
+    externalLinkCopied,
   ];
 }

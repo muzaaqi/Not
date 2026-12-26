@@ -97,6 +97,17 @@ GoRouter appRouter(Ref ref) {
                 activeProjectSectionProvider,
               );
 
+              bool isArchivedProject(String id) {
+                final projects =
+                    shellRef
+                        .read(projectsStreamProvider(includeArchived: true))
+                        .value ??
+                    const <Project>[];
+                return projects.any(
+                  (project) => project.id == id && project.archivedAt != null,
+                );
+              }
+
               final (addLabel, onAdd) = isProjectsRoot
                   ? (
                       AppStrings.createProject,
@@ -107,21 +118,7 @@ GoRouter appRouter(Ref ref) {
                         ? (
                             AppStrings.createNote,
                             () {
-                              final projects =
-                                  shellRef
-                                      .read(
-                                        projectsStreamProvider(
-                                          includeArchived: true,
-                                        ),
-                                      )
-                                      .value ??
-                                  const <Project>[];
-                              final isArchived = projects.any(
-                                (project) =>
-                                    project.id == projectId &&
-                                    project.archivedAt != null,
-                              );
-                              if (isArchived) {
+                              if (isArchivedProject(projectId)) {
                                 showQuickCaptureSheet(consumerContext);
                                 return;
                               }
@@ -134,21 +131,7 @@ GoRouter appRouter(Ref ref) {
                         : (
                             AppStrings.addTask,
                             () {
-                              final projects =
-                                  shellRef
-                                      .read(
-                                        projectsStreamProvider(
-                                          includeArchived: true,
-                                        ),
-                                      )
-                                      .value ??
-                                  const <Project>[];
-                              final isArchived = projects.any(
-                                (project) =>
-                                    project.id == projectId &&
-                                    project.archivedAt != null,
-                              );
-                              if (isArchived) {
+                              if (isArchivedProject(projectId)) {
                                 showQuickCaptureSheet(consumerContext);
                                 return;
                               }

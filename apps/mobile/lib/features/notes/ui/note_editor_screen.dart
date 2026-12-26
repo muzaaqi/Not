@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -56,6 +57,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   bool _initializedFromNote = false;
   bool _isDirty = false;
   bool _isSaving = false;
+  bool _saveFailed = false;
   bool _isDeleted = false;
   bool _lastSeenBodyLoaded = false;
   int _lastSeenVersion = 0;
@@ -136,6 +138,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   void _scheduleSave() {
     _isDirty = true;
+    _saveFailed = false;
     setState(() {});
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 400), _commitSave);
@@ -161,6 +164,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
     _isDirty = false;
     _isSaving = true;
+    _saveFailed = false;
     if (mounted) {
       setState(() {});
     }
@@ -172,8 +176,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       );
       _lastSavedTitle = nextTitle;
       _lastSavedBody = nextBody;
+      _saveFailed = false;
     } on Object {
       _isDirty = true;
+      _saveFailed = true;
     } finally {
       _isSaving = false;
       if (mounted) {
@@ -227,7 +233,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
   }
 
-  void _handleWikiLinkTap(String target, List<NoteSummary> projectNotes) {
+  void _handleWikiLinkTap(
+    String target,
+    AsyncValue<List<NoteSummary>> projectNotesAsync,
+  ) {
+    if (projectNotesAsync.isLoading && !projectNotesAsync.hasValue) {
+      return;
+    }
+    final projectNotes = projectNotesAsync.value ?? const <NoteSummary>[];
     final normalized = target.trim().toLowerCase();
     NoteSummary? match;
     for (final candidate in projectNotes) {
@@ -516,25 +529,43 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           final projectTasks =
               ref.watch(projectTasksProvider(note.projectId)).value ??
               const <Task>[];
-          final projectNotes =
-              ref.watch(projectNotesProvider(note.projectId)).value ??
-              const <NoteSummary>[];
+          final projectNotesAsync = ref.watch(
+            projectNotesProvider(note.projectId),
+          );
+          final projectNotes = projectNotesAsync.value ?? const <NoteSummary>[];
           final links =
               ref.watch(noteLinksProvider(note.id)).value ??
               const <TaskNoteLink>[];
-          final statusText = _isSaving || _isDirty
-              ? AppStrings.savingLabel
-              : AppStrings.savedLabel;
+          final statusText = _saveFailed
+              ? AppStrings.saveFailed
+              : (_isSaving || _isDirty
+                    ? AppStrings.savingLabel
+                    : AppStrings.savedLabel);
 
           return Scaffold(
             appBar: AppBar(
-              title: Text(
-                isReadOnly ? AppStrings.archivedLabel : statusText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.labelLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      isReadOnly ? AppStrings.archivedLabel : statusText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelLarge?.copyWith(
+                        color: _saveFailed
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (_saveFailed && !isReadOnly)
+                    NotButton(
+                      label: AppStrings.retry,
+                      size: NotButtonSize.sm,
+                      variant: NotButtonVariant.link,
+                      onPressed: _commitSave,
+                    ),
+                ],
               ),
               actions: [
                 Center(
@@ -625,7 +656,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                 if (note.createdBy == 'agent')
                                   NotBadge(
                                     icon: LucideIcons.bot,
-                                    label: note.createdByLabel ?? 'Agent',
+                                    label:
+                                        note.createdByLabel ??
+                                        AppStrings.agentLabel,
                                     variant: NotBadgeVariant.agent,
                                   ),
                               ],
@@ -635,7 +668,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                           NotMarkdownView(
                             markdown: _bodyController.text,
                             onWikiLinkTap: (target) =>
-                                _handleWikiLinkTap(target, projectNotes),
+                                _handleWikiLinkTap(target, projectNotesAsync),
+                            onExternalLinkTap: (url) {
+                              unawaited(
+                                Clipboard.setData(ClipboardData(text: url)),
+                              );
+                              ScaffoldMessenger.maybeOf(context)
+                                ?..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  const SnackBar(
+                                    behavior: SnackBarBehavior.floating,
+                                    duration: NotDuration.toast,
+                                    content: Text(
+                                      AppStrings.externalLinkCopied,
+                                    ),
+                                  ),
+                                );
+                            },
                           ),
                           const SizedBox(height: NotSpacing.xl),
                           _buildLinkedTasksSection(
@@ -674,7 +723,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                     onChanged: (_) => _scheduleSave(),
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
-                                      hintText: 'Write in Markdown...',
+                                      hintText: AppStrings.noteBodyHint,
                                     ),
                                   ),
                                 ),

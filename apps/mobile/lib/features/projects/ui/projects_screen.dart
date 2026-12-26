@@ -366,7 +366,42 @@ class _ProjectCard extends ConsumerWidget {
             );
         }
       case ProjectSwipeAction.delete:
-        await showProjectActionsSheet(context, project: project);
+        final confirmed = await showDialog<bool>(
+          context: context,
+          useRootNavigator: true,
+          builder: (dialogContext) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(NotRadius.xl4),
+              ),
+              title: const Text(AppStrings.deleteProjectConfirmTitle),
+              content: const Text(AppStrings.deleteProjectConfirmBody),
+              actions: [
+                NotButton(
+                  label: AppStrings.cancel,
+                  variant: NotButtonVariant.outline,
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                ),
+                NotButton(
+                  label: AppStrings.delete,
+                  variant: NotButtonVariant.destructive,
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                ),
+              ],
+            );
+          },
+        );
+        if (confirmed != true) {
+          return;
+        }
+        await controller.deleteProject(project.id);
+        if (messenger != null && messenger.mounted) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text(AppStrings.projectDeleted)),
+            );
+        }
       case ProjectSwipeAction.none:
         return;
     }

@@ -455,8 +455,11 @@ void main() {
         updatedAt: now,
       );
 
+      final mockSync = _MockSyncEngine();
+      when(() => mockSync.entityRemaps).thenAnswer((_) => const Stream.empty());
       final container = ProviderContainer(
         overrides: [
+          syncEngineProvider.overrideWithValue(mockSync),
           notesControllerProvider.overrideWith(() => _FakeNotesController(log)),
           noteDetailProvider('n1')
               .overrideWith((ref) => streamController.stream),

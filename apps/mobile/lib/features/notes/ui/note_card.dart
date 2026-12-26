@@ -138,7 +138,8 @@ class NoteCard extends StatelessWidget {
     final textTheme = context.textTheme;
     final preview = stripMarkdownPreview(note.bodyPreview);
     final hasPreview = preview.isNotEmpty;
-    final hasDiagram = note.bodyPreview.contains('```mermaid');
+    final hasDiagram =
+        note.hasDiagram || note.bodyPreview.contains('```mermaid');
     final hasBadges =
         projectName != null ||
         note.pinnedAt != null ||
@@ -211,7 +212,7 @@ class NoteCard extends StatelessWidget {
                       if (note.createdBy == 'agent')
                         NotBadge(
                           icon: LucideIcons.bot,
-                          label: note.createdByLabel ?? 'Agent',
+                          label: note.createdByLabel ?? AppStrings.agentLabel,
                           variant: NotBadgeVariant.agent,
                         ),
                     ],

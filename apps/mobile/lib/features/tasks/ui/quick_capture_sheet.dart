@@ -81,7 +81,11 @@ class _QuickCaptureSheetBodyState
     }
     final trimmed = _titleController.text.trim();
     if (trimmed.isEmpty) {
-      setState(() => _errorText = AppStrings.taskTitleRequired);
+      setState(
+        () => _errorText = _type == _QuickCaptureType.note
+            ? AppStrings.noteTitleRequired
+            : AppStrings.taskTitleRequired,
+      );
       return;
     }
     if (targetProjectId == null) {

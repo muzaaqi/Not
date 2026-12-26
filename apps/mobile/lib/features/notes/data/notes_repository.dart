@@ -543,6 +543,7 @@ class NotesRepository {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       hasPendingSync: row.syncState != SyncState.synced.name,
+      hasDiagram: (row.bodyMarkdown ?? row.bodyPreview).contains('```mermaid'),
     );
   }
 

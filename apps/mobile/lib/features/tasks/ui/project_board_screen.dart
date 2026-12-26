@@ -339,12 +339,13 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                                           pinned: note.pinnedAt == null,
                                         );
                                   case NoteSwipeAction.move:
-                                  case NoteSwipeAction.delete:
                                     showNoteActionsSheet(
                                       context,
                                       note: note,
                                       isReadOnly: isReadOnly,
                                     );
+                                  case NoteSwipeAction.delete:
+                                    confirmAndDeleteNote(context, note: note);
                                   case NoteSwipeAction.none:
                                     return;
                                 }
