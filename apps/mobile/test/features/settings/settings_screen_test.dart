@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:not_mobile/core/api/api_error.dart';
@@ -247,20 +248,24 @@ void main() {
         keys.removeWhere((item) => item.id == 'key_1');
       });
 
-      String? clipboardText;
+      const sensitiveChannel = MethodChannel(
+        'id.my.muzone.not_mobile/sensitive_clipboard',
+      );
+      String? copiedText;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
+        sensitiveChannel,
         (call) async {
-          if (call.method == 'Clipboard.setData') {
+          if (call.method == 'copySensitive') {
             final args = call.arguments as Map<Object?, Object?>;
-            clipboardText = args['text'] as String?;
+            copiedText = args['text'] as String?;
+            return true;
           }
-          return null;
+          return false;
         },
       );
       addTearDown(
         () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
+          sensitiveChannel,
           null,
         ),
       );
@@ -292,8 +297,16 @@ void main() {
       expect(find.text(AppStrings.apiKeyCreatedWarning), findsOneWidget);
 
       await tester.tap(find.text(AppStrings.copyApiKey));
-      await tester.pump();
-      expect(clipboardText, 'not_xyz999_one_time_secret');
+      await tester.pumpAndSettle();
+      expect(copiedText, 'not_xyz999_one_time_secret');
+      expect(find.text(AppStrings.apiKeyCopied), findsOneWidget);
+      final popScope = tester.widget<PopScope<dynamic>>(
+        find.ancestor(
+          of: find.byType(AlertDialog),
+          matching: find.byType(PopScope<dynamic>),
+        ),
+      );
+      expect(popScope.canPop, isFalse);
 
       await tester.tap(find.text(AppStrings.doneLabel));
       await tester.pumpAndSettle();
@@ -337,6 +350,7 @@ void main() {
       await tester.ensureVisible(find.text(AppStrings.retry));
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.errorLoadApiKeys), findsOneWidget);
+      expect(find.byIcon(LucideIcons.wifiOff), findsOneWidget);
 
       await tester.tap(find.text(AppStrings.retry));
       await tester.pumpAndSettle();
@@ -344,10 +358,78 @@ void main() {
     },
   );
 
+  testWidgets('uses circleAlert icon for non-network API key errors', (
+    tester,
+  ) async {
+    final auth = _FakeAuthController(const AuthState.authenticated(testUser));
+    final repo = _MockApiKeysRepository();
+    when(() => repo.listKeys())
+        .thenAnswer((_) async => throw const ServerError('Server unavailable'));
+
+    await tester.pumpWidget(
+      wrapSettings(authController: auth, apiKeysRepo: repo),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text(AppStrings.retry), 200);
+    expect(find.byIcon(LucideIcons.circleAlert), findsOneWidget);
+    expect(find.byIcon(LucideIcons.wifiOff), findsNothing);
+    expect(find.text('Server unavailable'), findsOneWidget);
+  });
+
   for (final (label, theme) in [
     ('Light', NotTheme.light()),
     ('Dark', NotTheme.dark()),
   ]) {
+    testWidgets(
+      'renders empty and error API keys cleanly at 360x800 in $label at 1.3x scale',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final auth = _FakeAuthController(
+          const AuthState.authenticated(testUser),
+        );
+        final emptyRepo = _MockApiKeysRepository();
+        when(() => emptyRepo.listKeys()).thenAnswer((_) async => const []);
+
+        await tester.pumpWidget(
+          wrapSettings(
+            authController: auth,
+            apiKeysRepo: emptyRepo,
+            theme: theme,
+            viewport: const Size(360, 800),
+            textScale: 1.3,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text(AppStrings.emptyApiKeysTitle),
+          200,
+        );
+        expect(tester.takeException(), isNull);
+
+        final errorRepo = _MockApiKeysRepository();
+        when(() => errorRepo.listKeys()).thenAnswer(
+          (_) async => throw const NetworkError(AppStrings.errorNetwork),
+        );
+        await tester.pumpWidget(
+          wrapSettings(
+            authController: auth,
+            apiKeysRepo: errorRepo,
+            theme: theme,
+            viewport: const Size(360, 800),
+            textScale: 1.3,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.text(AppStrings.retry), 200);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets(
       'renders cleanly without overflow at 360x800 in $label at 1.3x scale',
       (tester) async {

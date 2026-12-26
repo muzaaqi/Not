@@ -80,7 +80,7 @@ class SettingsScreen extends ConsumerWidget {
         );
       },
     );
-    if (confirmed != true) {
+    if (confirmed != true || !context.mounted) {
       return;
     }
     await ref.read(authControllerProvider.notifier).signOut();
@@ -370,11 +370,10 @@ class SettingsScreen extends ConsumerWidget {
                     labelOf: _projectSwipeLabel,
                     iconOf: _projectSwipeIcon,
                     onSelected: (action) {
+                      final current = ref.read(projectSwipeActionsProvider);
                       ref
                           .read(projectSwipeActionsProvider.notifier)
-                          .updateConfig(
-                            projectSwipe.copyWith(swipeRight: action),
-                          );
+                          .updateConfig(current.copyWith(swipeRight: action));
                     },
                   ),
                 ),
@@ -390,11 +389,10 @@ class SettingsScreen extends ConsumerWidget {
                     labelOf: _projectSwipeLabel,
                     iconOf: _projectSwipeIcon,
                     onSelected: (action) {
+                      final current = ref.read(projectSwipeActionsProvider);
                       ref
                           .read(projectSwipeActionsProvider.notifier)
-                          .updateConfig(
-                            projectSwipe.copyWith(swipeLeft: action),
-                          );
+                          .updateConfig(current.copyWith(swipeLeft: action));
                     },
                   ),
                 ),
@@ -410,9 +408,10 @@ class SettingsScreen extends ConsumerWidget {
                     labelOf: _noteSwipeLabel,
                     iconOf: _noteSwipeIcon,
                     onSelected: (action) {
+                      final current = ref.read(noteSwipeActionsProvider);
                       ref
                           .read(noteSwipeActionsProvider.notifier)
-                          .updateConfig(noteSwipe.copyWith(swipeRight: action));
+                          .updateConfig(current.copyWith(swipeRight: action));
                     },
                   ),
                 ),
@@ -428,9 +427,10 @@ class SettingsScreen extends ConsumerWidget {
                     labelOf: _noteSwipeLabel,
                     iconOf: _noteSwipeIcon,
                     onSelected: (action) {
+                      final current = ref.read(noteSwipeActionsProvider);
                       ref
                           .read(noteSwipeActionsProvider.notifier)
-                          .updateConfig(noteSwipe.copyWith(swipeLeft: action));
+                          .updateConfig(current.copyWith(swipeLeft: action));
                     },
                   ),
                 ),
@@ -453,21 +453,21 @@ class SettingsScreen extends ConsumerWidget {
                     padding: EdgeInsets.symmetric(vertical: NotSpacing.lg),
                     child: Center(child: CircularProgressIndicator()),
                   ),
-                  error: (error, _) => NotEmptyState(
-                    icon: LucideIcons.wifiOff,
-                    mediaVariant: NotEmptyMediaVariant.icon,
+                  error: (error, _) => _ApiKeysStateBlock(
+                    icon: error is NetworkError
+                        ? LucideIcons.wifiOff
+                        : LucideIcons.circleAlert,
                     title: AppStrings.errorLoadApiKeys,
                     description: error is ApiError
                         ? error.message
-                        : AppStrings.errorNetwork,
+                        : AppStrings.errorUnknown,
                     actionLabel: AppStrings.retry,
                     onAction: () => ref.invalidate(apiKeysProvider),
                   ),
                   data: (keys) {
                     if (keys.isEmpty) {
-                      return const NotEmptyState(
+                      return const _ApiKeysStateBlock(
                         icon: LucideIcons.keyRound,
-                        mediaVariant: NotEmptyMediaVariant.icon,
                         title: AppStrings.emptyApiKeysTitle,
                         description: AppStrings.emptyApiKeysBody,
                       );
@@ -620,7 +620,7 @@ class _ApiKeyRow extends StatelessWidget {
                 '${apiKey.start}...',
                 style: textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
-                  fontFamily: 'monospace',
+                  fontFamily: NotTypography.monoFamily,
                 ),
               ),
               const SizedBox(height: NotSpacing.xxs),
@@ -743,25 +743,103 @@ class _CreateApiKeySheetBodyState
   }
 }
 
-class _OneTimeApiKeyDialog extends StatelessWidget {
+class _ApiKeysStateBlock extends StatelessWidget {
+  const _ApiKeysStateBlock({
+    required this.icon,
+    required this.title,
+    required this.description,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: NotSpacing.sm,
+        vertical: NotSpacing.md,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: NotSizes.emptyMediaSize,
+            height: NotSizes.emptyMediaSize,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(NotRadius.xl),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: NotIconSize.lg, color: scheme.onSurface),
+          ),
+          const SizedBox(height: NotSpacing.md),
+          Text(title, textAlign: TextAlign.center, style: textTheme.titleSmall),
+          const SizedBox(height: NotSpacing.xs),
+          Text(
+            description,
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: NotSpacing.md),
+            NotButton(
+              label: actionLabel,
+              variant: NotButtonVariant.outline,
+              onPressed: onAction,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OneTimeApiKeyDialog extends StatefulWidget {
   const _OneTimeApiKeyDialog({required this.created});
 
   final CreatedApiKey created;
 
-  Future<void> _copy(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: created.rawKey));
-    if (!context.mounted) {
+  @override
+  State<_OneTimeApiKeyDialog> createState() => _OneTimeApiKeyDialogState();
+}
+
+class _OneTimeApiKeyDialogState extends State<_OneTimeApiKeyDialog> {
+  static const MethodChannel _sensitiveClipboardChannel = MethodChannel(
+    'id.my.muzone.not_mobile/sensitive_clipboard',
+  );
+
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    var copied = false;
+    try {
+      final handled = await _sensitiveClipboardChannel.invokeMethod<bool>(
+        'copySensitive',
+        {'text': widget.created.rawKey},
+      );
+      copied = handled == true;
+    } on MissingPluginException {
+      copied = false;
+    } on PlatformException {
+      copied = false;
+    }
+    if (!copied) {
+      await Clipboard.setData(ClipboardData(text: widget.created.rawKey));
+    }
+    if (!mounted) {
       return;
     }
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(AppStrings.apiKeyCopied),
-        ),
-      );
+    setState(() => _copied = true);
   }
 
   @override
@@ -770,69 +848,74 @@ class _OneTimeApiKeyDialog extends StatelessWidget {
     final textTheme = context.textTheme;
     final notColors = context.notColors;
 
-    return AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NotRadius.xl4),
-      ),
-      title: const Text(AppStrings.apiKeyCreatedTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(NotSpacing.md),
-              decoration: BoxDecoration(
-                color: notColors.warningSoft,
-                borderRadius: BorderRadius.circular(NotRadius.xl2),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    LucideIcons.triangleAlert,
-                    size: NotIconSize.md,
-                    color: notColors.warningSoftForeground,
-                  ),
-                  const SizedBox(width: NotSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      AppStrings.apiKeyCreatedWarning,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: notColors.warningSoftForeground,
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NotRadius.xl4),
+        ),
+        title: const Text(AppStrings.apiKeyCreatedTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(NotSpacing.md),
+                decoration: BoxDecoration(
+                  color: notColors.warningSoft,
+                  borderRadius: BorderRadius.circular(NotRadius.xl2),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      LucideIcons.triangleAlert,
+                      size: NotIconSize.md,
+                      color: notColors.warningSoftForeground,
+                    ),
+                    const SizedBox(width: NotSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        AppStrings.apiKeyCreatedWarning,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: notColors.warningSoftForeground,
+                        ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: NotSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(NotSpacing.md),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(NotRadius.xl2),
+                ),
+                child: SelectableText(
+                  widget.created.rawKey,
+                  style: textTheme.bodySmall?.copyWith(
+                    fontFamily: NotTypography.monoFamily,
                   ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: NotSpacing.md),
-            Container(
-              padding: const EdgeInsets.all(NotSpacing.md),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(NotRadius.xl2),
-              ),
-              child: SelectableText(
-                created.rawKey,
-                style: textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
+        actions: [
+          NotButton(
+            label: _copied ? AppStrings.apiKeyCopied : AppStrings.copyApiKey,
+            icon: _copied ? LucideIcons.check : LucideIcons.copy,
+            onPressed: _copy,
+          ),
+          NotButton(
+            label: AppStrings.doneLabel,
+            variant: NotButtonVariant.outline,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
       ),
-      actions: [
-        NotButton(
-          label: AppStrings.copyApiKey,
-          icon: LucideIcons.copy,
-          onPressed: () => _copy(context),
-        ),
-        NotButton(
-          label: AppStrings.doneLabel,
-          variant: NotButtonVariant.outline,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ],
     );
   }
 }

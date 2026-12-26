@@ -128,10 +128,15 @@ flowchart LR
   }
 
   Future<void> _markSeeded(String storageKey) async {
-    try {
-      await _secureStorage.write(key: storageKey, value: 'true');
-    } on Object {
-      return;
+    for (var attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await _secureStorage.write(key: storageKey, value: 'true');
+        return;
+      } on Object {
+        if (attempt == 1) {
+          return;
+        }
+      }
     }
   }
 }

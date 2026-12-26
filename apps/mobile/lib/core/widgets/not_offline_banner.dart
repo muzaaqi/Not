@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,9 +157,9 @@ class NotSyncStatusBanner extends ConsumerWidget {
         onRetry: () {
           final engine = ref.read(syncEngineProvider);
           if (status.failedCount > 0) {
-            engine.retryFailed();
+            unawaited(engine.retryFailed());
           } else {
-            engine.syncNow();
+            unawaited(engine.syncNow());
           }
         },
       ),
