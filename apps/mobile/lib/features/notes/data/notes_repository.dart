@@ -45,6 +45,25 @@ class NotesRepository {
         .map((rows) => rows.map(_toLink).toList());
   }
 
+  Stream<NoteDetail?> watchNoteDetail(String noteId) {
+    return database.watchNoteById(noteId).map((row) {
+      if (row == null) {
+        return null;
+      }
+      return _toDetail(row, row.bodyMarkdown ?? row.bodyPreview);
+    });
+  }
+
+  Stream<List<TaskNoteLink>> watchNoteLinks(String noteId) {
+    return database
+        .watchLinksForNote(noteId)
+        .map((rows) => rows.map(_toLink).toList());
+  }
+
+  Stream<Map<String, int>> watchAllNoteLinkCounts() {
+    return database.watchAllNoteLinkCounts();
+  }
+
   Future<NoteDetail?> getNoteDetail(String noteId) async {
     final local = await database.getNoteById(noteId);
     if (local != null && local.bodyMarkdown != null) {

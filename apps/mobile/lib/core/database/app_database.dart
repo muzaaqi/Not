@@ -288,6 +288,12 @@ class AppDatabase extends _$AppDatabase {
     return query.watch();
   }
 
+  Stream<LocalNote?> watchNoteById(String id) {
+    return (select(localNotes)
+          ..where((table) => table.id.equals(id) & table.deletedAt.isNull()))
+        .watchSingleOrNull();
+  }
+
   Future<LocalNote?> getNoteById(String id) {
     return (select(localNotes)
           ..where((table) => table.id.equals(id) & table.deletedAt.isNull()))
@@ -326,6 +332,39 @@ class AppDatabase extends _$AppDatabase {
         syncState: Value(syncState.name),
       ),
     );
+  }
+
+  Stream<List<LocalTaskNoteLink>> watchLinksForNote(String noteId) {
+    return (select(localTaskNoteLinks)..where(
+          (table) => table.noteId.equals(noteId) & table.deletedAt.isNull(),
+        ))
+        .watch();
+  }
+
+  Stream<Map<String, int>> watchAllNoteLinkCounts() {
+    final query =
+        select(localTaskNoteLinks).join([
+          innerJoin(
+            localTasks,
+            localTasks.id.equalsExp(localTaskNoteLinks.taskId),
+          ),
+          innerJoin(
+            localNotes,
+            localNotes.id.equalsExp(localTaskNoteLinks.noteId),
+          ),
+        ])..where(
+          localTasks.deletedAt.isNull() &
+              localNotes.deletedAt.isNull() &
+              localTaskNoteLinks.deletedAt.isNull(),
+        );
+    return query.watch().map((rows) {
+      final counts = <String, int>{};
+      for (final row in rows) {
+        final link = row.readTable(localTaskNoteLinks);
+        counts[link.noteId] = (counts[link.noteId] ?? 0) + 1;
+      }
+      return counts;
+    });
   }
 
   Stream<List<LocalTaskNoteLink>> watchLinksForTask(String taskId) {

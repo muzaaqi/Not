@@ -38,9 +38,41 @@ Stream<List<TaskNoteLink>> taskLinks(Ref ref, String taskId) {
 }
 
 @riverpod
+Stream<NoteDetail?> noteDetail(Ref ref, String noteId) {
+  return ref.watch(notesRepositoryProvider).watchNoteDetail(noteId);
+}
+
+@riverpod
+Stream<List<TaskNoteLink>> noteLinks(Ref ref, String noteId) {
+  return ref.watch(notesRepositoryProvider).watchNoteLinks(noteId);
+}
+
+@riverpod
+Stream<Map<String, int>> allNoteLinkCounts(Ref ref) {
+  return ref.watch(notesRepositoryProvider).watchAllNoteLinkCounts();
+}
+
+@Riverpod(keepAlive: true)
 class NotesController extends _$NotesController {
   @override
   FutureOr<void> build() {}
+
+  Future<NoteDetail?> fetchNoteDetail(String noteId) {
+    return ref.read(notesRepositoryProvider).getNoteDetail(noteId);
+  }
+
+  Future<void> linkTaskAndNote({
+    required String taskId,
+    required String noteId,
+  }) {
+    return ref
+        .read(notesRepositoryProvider)
+        .linkTaskAndNote(taskId: taskId, noteId: noteId);
+  }
+
+  Future<void> unlinkTaskAndNote(String linkId) {
+    return ref.read(notesRepositoryProvider).unlinkTaskAndNote(linkId);
+  }
 
   Future<NoteDetail> createNote({
     required String projectId,

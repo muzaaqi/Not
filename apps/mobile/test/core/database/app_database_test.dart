@@ -605,4 +605,108 @@ void main() {
     final linkCounts = await database.watchAllTaskLinkCounts().first;
     expect(linkCounts, {'t1': 1, 't2': 1});
   });
+
+  test(
+    'watchNoteById, watchLinksForNote, and watchAllNoteLinkCounts reflect active notes and links',
+    () async {
+      final now = DateTime.utc(2026, 12, 26, 10, 0);
+      for (final id in ['p1', 'p2']) {
+        await database.upsertProject(
+          id: id,
+          name: 'Project $id',
+          isInbox: false,
+          createdBy: 'human',
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        );
+      }
+      await database.upsertTask(
+        id: 't1',
+        projectId: 'p1',
+        title: 'Task 1',
+        status: 'todo',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertTask(
+        id: 't2',
+        projectId: 'p2',
+        title: 'Task 2',
+        status: 'doing',
+        description: '',
+        position: 1024,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertNote(
+        id: 'n1',
+        projectId: 'p1',
+        title: 'Note 1',
+        bodyPreview: '# Hello',
+        bodyMarkdown: '# Hello\n\nFull content',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertNote(
+        id: 'n2',
+        projectId: 'p2',
+        title: 'Note 2',
+        bodyPreview: 'Preview 2',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertLink(
+        id: 'l1',
+        projectId: 'p1',
+        taskId: 't1',
+        noteId: 'n1',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertLink(
+        id: 'l2',
+        projectId: 'p2',
+        taskId: 't2',
+        noteId: 'n2',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await database.upsertLink(
+        id: 'l3',
+        projectId: 'p1',
+        taskId: 't1',
+        noteId: 'n1',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: now,
+      );
+
+      final watched = await database.watchNoteById('n1').first;
+      expect(watched?.id, 'n1');
+      expect(watched?.bodyMarkdown, '# Hello\n\nFull content');
+
+      final noteLinks = await database.watchLinksForNote('n1').first;
+      expect(noteLinks.map((link) => link.id).toList(), ['l1']);
+
+      final noteLinkCounts = await database.watchAllNoteLinkCounts().first;
+      expect(noteLinkCounts, {'n1': 1, 'n2': 1});
+    },
+  );
 }
