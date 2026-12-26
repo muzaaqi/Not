@@ -226,7 +226,10 @@ void main() {
 
       final fields = find.byType(TextField);
       await tester.enterText(fields.last, 'Third subtask');
-      await tester.tap(find.bySemanticsLabel(AppStrings.addSubtask));
+      await tester.pump();
+      final addSubtaskButton = find.bySemanticsLabel(AppStrings.addSubtask);
+      await tester.ensureVisible(addSubtaskButton);
+      await tester.tap(addSubtaskButton);
       await tester.pump();
 
       expect(log.creates, [

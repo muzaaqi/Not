@@ -33,6 +33,17 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
   TaskStatus _selectedStatus = TaskStatus.todo;
   final Set<String> _advancingTaskIds = <String>{};
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      ref.read(activeBoardStatusProvider.notifier).setStatus(_selectedStatus);
+    });
+  }
+
   String _statusLabel(TaskStatus status) {
     return switch (status) {
       TaskStatus.todo => AppStrings.statusTodo,

@@ -117,6 +117,7 @@ void main() {
       await tester.enterText(fields.at(0), 'Ship mobile board');
       await tester.enterText(fields.at(1), 'Include drag reorder');
       await tester.enterText(fields.at(2), 'Write widget tests');
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel(AppStrings.addSubtask));
       await tester.pump();
 

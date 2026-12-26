@@ -60,7 +60,13 @@ class _TaskActionsSheetBody extends ConsumerWidget {
     if (hostMessenger != null && hostMessenger!.mounted) {
       hostMessenger!
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: NotDuration.toast,
+            content: Text(message),
+          ),
+        );
     }
   }
 
@@ -273,7 +279,13 @@ class _MoveProjectPickerBody extends ConsumerWidget {
     if (hostMessenger != null && hostMessenger!.mounted) {
       hostMessenger!
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: NotDuration.toast,
+            content: Text(message),
+          ),
+        );
     }
   }
 

@@ -296,11 +296,17 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
               ),
             ),
             const SizedBox(width: NotSpacing.sm),
-            NotButton(
-              variant: NotButtonVariant.secondary,
-              icon: LucideIcons.plus,
-              semanticLabel: AppStrings.addSubtask,
-              onPressed: _addDraftSubtask,
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _subtaskController,
+              builder: (context, value, _) {
+                final hasText = value.text.trim().isNotEmpty;
+                return NotButton(
+                  variant: NotButtonVariant.secondary,
+                  icon: LucideIcons.plus,
+                  semanticLabel: AppStrings.addSubtask,
+                  onPressed: hasText ? _addDraftSubtask : null,
+                );
+              },
             ),
           ],
         ),

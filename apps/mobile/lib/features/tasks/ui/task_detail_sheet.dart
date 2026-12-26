@@ -12,6 +12,7 @@ import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../data/task_model.dart';
 import '../providers/tasks_providers.dart';
+import 'task_actions_sheet.dart';
 
 Future<void> showTaskDetailSheet(
   BuildContext context, {
@@ -400,18 +401,70 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (currentTask.createdBy == 'agent') ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: NotBadge(
-              label:
-                  currentTask.createdByLabel ??
-                  AppStrings.welcomePreviewMcpLabel,
-              icon: LucideIcons.bot,
-              variant: NotBadgeVariant.agent,
-            ),
+        if (currentTask.createdBy == 'agent' || !effectiveReadOnly) ...[
+          Row(
+            children: [
+              if (currentTask.createdBy == 'agent')
+                NotBadge(
+                  label:
+                      currentTask.createdByLabel ??
+                      AppStrings.welcomePreviewMcpLabel,
+                  icon: LucideIcons.bot,
+                  variant: NotBadgeVariant.agent,
+                )
+              else
+                const Spacer(),
+              if (currentTask.createdBy == 'agent') const Spacer(),
+              if (_isSaving)
+                Text(
+                  AppStrings.savingLabel,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                )
+              else if (_showSaved)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      LucideIcons.check,
+                      size: NotIconSize.xs,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: NotSpacing.xxs),
+                    Text(
+                      AppStrings.savedLabel,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              if (!effectiveReadOnly)
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.ellipsisVertical,
+                  semanticLabel: AppStrings.taskActionsLabel,
+                  onPressed: () {
+                    final navigator = Navigator.of(
+                      context,
+                      rootNavigator: true,
+                    );
+                    final hostContext = navigator.context;
+                    Navigator.of(context).pop();
+                    if (!hostContext.mounted) {
+                      return;
+                    }
+                    showTaskActionsSheet(
+                      hostContext,
+                      task: currentTask,
+                      isReadOnly: effectiveReadOnly,
+                    );
+                  },
+                ),
+            ],
           ),
-          const SizedBox(height: NotSpacing.md),
+          const SizedBox(height: NotSpacing.sm),
         ],
         if (effectiveReadOnly) ...[
           Text(
@@ -468,28 +521,6 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
           Text(
             _saveError!,
             style: textTheme.bodySmall?.copyWith(color: scheme.error),
-          ),
-        ] else if (_isSaving) ...[
-          const SizedBox(height: NotSpacing.xs),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              AppStrings.savingLabel,
-              style: textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ] else if (_showSaved) ...[
-          const SizedBox(height: NotSpacing.xs),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              AppStrings.savedLabel,
-              style: textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
           ),
         ],
         if (currentTask.parentId == null) ...[
@@ -626,13 +657,23 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
                   ),
                 ),
                 const SizedBox(width: NotSpacing.sm),
-                NotButton(
-                  variant: NotButtonVariant.secondary,
-                  icon: LucideIcons.plus,
-                  semanticLabel: AppStrings.addSubtask,
-                  isLoading: _isAddingSubtask,
-                  onPressed: () =>
-                      _addSubtask(currentTask, isReadOnly: effectiveReadOnly),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _subtaskController,
+                  builder: (context, value, _) {
+                    final hasText = value.text.trim().isNotEmpty;
+                    return NotButton(
+                      variant: NotButtonVariant.secondary,
+                      icon: LucideIcons.plus,
+                      semanticLabel: AppStrings.addSubtask,
+                      isLoading: _isAddingSubtask,
+                      onPressed: hasText
+                          ? () => _addSubtask(
+                              currentTask,
+                              isReadOnly: effectiveReadOnly,
+                            )
+                          : null,
+                    );
+                  },
                 ),
               ],
             ),
