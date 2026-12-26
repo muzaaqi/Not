@@ -2,9 +2,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/sync/sync_providers.dart';
+import '../../notes/providers/notes_providers.dart';
+import '../../tasks/providers/tasks_providers.dart';
 import '../data/project_model.dart';
 import '../data/project_task_counts.dart';
 import '../data/projects_repository.dart';
+import '../data/sample_project_seeder.dart';
 
 part 'projects_providers.g.dart';
 
@@ -13,6 +16,15 @@ ProjectsRepository projectsRepository(Ref ref) {
   return ProjectsRepository(
     database: ref.watch(appDatabaseProvider),
     syncEngine: ref.watch(syncEngineProvider),
+  );
+}
+
+@Riverpod(keepAlive: true)
+SampleProjectSeeder sampleProjectSeeder(Ref ref) {
+  return SampleProjectSeeder(
+    projectsRepository: ref.watch(projectsRepositoryProvider),
+    tasksRepository: ref.watch(tasksRepositoryProvider),
+    notesRepository: ref.watch(notesRepositoryProvider),
   );
 }
 

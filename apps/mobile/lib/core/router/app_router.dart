@@ -14,6 +14,7 @@ import '../../features/projects/data/project_model.dart';
 import '../../features/projects/providers/projects_providers.dart';
 import '../../features/projects/ui/project_form_sheet.dart';
 import '../../features/projects/ui/projects_screen.dart';
+import '../../features/settings/ui/settings_screen.dart';
 import '../../features/tasks/providers/board_ui_providers.dart';
 import '../../features/tasks/ui/active_tasks_screen.dart';
 import '../../features/tasks/ui/add_task_sheet.dart';
@@ -75,6 +76,10 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.welcome,
         builder: (context, state) => const WelcomeSignInScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settings,
+        builder: (context, state) => const SettingsScreen(),
       ),
       GoRoute(
         path: '${AppRoutes.notes}/:noteId',

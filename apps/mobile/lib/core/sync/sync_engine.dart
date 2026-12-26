@@ -37,6 +37,8 @@ class SyncEngine {
   Future<void>? _activeSync;
   int _sessionGeneration = 0;
 
+  SyncStatus get currentStatus => _currentStatus;
+
   Stream<({String entityType, String oldId, String newId})> get entityRemaps =>
       _entityRemapsController.stream;
 

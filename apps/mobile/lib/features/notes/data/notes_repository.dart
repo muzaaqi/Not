@@ -205,6 +205,7 @@ class NotesRepository {
     required String title,
     String bodyMarkdown = '',
     bool pinned = false,
+    bool triggerSync = true,
   }) async {
     final task = await database.getTaskById(taskId);
     if (task == null) {
@@ -265,7 +266,9 @@ class NotesRepository {
       );
     });
 
-    unawaited(syncEngine.syncNow());
+    if (triggerSync) {
+      unawaited(syncEngine.syncNow());
+    }
     return (
       note: NoteDetail(
         id: noteId,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,7 +74,7 @@ class NotOfflineBanner extends StatelessWidget {
             scheme.onErrorContainer,
             LucideIcons.circleAlert,
             status.lastError!,
-            false,
+            true,
           )
         : (
             notColors.primarySoft,
@@ -153,7 +155,12 @@ class NotSyncStatusBanner extends ConsumerWidget {
       data: (status) => NotOfflineBanner(
         status: status,
         onRetry: () {
-          ref.read(syncEngineProvider).retryFailed();
+          final engine = ref.read(syncEngineProvider);
+          if (status.failedCount > 0) {
+            unawaited(engine.retryFailed());
+          } else {
+            unawaited(engine.syncNow());
+          }
         },
       ),
       orElse: () => const SizedBox.shrink(),

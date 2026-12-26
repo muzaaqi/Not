@@ -31,7 +31,11 @@ class ProjectsRepository {
     return database.watchProjectTaskCounts();
   }
 
-  Future<Project> createProject({required String name, String? icon}) async {
+  Future<Project> createProject({
+    required String name,
+    String? icon,
+    bool triggerSync = true,
+  }) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError.value(name, 'name', 'Project name cannot be empty');
@@ -61,7 +65,9 @@ class ProjectsRepository {
       );
     });
 
-    unawaited(syncEngine.syncNow());
+    if (triggerSync) {
+      unawaited(syncEngine.syncNow());
+    }
     return Project(
       id: id,
       name: trimmed,

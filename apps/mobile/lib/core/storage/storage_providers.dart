@@ -7,5 +7,7 @@ part 'storage_providers.g.dart';
 
 @Riverpod(keepAlive: true)
 TokenStorage tokenStorage(Ref ref) {
-  return SecureTokenStorage(const FlutterSecureStorage());
+  return SecureTokenStorage(
+    const FlutterSecureStorage(aOptions: AndroidOptions(resetOnError: true)),
+  );
 }

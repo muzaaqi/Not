@@ -53,8 +53,8 @@ Phase 0 and Phase 1 are the current focus.
 ### Mobile (Flutter, Android)
 
 - [x] ~~Flutter core and offline-first data layer~~ (2026-12-25) - Merged via PR #9 (`ae5e99e`): `lib/core/{strings,storage,api,database,sync}`, `lib/features/{auth,projects,tasks,notes}/{data,providers}`, `test/`, `mise run mobile:gen`; verified `47/47` tests, `flutter analyze` clean, `dart format` clean, code review and security audit findings resolved (deferred: SQLCipher decision for rooted devices, `link_id` pull sync once API exposes it)
-- [ ] **Flutter UI shell (`router`, `theme`, `widgets`)** - `[MVP]` `lib/core/{router,theme,widgets}` (Plus Jakarta Sans, neutral cards, Slate blue `primary`, teal agent accent, split floating bottom nav), native/bootstrap splash, and `AppShell` complete; `lib/features/*/ui` screens remaining
-- [ ] **Android release checks** - `[MVP]` confirm `minSdk` and `flutter_secure_storage` Android options, and pass `--dart-define=MOBILE_API_BASE_URL=https://...` in release builds
+- [x] ~~Flutter UI shell (`router`, `theme`, `widgets`)~~ (2026-12-26) - `lib/core/{router,theme,widgets}` (Plus Jakarta Sans, neutral cards, Slate blue `primary`, teal agent accent, split floating bottom nav), native/bootstrap splash, `AppShell`, and all MVP feature screens complete
+- [x] ~~Android release checks~~ (2026-12-26) - `minSdk = flutter.minSdkVersion` (API 24, satisfies `flutter_secure_storage` v11 `>= 23` requirement), `AndroidOptions(resetOnError: true)` across all `FlutterSecureStorage` instances, HTTPS enforcement in `ApiConfig`, and verified debug APK build with `--dart-define=MOBILE_API_BASE_URL=https://not.muzone.my.id`
 - [x] ~~Sign-in screen~~ (2026-12-26) - 3-slide `WelcomeSignInScreen` with sticky Google Sign-In, `AppStrings`, and `go_router` auth guard wired to `AuthController`; verified end-to-end on Android emulator (`emulator-5554`)
 - [x] ~~Home: project list~~ (2026-12-26) - `ProjectsScreen` (ordered `General` -> pinned -> recent), search bar, `All`/`Pinned`/`Archived` filters, status/agent count chips, progress bar, create/rename/actions sheets (with `General` protection, Undo archive toast, delete and sign-out confirmation dialogs), and contextual floating `+` button; verified with `123/123` tests
 - [x] ~~Board screen~~ (2026-12-26) - `ProjectBoardScreen` at `/projects/:projectId` with status counter tabs (`Todo`/`Doing`/`Done`), one column at a time, neutral full-width `TaskCard`s (description preview, subtask/link/agent chips), drag-and-drop reorder via `onReorderItem`, archived read-only banner, `AddTaskSheet` with draft persistence and queued subtasks, and contextual floating `+` button
@@ -62,9 +62,9 @@ Phase 0 and Phase 1 are the current focus.
 - [x] ~~Task detail sheet~~ (2026-12-26) - `TaskDetailSheet` with `Task details` header and overflow menu, status switcher (`enabled` disabled when read-only), debounced auto-save for title and description with dispose flush, 1-level subtask checklist with progress bar and drag-and-drop reorder, and linked notes placeholder
 - [x] ~~Card long-press menu~~ (2026-12-26) - `TaskActionsSheet` with move back/advance, move to project (with linked-note warning and Undo toast), duplicate, and confirmed delete (`useRootNavigator: true`)
 - [x] ~~Undo toast~~ (2026-12-26) - floating 5s Undo `SnackBar` for project archive/unarchive, task status advance/regress, and task move
-- [ ] **Empty states, sample project on first run** - `[MVP]`
-- [ ] **Offline banner and retry** - `[MVP]` UI wired to completed `syncStatusProvider` and `SyncEngine.retryFailed()` (offline-first v1)
-- [ ] **Dark mode, edge-to-edge, back gesture, TalkBack labels, system font scale** - `[MVP]` baseline Android quality
+- [x] ~~Empty states, sample project on first run~~ (2026-12-26) - unified `NotEmptyState` (`NotEmptyMediaVariant.icon`) and idempotent `SampleProjectSeeder` (`Getting Started` project with 3 tasks, 2 subtasks, and linked Mermaid note) triggered once per user after sync
+- [x] ~~Offline banner and retry~~ (2026-12-26) - `NotOfflineBanner` and `NotSyncStatusBanner` show working `Retry` for both `failedCount > 0` (`retryFailed()`) and `lastError != null` (`syncNow()`)
+- [x] ~~Dark mode, edge-to-edge, back gesture, TalkBack labels, system font scale~~ (2026-12-26) - persistent `System`/`Light`/`Dark` `ThemeModeSetting` in `SettingsScreen`, `extendBody: true` + `SafeArea` clearance, TalkBack `Semantics`, and `360x800` at `1.3x` font scale verified in Light and Dark modes
 
 ## Phase 2: Notes and links
 
@@ -89,7 +89,7 @@ Phase 0 and Phase 1 are the current focus.
 - [x] ~~MCP server, stateless Streamable HTTP~~ (2026-12-25) - served from `apps/api` at `/mcp` using `@modelcontextprotocol/server` v2.6.0 `createMcpHandler(..., { legacy: 'stateless' })`, authenticated via `withAuthenticatedDb`, excluded from OpenAPI, with `SECURITY_HEADERS` on all responses and `405` on legacy `GET`/`DELETE` (R9)
 - [x] ~~`get_project_state`~~ (2026-12-25) - bounded snapshot with project metadata, SQL status counts (`todo`, `doing`, `done`, `open_subtasks`), `in_progress`, `next_tasks`, `open_subtasks`, `recent_notes` (`body_preview` only), and `truncated` flags
 - [x] ~~Read tools~~ (2026-12-25) - `list_projects`, `list_tasks`, `get_task`, `get_note`; keyset cursor pagination (`limit` default `20`, max `50`), `body_markdown` capped at `24_000` chars with `body_truncated`, permission checks, and untrusted-data framing in server instructions
-- [ ] **Agent badge in the UI** - `[MVP]` items created by an agent show the `agent-soft` badge and `created_by_label`
+- [x] ~~Agent badge in the UI~~ (2026-12-26) - items created by an agent show the `agent-soft` badge and `created_by_label` across projects, tasks, active view, and notes
 - [ ] **Tool descriptions and a short usage guide for agents** - `[MVP]` test with a real agent workflow before widening
 
 ## Phase 4: Cross-project views and P1 features

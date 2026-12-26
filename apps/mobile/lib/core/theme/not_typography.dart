@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 abstract final class NotTypography {
   static const String headingFamily = 'PlusJakartaSans';
   static const String bodyFamily = 'PlusJakartaSans';
+  static const String monoFamily = 'monospace';
 
   static TextStyle statNumber(TextTheme textTheme, {Color? color}) {
     return (textTheme.displaySmall ?? const TextStyle(fontSize: 32)).copyWith(

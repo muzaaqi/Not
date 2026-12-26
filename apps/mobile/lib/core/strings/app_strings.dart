@@ -224,6 +224,44 @@ abstract final class AppStrings {
   static const String noteTitleRequired = 'Enter a note title.';
   static const String saveFailed = 'Could not save changes.';
   static const String externalLinkCopied = 'Link copied';
+  static const String settingsTitle = 'Settings';
+  static const String settingsAccountSection = 'Account';
+  static const String settingsAppearanceSection = 'Appearance';
+  static const String settingsThemeSystem = 'System';
+  static const String settingsThemeLight = 'Light';
+  static const String settingsThemeDark = 'Dark';
+  static const String settingsSwipeSection = 'Swipe actions';
+  static const String settingsProjectSwipeRight = 'Project swipe right';
+  static const String settingsProjectSwipeLeft = 'Project swipe left';
+  static const String settingsNoteSwipeRight = 'Note swipe right';
+  static const String settingsNoteSwipeLeft = 'Note swipe left';
+  static const String swipeActionNone = 'None';
+  static const String settingsApiKeysSection = 'Agent API keys';
+  static const String settingsApiKeysDescription =
+      'Create scoped keys so AI agents can connect to MCP.';
+  static const String createApiKey = 'Create API key';
+  static const String apiKeyNameLabel = 'Key name';
+  static const String apiKeyNameHint = 'Claude Desktop or Cursor';
+  static const String apiKeyNameRequired = 'Enter a key name.';
+  static const String apiKeyCreatedTitle = 'API key created';
+  static const String apiKeyCreatedWarning =
+      'Copy this key now. It will not be shown again.';
+  static const String copyApiKey = 'Copy key';
+  static const String apiKeyCopied = 'API key copied';
+  static const String revokeApiKey = 'Revoke key';
+  static const String revokeApiKeyConfirmTitle = 'Revoke API key?';
+  static const String revokeApiKeyConfirmBody =
+      'Agents using this key will lose access immediately.';
+  static const String apiKeyRevoked = 'API key revoked';
+  static const String emptyApiKeysTitle = 'No API keys yet';
+  static const String emptyApiKeysBody =
+      'Create a key to connect Claude, Cursor, or another MCP agent.';
+  static const String errorLoadApiKeys = 'Could not load API keys right now.';
+  static const String apiKeyExpiresLabel = 'Expires';
+  static const String apiKeyNoExpiryLabel = 'No expiry';
+  static const String apiKeyDisabledLabel = 'Disabled';
+  static const String doneLabel = 'Done';
+  static const String offlineSessionLabel = 'Offline session';
 
   static const List<String> allValues = [
     appName,
@@ -418,5 +456,39 @@ abstract final class AppStrings {
     noteTitleRequired,
     saveFailed,
     externalLinkCopied,
+    settingsTitle,
+    settingsAccountSection,
+    settingsAppearanceSection,
+    settingsThemeSystem,
+    settingsThemeLight,
+    settingsThemeDark,
+    settingsSwipeSection,
+    settingsProjectSwipeRight,
+    settingsProjectSwipeLeft,
+    settingsNoteSwipeRight,
+    settingsNoteSwipeLeft,
+    swipeActionNone,
+    settingsApiKeysSection,
+    settingsApiKeysDescription,
+    createApiKey,
+    apiKeyNameLabel,
+    apiKeyNameHint,
+    apiKeyNameRequired,
+    apiKeyCreatedTitle,
+    apiKeyCreatedWarning,
+    copyApiKey,
+    apiKeyCopied,
+    revokeApiKey,
+    revokeApiKeyConfirmTitle,
+    revokeApiKeyConfirmBody,
+    apiKeyRevoked,
+    emptyApiKeysTitle,
+    emptyApiKeysBody,
+    errorLoadApiKeys,
+    apiKeyExpiresLabel,
+    apiKeyNoExpiryLabel,
+    apiKeyDisabledLabel,
+    doneLabel,
+    offlineSessionLabel,
   ];
 }

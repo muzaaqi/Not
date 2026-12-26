@@ -16,10 +16,13 @@ import 'package:not_mobile/features/auth/providers/auth_controller.dart';
 import 'package:not_mobile/features/auth/ui/welcome_sign_in_screen.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/data/project_task_counts.dart';
+import 'package:not_mobile/features/projects/data/sample_project_seeder.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/main.dart';
 
 class _MockSyncEngine extends Mock implements SyncEngine {}
+
+class _MockSampleProjectSeeder extends Mock implements SampleProjectSeeder {}
 
 class _StaticAuthController extends AuthController {
   _StaticAuthController(this._initialState);
@@ -28,6 +31,10 @@ class _StaticAuthController extends AuthController {
 
   @override
   Future<AuthState> build() async => _initialState;
+
+  void setAuthState(AuthState next) {
+    state = AsyncValue.data(next);
+  }
 }
 
 void main() {
@@ -92,9 +99,15 @@ void main() {
       final connectivityController = StreamController<bool>.broadcast();
       addTearDown(connectivityController.close);
       final mockSyncEngine = _MockSyncEngine();
+      final mockSeeder = _MockSampleProjectSeeder();
       when(() => mockSyncEngine.syncNow()).thenAnswer((_) async {});
+      when(() => mockSyncEngine.currentStatus).thenReturn(
+        SyncStatus(isOnline: true, lastSyncedAt: DateTime.utc(2026, 12, 26)),
+      );
       when(() => mockSyncEngine.watchStatus())
           .thenAnswer((_) => Stream.value(const SyncStatus()));
+      when(() => mockSeeder.seedIfFirstRun(userId: any(named: 'userId')))
+          .thenAnswer((_) async => false);
 
       const user = AuthUser(
         id: 'user-1',
@@ -112,6 +125,7 @@ void main() {
               (ref) => connectivityController.stream,
             ),
             syncEngineProvider.overrideWithValue(mockSyncEngine),
+            sampleProjectSeederProvider.overrideWithValue(mockSeeder),
             syncStatusProvider.overrideWith(
               (ref) => Stream.value(const SyncStatus()),
             ),
@@ -127,6 +141,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AppShell), findsOneWidget);
+      verify(() => mockSeeder.seedIfFirstRun(userId: 'user-1')).called(1);
+      clearInteractions(mockSyncEngine);
 
       connectivityController.add(false);
       await tester.pump();
@@ -141,4 +157,116 @@ void main() {
       verify(() => mockSyncEngine.syncNow()).called(1);
     },
   );
+
+  testWidgets(
+    'skips SampleProjectSeeder when initial sync failed or never completed',
+    (tester) async {
+      final connectivityController = StreamController<bool>.broadcast();
+      addTearDown(connectivityController.close);
+      final mockSyncEngine = _MockSyncEngine();
+      final mockSeeder = _MockSampleProjectSeeder();
+      when(() => mockSyncEngine.syncNow()).thenAnswer((_) async {});
+      when(() => mockSyncEngine.currentStatus).thenReturn(
+        const SyncStatus(
+          isOnline: true,
+          lastError: 'Server error',
+          lastSyncedAt: null,
+        ),
+      );
+      when(() => mockSyncEngine.watchStatus())
+          .thenAnswer((_) => Stream.value(const SyncStatus()));
+      when(() => mockSeeder.seedIfFirstRun(userId: any(named: 'userId')))
+          .thenAnswer((_) async => false);
+
+      const user = AuthUser(
+        id: 'user-returning',
+        email: 'returning@example.com',
+        name: 'Returning',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(
+              () => _StaticAuthController(const AuthState.authenticated(user)),
+            ),
+            connectivityStatusProvider.overrideWith(
+              (ref) => connectivityController.stream,
+            ),
+            syncEngineProvider.overrideWithValue(mockSyncEngine),
+            sampleProjectSeederProvider.overrideWithValue(mockSeeder),
+            syncStatusProvider.overrideWith(
+              (ref) => Stream.value(const SyncStatus()),
+            ),
+            projectsStreamProvider(includeArchived: true)
+                .overrideWith((ref) => Stream.value(const <Project>[])),
+            projectTaskCountsProvider.overrideWith(
+              (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+            ),
+          ],
+          child: const MainApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      verify(() => mockSyncEngine.syncNow()).called(1);
+      verifyNever(
+        () => mockSeeder.seedIfFirstRun(userId: any(named: 'userId')),
+      );
+    },
+  );
+
+  testWidgets('aborts SampleProjectSeeder when user signs out mid-sync', (
+    tester,
+  ) async {
+    final connectivityController = StreamController<bool>.broadcast();
+    addTearDown(connectivityController.close);
+    final syncCompleter = Completer<void>();
+    final mockSyncEngine = _MockSyncEngine();
+    final mockSeeder = _MockSampleProjectSeeder();
+    final authController = _StaticAuthController(
+      const AuthState.authenticated(
+        AuthUser(id: 'user-a', email: 'a@example.com', name: 'User A'),
+      ),
+    );
+    when(() => mockSyncEngine.syncNow())
+        .thenAnswer((_) => syncCompleter.future);
+    when(() => mockSyncEngine.currentStatus).thenReturn(
+      SyncStatus(isOnline: true, lastSyncedAt: DateTime.utc(2026, 12, 26)),
+    );
+    when(() => mockSyncEngine.watchStatus())
+        .thenAnswer((_) => Stream.value(const SyncStatus()));
+    when(() => mockSeeder.seedIfFirstRun(userId: any(named: 'userId')))
+        .thenAnswer((_) async => false);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider.overrideWith(() => authController),
+          connectivityStatusProvider.overrideWith(
+            (ref) => connectivityController.stream,
+          ),
+          syncEngineProvider.overrideWithValue(mockSyncEngine),
+          sampleProjectSeederProvider.overrideWithValue(mockSeeder),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus()),
+          ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
+        ],
+        child: const MainApp(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    authController.setAuthState(const AuthState.unauthenticated());
+    syncCompleter.complete();
+    await tester.pumpAndSettle();
+
+    verifyNever(() => mockSeeder.seedIfFirstRun(userId: any(named: 'userId')));
+  });
 }
