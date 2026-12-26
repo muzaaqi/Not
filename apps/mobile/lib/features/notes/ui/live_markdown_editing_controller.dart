@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/theme.dart';
 
 class LiveMarkdownEditingController extends TextEditingController {
-  LiveMarkdownEditingController({super.text, bool livePreviewEnabled = true})
-    : _livePreviewEnabled = livePreviewEnabled;
+  LiveMarkdownEditingController({super.text, this._livePreviewEnabled = true});
 
   bool _livePreviewEnabled;
 
@@ -192,7 +191,8 @@ class LiveMarkdownEditingController extends TextEditingController {
       final lineEnd = newlineIndex == -1 ? fullText.length : newlineIndex;
       final line = fullText.substring(start, lineEnd);
       final hasNewline = newlineIndex != -1;
-      final revealMarkers = lineIndex == activeLine || lineIndex == composingLine;
+      final revealMarkers =
+          lineIndex == activeLine || lineIndex == composingLine;
 
       if (line.trimLeft().startsWith('```')) {
         insideFence = !insideFence;

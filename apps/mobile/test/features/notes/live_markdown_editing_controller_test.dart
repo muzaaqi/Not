@@ -95,37 +95,36 @@ void main() {
     },
   );
 
-  testWidgets(
-    'returns plain unstyled span when livePreviewEnabled is false',
-    (tester) async {
-      const sample = '# Heading\n**Bold**';
-      final controller = LiveMarkdownEditingController(text: sample)
-        ..livePreviewEnabled = false;
-      addTearDown(controller.dispose);
+  testWidgets('returns plain unstyled span when livePreviewEnabled is false', (
+    tester,
+  ) async {
+    const sample = '# Heading\n**Bold**';
+    final controller = LiveMarkdownEditingController(text: sample)
+      ..livePreviewEnabled = false;
+    addTearDown(controller.dispose);
 
-      late TextSpan built;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: NotTheme.light(),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                built = controller.buildTextSpan(
-                  context: context,
-                  style: context.textTheme.bodyMedium,
-                  withComposing: false,
-                );
-                return const SizedBox.shrink();
-              },
-            ),
+    late TextSpan built;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NotTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              built = controller.buildTextSpan(
+                context: context,
+                style: context.textTheme.bodyMedium,
+                withComposing: false,
+              );
+              return const SizedBox.shrink();
+            },
           ),
         ),
-      );
+      ),
+    );
 
-      expect(built.toPlainText(), sample);
-      final out = <TextSpan>[];
-      _flattenTextSpans(built, out);
-      expect(out.where((s) => s.style?.color == Colors.transparent), isEmpty);
-    },
-  );
+    expect(built.toPlainText(), sample);
+    final out = <TextSpan>[];
+    _flattenTextSpans(built, out);
+    expect(out.where((s) => s.style?.color == Colors.transparent), isEmpty);
+  });
 }
