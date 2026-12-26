@@ -251,15 +251,7 @@ void main() {
       final tasks = [_task(id: 't1', title: 'Archived task')];
 
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            taskLinksProvider('t1')
-                .overrideWith((ref) => Stream.value(const <TaskNoteLink>[])),
-            projectNotesProvider('proj_1')
-                .overrideWith((ref) => Stream.value(const <NoteSummary>[])),
-          ],
-          child: _host(tester, log: log, tasks: tasks, isReadOnly: true),
-        ),
+        _host(tester, log: log, tasks: tasks, isReadOnly: true),
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();

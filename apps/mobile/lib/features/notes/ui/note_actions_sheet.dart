@@ -43,7 +43,21 @@ Future<void> showNoteActionsSheet(
   final messenger = ScaffoldMessenger.maybeOf(context);
   final container = ProviderScope.containerOf(context, listen: false);
   final controller = container.read(notesControllerProvider.notifier);
-  final content = fullMarkdown ?? note.bodyPreview;
+
+  Future<String?> resolveFullMarkdown() async {
+    if (fullMarkdown != null) {
+      return fullMarkdown;
+    }
+    try {
+      final fetched = await controller.fetchNoteDetail(note.id);
+      if (fetched == null || !fetched.isBodyLoaded) {
+        return null;
+      }
+      return fetched.bodyMarkdown;
+    } on Object {
+      return null;
+    }
+  }
 
   return showNotBottomSheet<void>(
     context: context,
@@ -148,6 +162,13 @@ Future<void> showNoteActionsSheet(
                   return;
                 }
                 final previousProjectId = note.projectId;
+                final previousLinkedTaskIds =
+                    container
+                        .read(noteLinksProvider(note.id))
+                        .value
+                        ?.map((link) => link.taskId)
+                        .toList() ??
+                    const <String>[];
                 await controller.moveNote(
                   noteId: note.id,
                   targetProjectId: selectedProjectId,
@@ -166,10 +187,20 @@ Future<void> showNoteActionsSheet(
                         label: AppStrings.undo,
                         onPressed: () {
                           unawaited(
-                            controller.moveNote(
-                              noteId: note.id,
-                              targetProjectId: previousProjectId,
-                            ),
+                            controller
+                                .moveNote(
+                                  noteId: note.id,
+                                  targetProjectId: previousProjectId,
+                                )
+                                .then((_) async {
+                                  for (final taskId in previousLinkedTaskIds) {
+                                    await controller.linkTaskAndNote(
+                                      taskId: taskId,
+                                      noteId: note.id,
+                                    );
+                                  }
+                                })
+                                .catchError((Object _) {}),
                           );
                         },
                       ),
@@ -184,6 +215,17 @@ Future<void> showNoteActionsSheet(
             title: const Text(AppStrings.copyMarkdown),
             onTap: () async {
               Navigator.of(sheetContext).pop();
+              final content = await resolveFullMarkdown();
+              if (content == null) {
+                if (messenger != null && messenger.mounted) {
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(content: Text(AppStrings.errorUnknown)),
+                    );
+                }
+                return;
+              }
               await Clipboard.setData(ClipboardData(text: content));
               if (messenger != null && messenger.mounted) {
                 messenger
@@ -204,6 +246,17 @@ Future<void> showNoteActionsSheet(
             title: const Text(AppStrings.exportMarkdown),
             onTap: () async {
               Navigator.of(sheetContext).pop();
+              final content = await resolveFullMarkdown();
+              if (content == null) {
+                if (messenger != null && messenger.mounted) {
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(content: Text(AppStrings.errorUnknown)),
+                    );
+                }
+                return;
+              }
               final exporter = exportMarkdownFile ?? _defaultExportMarkdown;
               try {
                 final filename = _sanitizeFilename(note.title);

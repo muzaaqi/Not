@@ -710,6 +710,9 @@ class _TaskLinkedNotesSection extends ConsumerWidget {
     final result = await ref
         .read(notesControllerProvider.notifier)
         .createNoteFromTask(taskId: task.id, title: task.title);
+    if (!context.mounted) {
+      return;
+    }
     if (navigator.canPop()) {
       navigator.pop();
     }
@@ -795,37 +798,45 @@ class _TaskLinkedNotesSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: NotSpacing.xs,
+          runSpacing: NotSpacing.xs,
           children: [
-            Icon(
-              LucideIcons.link2,
-              size: NotIconSize.sm,
-              color: scheme.onSurfaceVariant,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  LucideIcons.link2,
+                  size: NotIconSize.sm,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: NotSpacing.xs),
+                Text(AppStrings.linkedNotesLabel, style: textTheme.labelLarge),
+              ],
             ),
-            const SizedBox(width: NotSpacing.xs),
-            Expanded(
-              child: Text(
-                AppStrings.linkedNotesLabel,
-                style: textTheme.labelLarge,
+            if (!isReadOnly)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  NotButton(
+                    label: AppStrings.linkNote,
+                    size: NotButtonSize.sm,
+                    variant: NotButtonVariant.outline,
+                    onPressed: () =>
+                        _showLinkNotePicker(context, ref, unlinkedNotes),
+                  ),
+                  const SizedBox(width: NotSpacing.xs),
+                  NotButton(
+                    label: AppStrings.createLinkedNote,
+                    icon: LucideIcons.plus,
+                    size: NotButtonSize.sm,
+                    variant: NotButtonVariant.secondary,
+                    onPressed: () => _createLinkedNote(context, ref),
+                  ),
+                ],
               ),
-            ),
-            if (!isReadOnly) ...[
-              NotButton(
-                label: AppStrings.linkNote,
-                size: NotButtonSize.sm,
-                variant: NotButtonVariant.outline,
-                onPressed: () =>
-                    _showLinkNotePicker(context, ref, unlinkedNotes),
-              ),
-              const SizedBox(width: NotSpacing.xs),
-              NotButton(
-                label: AppStrings.createLinkedNote,
-                icon: LucideIcons.plus,
-                size: NotButtonSize.sm,
-                variant: NotButtonVariant.secondary,
-                onPressed: () => _createLinkedNote(context, ref),
-              ),
-            ],
           ],
         ),
         const SizedBox(height: NotSpacing.xs),

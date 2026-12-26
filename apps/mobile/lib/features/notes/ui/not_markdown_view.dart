@@ -92,7 +92,6 @@ class _WikiLinkBuilder extends MarkdownElementBuilder {
     final textTheme = context.textTheme;
     return Semantics(
       link: true,
-      button: true,
       label: target,
       child: InkWell(
         borderRadius: BorderRadius.circular(NotRadius.sm),
@@ -132,9 +131,7 @@ class NotMarkdownView extends StatelessWidget {
   final ValueChanged<String>? onExternalLinkTap;
 
   md.ExtensionSet _extensionSet() {
-    final blockSyntaxes = md.ExtensionSet.gitHubFlavored.blockSyntaxes
-        .where((syntax) => syntax is! md.HtmlBlockSyntax)
-        .toList();
+    final blockSyntaxes = md.ExtensionSet.gitHubFlavored.blockSyntaxes.toList();
     final inlineSyntaxes = <md.InlineSyntax>[
       _WikiLinkSyntax(),
       ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes.where(
@@ -167,11 +164,8 @@ class NotMarkdownView extends StatelessWidget {
       h5: textTheme.titleSmall?.copyWith(color: scheme.onSurface),
       h6: textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
       code: code,
-      codeblockPadding: const EdgeInsets.all(NotSpacing.md),
-      codeblockDecoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NotRadius.lg),
-      ),
+      codeblockPadding: EdgeInsets.zero,
+      codeblockDecoration: const BoxDecoration(),
       blockquote: body?.copyWith(color: scheme.onSurfaceVariant),
       blockquotePadding: const EdgeInsets.symmetric(
         horizontal: NotSpacing.md,
@@ -228,6 +222,17 @@ class NotMarkdownView extends StatelessWidget {
       extensionSet: _extensionSet(),
       styleSheet: _styleSheet(context),
       onTapLink: _handleLinkTap,
+      imageBuilder: (uri, title, alt) {
+        final label = (alt != null && alt.trim().isNotEmpty)
+            ? alt.trim()
+            : uri.toString();
+        return Text(
+          '[$label]',
+          style: context.textTheme.bodySmall?.copyWith(
+            color: context.colorScheme.onSurfaceVariant,
+          ),
+        );
+      },
       builders: <String, MarkdownElementBuilder>{
         'pre': _MermaidCodeBlockBuilder(),
         'wikilink': _WikiLinkBuilder(onWikiLinkTap: onWikiLinkTap),

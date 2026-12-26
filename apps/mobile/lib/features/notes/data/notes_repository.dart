@@ -50,7 +50,12 @@ class NotesRepository {
       if (row == null) {
         return null;
       }
-      return _toDetail(row, row.bodyMarkdown ?? row.bodyPreview);
+      final hasFullBody = row.bodyMarkdown != null;
+      return _toDetail(
+        row,
+        row.bodyMarkdown ?? row.bodyPreview,
+        isBodyLoaded: hasFullBody,
+      );
     });
   }
 
@@ -122,7 +127,7 @@ class NotesRepository {
     } on DioException catch (error) {
       final mapped = ApiError.fromDioException(error);
       if (local != null && mapped is NetworkError) {
-        return _toDetail(local, local.bodyPreview);
+        return _toDetail(local, local.bodyPreview, isBodyLoaded: false);
       }
       if (mapped is NotFoundError) {
         return null;
@@ -541,7 +546,11 @@ class NotesRepository {
     );
   }
 
-  NoteDetail _toDetail(LocalNote row, String bodyMarkdown) {
+  NoteDetail _toDetail(
+    LocalNote row,
+    String bodyMarkdown, {
+    bool isBodyLoaded = true,
+  }) {
     return NoteDetail(
       id: row.id,
       projectId: row.projectId,
@@ -554,6 +563,7 @@ class NotesRepository {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       hasPendingSync: row.syncState != SyncState.synced.name,
+      isBodyLoaded: isBodyLoaded,
     );
   }
 

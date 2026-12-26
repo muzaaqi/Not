@@ -384,4 +384,30 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'disables editing when offline preview-only note has isBodyLoaded=false',
+    (tester) async {
+      final log = _NoteCallLog();
+      final previewNote = NoteDetail(
+        id: 'n1',
+        projectId: 'p1',
+        title: 'Offline Note',
+        bodyMarkdown: 'Truncated preview...',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        isBodyLoaded: false,
+      );
+
+      await tester.pumpWidget(_wrapEditor(log: log, note: previewNote));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppStrings.noteModeEdit));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarkdownToolbar), findsNothing);
+      expect(log.updates, isEmpty);
+    },
+  );
 }

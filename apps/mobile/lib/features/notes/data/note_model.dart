@@ -33,6 +33,7 @@ sealed class NoteDetail with _$NoteDetail {
     required DateTime createdAt,
     required DateTime updatedAt,
     @Default(false) bool hasPendingSync,
+    @Default(true) bool isBodyLoaded,
   }) = _NoteDetail;
 }
 

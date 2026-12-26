@@ -362,6 +362,43 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (isReadOnly)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                NotSpacing.lg,
+                0,
+                NotSpacing.lg,
+                NotSpacing.sm,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NotSpacing.lg,
+                  vertical: NotSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: notColors.warningSoft,
+                  borderRadius: BorderRadius.circular(NotRadius.xl2),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      LucideIcons.archive,
+                      size: NotIconSize.md,
+                      color: notColors.warningSoftForeground,
+                    ),
+                    const SizedBox(width: NotSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        AppStrings.projectArchivedReadOnlyError,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: notColors.warningSoftForeground,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               NotSpacing.lg,
@@ -439,46 +476,6 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (isReadOnly)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                NotSpacing.lg,
-                                0,
-                                NotSpacing.lg,
-                                NotSpacing.sm,
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: NotSpacing.lg,
-                                  vertical: NotSpacing.md,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: notColors.warningSoft,
-                                  borderRadius: BorderRadius.circular(
-                                    NotRadius.xl2,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      LucideIcons.archive,
-                                      size: NotIconSize.md,
-                                      color: notColors.warningSoftForeground,
-                                    ),
-                                    const SizedBox(width: NotSpacing.sm),
-                                    Expanded(
-                                      child: Text(
-                                        AppStrings.projectArchivedReadOnlyError,
-                                        style: textTheme.labelMedium?.copyWith(
-                                          color:
-                                              notColors.warningSoftForeground,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(
                               NotSpacing.lg,

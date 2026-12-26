@@ -49,6 +49,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   bool _initializedFromNote = false;
   bool _isDirty = false;
   bool _isSaving = false;
+  bool _isDeleted = false;
+  bool _lastSeenBodyLoaded = false;
+  int _lastSeenVersion = 0;
+  DateTime? _lastSeenUpdatedAt;
   String _lastSavedTitle = '';
   String _lastSavedBody = '';
 
@@ -79,17 +83,24 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       _bodyController.text = note.bodyMarkdown;
       _lastSavedTitle = note.title;
       _lastSavedBody = note.bodyMarkdown;
+      _lastSeenBodyLoaded = note.isBodyLoaded;
+      _lastSeenVersion = note.version;
+      _lastSeenUpdatedAt = note.updatedAt;
       return;
     }
-    if (!_isDirty && !_isSaving) {
-      if (_bodyController.text != note.bodyMarkdown &&
-          note.bodyMarkdown.length > _bodyController.text.length &&
-          _lastSavedBody != note.bodyMarkdown) {
+    final becameLoaded = !_lastSeenBodyLoaded && note.isBodyLoaded;
+    final remoteChanged =
+        note.version != _lastSeenVersion ||
+        note.updatedAt != _lastSeenUpdatedAt;
+    if (!_isDirty && !_isSaving && (becameLoaded || remoteChanged)) {
+      _lastSeenBodyLoaded = note.isBodyLoaded;
+      _lastSeenVersion = note.version;
+      _lastSeenUpdatedAt = note.updatedAt;
+      if (_bodyController.text != note.bodyMarkdown) {
         _bodyController.text = note.bodyMarkdown;
         _lastSavedBody = note.bodyMarkdown;
       }
-      if (_titleController.text != note.title &&
-          _lastSavedTitle != note.title) {
+      if (_titleController.text != note.title) {
         _titleController.text = note.title;
         _lastSavedTitle = note.title;
       }
@@ -145,7 +156,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   void _flushPendingSave() {
-    if (!_isDirty) {
+    if (!_isDirty || _isDeleted || !_lastSeenBodyLoaded) {
       return;
     }
     final nextTitle = _titleController.text.trim().isEmpty
@@ -160,11 +171,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
     _isDirty = false;
     unawaited(
-      _notesController?.updateNote(
-        noteId: widget.noteId,
-        title: titleChanged ? nextTitle : null,
-        bodyMarkdown: bodyChanged ? nextBody : null,
-      ),
+      _notesController
+          ?.updateNote(
+            noteId: widget.noteId,
+            title: titleChanged ? nextTitle : null,
+            bodyMarkdown: bodyChanged ? nextBody : null,
+          )
+          .catchError((Object _) {}),
     );
   }
 
@@ -462,10 +475,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           }
 
           _syncControllersIfNeeded(note);
-          final isReadOnly = projects.any(
+          final isProjectArchived = projects.any(
             (project) =>
                 project.id == note.projectId && project.archivedAt != null,
           );
+          final isReadOnly = isProjectArchived || !note.isBodyLoaded;
           final effectiveMode = isReadOnly && _mode == NoteEditorMode.edit
               ? NoteEditorMode.read
               : _mode;
@@ -498,10 +512,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   onPressed: () => showNoteActionsSheet(
                     context,
                     note: _toSummary(note),
-                    fullMarkdown: _bodyController.text,
-                    isReadOnly: isReadOnly,
+                    fullMarkdown: note.isBodyLoaded
+                        ? _bodyController.text
+                        : null,
+                    isReadOnly: isProjectArchived,
                     exportMarkdownFile: widget.exportMarkdownFile,
                     onDeleted: () {
+                      _isDeleted = true;
+                      _isDirty = false;
+                      _saveTimer?.cancel();
                       if (mounted) {
                         GoRouter.maybeOf(context)?.pop();
                       }
