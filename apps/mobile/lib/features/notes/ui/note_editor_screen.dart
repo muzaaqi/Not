@@ -16,10 +16,12 @@ import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
 import '../data/note_model.dart';
 import '../providers/notes_providers.dart';
+import 'live_markdown_editing_controller.dart';
 import 'markdown_text_formatter.dart';
 import 'markdown_toolbar.dart';
 import 'not_markdown_view.dart';
 import 'note_actions_sheet.dart';
+import 'note_mode_pill.dart';
 
 enum NoteEditorMode { read, edit, source }
 
@@ -42,7 +44,8 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
 
 class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _bodyController = TextEditingController();
+  final LiveMarkdownEditingController _bodyController =
+      LiveMarkdownEditingController();
   late NoteEditorMode _mode = widget.initialMode;
   Timer? _saveTimer;
   NotesController? _notesController;
@@ -489,6 +492,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           final effectiveMode = isReadOnly && _mode == NoteEditorMode.edit
               ? NoteEditorMode.read
               : _mode;
+          _bodyController.livePreviewEnabled =
+              effectiveMode == NoteEditorMode.edit;
           final projectTasks =
               ref.watch(projectTasksProvider(note.projectId)).value ??
               const <Task>[];
@@ -506,11 +511,26 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             appBar: AppBar(
               title: Text(
                 isReadOnly ? AppStrings.archivedLabel : statusText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: textTheme.labelLarge?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
               actions: [
+                Center(
+                  child: NoteModePill(
+                    selected: effectiveMode,
+                    editEnabled: !isReadOnly,
+                    onChanged: (nextMode) {
+                      if (isReadOnly && nextMode == NoteEditorMode.edit) {
+                        return;
+                      }
+                      unawaited(_commitSave());
+                      setState(() => _mode = nextMode);
+                    },
+                  ),
+                ),
                 NotButton(
                   variant: NotButtonVariant.icon,
                   icon: LucideIcons.ellipsisVertical,
@@ -552,41 +572,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       ),
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    NotSpacing.lg,
-                    NotSpacing.xs,
-                    NotSpacing.lg,
-                    NotSpacing.sm,
-                  ),
-                  child: NotSegmentedControl<NoteEditorMode>(
-                    selected: effectiveMode,
-                    onChanged: (nextMode) {
-                      if (isReadOnly && nextMode == NoteEditorMode.edit) {
-                        return;
-                      }
-                      unawaited(_commitSave());
-                      setState(() => _mode = nextMode);
-                    },
-                    segments: const [
-                      NotSegment<NoteEditorMode>(
-                        value: NoteEditorMode.read,
-                        label: AppStrings.noteModeRead,
-                        icon: LucideIcons.bookOpen,
-                      ),
-                      NotSegment<NoteEditorMode>(
-                        value: NoteEditorMode.edit,
-                        label: AppStrings.noteModeEdit,
-                        icon: LucideIcons.pencil,
-                      ),
-                      NotSegment<NoteEditorMode>(
-                        value: NoteEditorMode.source,
-                        label: AppStrings.noteModeSource,
-                        icon: LucideIcons.code,
-                      ),
-                    ],
-                  ),
-                ),
                 Expanded(
                   child: switch (effectiveMode) {
                     NoteEditorMode.read => SingleChildScrollView(

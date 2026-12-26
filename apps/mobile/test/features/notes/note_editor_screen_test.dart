@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:not_mobile/core/strings/app_strings.dart';
 import 'package:not_mobile/core/theme/theme.dart';
+import 'package:not_mobile/core/widgets/widgets.dart';
 import 'package:not_mobile/features/notes/data/note_model.dart';
 import 'package:not_mobile/features/notes/providers/notes_providers.dart';
 import 'package:not_mobile/features/notes/ui/markdown_toolbar.dart';
 import 'package:not_mobile/features/notes/ui/note_editor_screen.dart';
+import 'package:not_mobile/features/notes/ui/note_mode_pill.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
@@ -163,16 +165,25 @@ void main() {
       await tester.pumpWidget(_wrapEditor(log: log, note: note));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(AppStrings.noteModeEdit));
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(NoteModePill),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(NotSegmentedControl<NoteEditorMode>), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel(AppStrings.noteModeEdit));
       await tester.pumpAndSettle();
       expect(find.byType(MarkdownToolbar), findsOneWidget);
 
-      await tester.tap(find.text(AppStrings.noteModeSource));
+      await tester.tap(find.bySemanticsLabel(AppStrings.noteModeSource));
       await tester.pumpAndSettle();
       final sourceField = tester.widget<TextField>(find.byType(TextField).last);
       expect(sourceField.controller?.text, rawMarkdown);
 
-      await tester.tap(find.text(AppStrings.noteModeRead));
+      await tester.tap(find.bySemanticsLabel(AppStrings.noteModeRead));
       await tester.pumpAndSettle();
       expect(log.updates, isEmpty);
     },
@@ -196,7 +207,7 @@ void main() {
       await tester.pumpWidget(_wrapEditor(log: log, note: note));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(AppStrings.noteModeEdit));
+      await tester.tap(find.bySemanticsLabel(AppStrings.noteModeEdit));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField).last, 'Updated body');
@@ -227,7 +238,7 @@ void main() {
     await tester.pumpWidget(_wrapEditor(log: log, note: note));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(AppStrings.noteModeEdit));
+    await tester.tap(find.bySemanticsLabel(AppStrings.noteModeEdit));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.bySemanticsLabel(AppStrings.insertDiagram));
@@ -348,7 +359,7 @@ void main() {
       expect(find.text(AppStrings.linkTask), findsNothing);
       expect(find.byType(MarkdownToolbar), findsNothing);
 
-      await tester.tap(find.text(AppStrings.noteModeEdit));
+      await tester.tap(find.bySemanticsLabel(AppStrings.noteModeEdit));
       await tester.pumpAndSettle();
       expect(find.byType(MarkdownToolbar), findsNothing);
     },
@@ -381,6 +392,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+
+        await tester.tap(find.bySemanticsLabel(AppStrings.noteModeEdit));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.bySemanticsLabel(AppStrings.noteModeSource));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       }
     },
   );
@@ -404,7 +423,7 @@ void main() {
       await tester.pumpWidget(_wrapEditor(log: log, note: previewNote));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(AppStrings.noteModeEdit));
+      await tester.tap(find.bySemanticsLabel(AppStrings.noteModeEdit));
       await tester.pumpAndSettle();
       expect(find.byType(MarkdownToolbar), findsNothing);
       expect(log.updates, isEmpty);
@@ -468,7 +487,7 @@ void main() {
       streamController.add(initial);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(AppStrings.noteModeEdit));
+      await tester.tap(find.bySemanticsLabel(AppStrings.noteModeEdit));
       await tester.pumpAndSettle();
 
       await tester.enterText(
