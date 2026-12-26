@@ -59,99 +59,96 @@ class TaskCard extends StatelessWidget {
       size: NotCardSize.sm,
       onTap: onTap,
       onLongPress: onLongPress,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: hasDescription || hasBadges
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (dragHandle != null) ...[
-                dragHandle!,
-                const SizedBox(width: NotSpacing.xxs),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      task.title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium,
-                    ),
-                    if (hasDescription) ...[
-                      const SizedBox(height: NotSpacing.xs),
-                      Text(
-                        description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (canRegress || canAdvance) ...[
-                const SizedBox(width: NotSpacing.xs),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (canRegress)
-                      NotButton(
-                        variant: NotButtonVariant.icon,
-                        icon: LucideIcons.arrowLeft,
-                        semanticLabel: AppStrings.moveBackStatus,
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          onRegress!();
-                        },
-                      ),
-                    if (canAdvance)
-                      NotButton(
-                        variant: NotButtonVariant.icon,
-                        icon: LucideIcons.arrowRight,
-                        semanticLabel: AppStrings.advanceStatus,
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          onAdvance!();
-                        },
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-          if (hasBadges) ...[
-            const SizedBox(height: NotSpacing.sm),
-            Wrap(
-              spacing: NotSpacing.xs,
-              runSpacing: NotSpacing.xs,
+          if (dragHandle != null) ...[
+            dragHandle!,
+            const SizedBox(width: NotSpacing.xs),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (totalSubtasks > 0)
-                  NotBadge(
-                    label: '$doneSubtasks/$totalSubtasks',
-                    icon: LucideIcons.listChecks,
-                    variant: doneSubtasks == totalSubtasks
-                        ? NotBadgeVariant.done
-                        : NotBadgeVariant.neutral,
+                Text(
+                  task.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium,
+                ),
+                if (hasDescription) ...[
+                  const SizedBox(height: NotSpacing.xxs),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
-                if (linkedNotesCount > 0)
-                  NotBadge(
-                    label:
-                        '$linkedNotesCount ${linkedNotesCount == 1 ? AppStrings.notesCountSingular : AppStrings.notesCountPlural}',
-                    icon: LucideIcons.fileText,
-                    variant: NotBadgeVariant.primarySoft,
+                ],
+                if (hasBadges) ...[
+                  const SizedBox(height: NotSpacing.sm),
+                  Wrap(
+                    spacing: NotSpacing.xs,
+                    runSpacing: NotSpacing.xs,
+                    children: [
+                      if (totalSubtasks > 0)
+                        NotBadge(
+                          label: '$doneSubtasks/$totalSubtasks',
+                          icon: LucideIcons.listChecks,
+                          variant: doneSubtasks == totalSubtasks
+                              ? NotBadgeVariant.done
+                              : NotBadgeVariant.neutral,
+                        ),
+                      if (linkedNotesCount > 0)
+                        NotBadge(
+                          label:
+                              '$linkedNotesCount ${linkedNotesCount == 1 ? AppStrings.notesCountSingular : AppStrings.notesCountPlural}',
+                          icon: LucideIcons.fileText,
+                          variant: NotBadgeVariant.primarySoft,
+                        ),
+                      if (task.createdBy == 'agent')
+                        NotBadge(
+                          label:
+                              task.createdByLabel ??
+                              AppStrings.welcomePreviewMcpLabel,
+                          icon: LucideIcons.bot,
+                          variant: NotBadgeVariant.agent,
+                        ),
+                    ],
                   ),
-                if (task.createdBy == 'agent')
-                  NotBadge(
-                    label:
-                        task.createdByLabel ??
-                        AppStrings.welcomePreviewMcpLabel,
-                    icon: LucideIcons.bot,
-                    variant: NotBadgeVariant.agent,
+                ],
+              ],
+            ),
+          ),
+          if (canRegress || canAdvance) ...[
+            const SizedBox(width: NotSpacing.xs),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (canRegress)
+                  NotButton(
+                    variant: NotButtonVariant.icon,
+                    icon: LucideIcons.arrowLeft,
+                    semanticLabel: AppStrings.moveBackStatus,
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      onRegress!();
+                    },
+                  ),
+                if (canAdvance)
+                  NotButton(
+                    variant: NotButtonVariant.icon,
+                    icon: LucideIcons.arrowRight,
+                    semanticLabel: AppStrings.advanceStatus,
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      onAdvance!();
+                    },
                   ),
               ],
             ),

@@ -75,6 +75,37 @@ void main() {
     },
   );
 
+  testWidgets('aligns title, description, and chips on the same left edge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        TaskCard(
+          task: _task(
+            title: 'Create PRD',
+            description: 'Product spec for task manager',
+          ),
+          dragHandle: const SizedBox(width: 32, height: 48),
+          totalSubtasks: 3,
+          doneSubtasks: 0,
+          onTap: () {},
+          onLongPress: () {},
+          onAdvance: () {},
+        ),
+      ),
+    );
+
+    final titleLeft = tester.getTopLeft(find.text('Create PRD')).dx;
+    final descLeft = tester
+        .getTopLeft(find.text('Product spec for task manager'))
+        .dx;
+    final badgeLeft = tester.getTopLeft(find.text('0/3')).dx;
+
+    expect(descLeft, closeTo(titleLeft, 0.5));
+    expect(badgeLeft, greaterThan(titleLeft));
+    expect(badgeLeft - titleLeft, lessThan(40));
+  });
+
   testWidgets(
     'shows muted truncated description and supports swipe left/button regress',
     (tester) async {
