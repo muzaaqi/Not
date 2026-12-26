@@ -28,9 +28,17 @@ class SyncEngine {
 
   final StreamController<SyncStatus> _statusController =
       StreamController<SyncStatus>.broadcast();
+  final StreamController<({String entityType, String oldId, String newId})>
+  _entityRemapsController =
+      StreamController<
+        ({String entityType, String oldId, String newId})
+      >.broadcast();
   SyncStatus _currentStatus = const SyncStatus();
   Future<void>? _activeSync;
   int _sessionGeneration = 0;
+
+  Stream<({String entityType, String oldId, String newId})> get entityRemaps =>
+      _entityRemapsController.stream;
 
   void resetForSignOut() {
     _sessionGeneration += 1;
@@ -674,6 +682,13 @@ class SyncEngine {
             newId: note.id,
             afterOutboxId: op.id,
           );
+          if (!_entityRemapsController.isClosed) {
+            _entityRemapsController.add((
+              entityType: 'notes',
+              oldId: localNoteId,
+              newId: note.id,
+            ));
+          }
         }
         if (localLinkId != null) {
           await database.remapEntityId(
@@ -727,6 +742,13 @@ class SyncEngine {
           newId: remote.id,
           afterOutboxId: op.id,
         );
+        if (!_entityRemapsController.isClosed) {
+          _entityRemapsController.add((
+            entityType: 'notes',
+            oldId: op.entityId,
+            newId: remote.id,
+          ));
+        }
         await database.updateQueuedExpectedVersion(
           entityType: 'notes',
           entityId: remote.id,

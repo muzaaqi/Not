@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:not_mobile/core/strings/app_strings.dart';
+import 'package:not_mobile/core/sync/sync_engine.dart';
+import 'package:not_mobile/core/sync/sync_providers.dart';
 import 'package:not_mobile/core/theme/theme.dart';
 import 'package:not_mobile/core/widgets/widgets.dart';
 import 'package:not_mobile/features/notes/data/note_model.dart';
@@ -15,6 +18,8 @@ import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
 import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
+
+class _MockSyncEngine extends Mock implements SyncEngine {}
 
 class _NoteCallLog {
   final List<
@@ -112,8 +117,11 @@ Widget _wrapEditor({
     ),
   ];
 
+  final mockSync = _MockSyncEngine();
+  when(() => mockSync.entityRemaps).thenAnswer((_) => const Stream.empty());
   final container = ProviderContainer(
     overrides: [
+      syncEngineProvider.overrideWithValue(mockSync),
       notesControllerProvider.overrideWith(() => _FakeNotesController(log)),
       noteDetailProvider(note.id).overrideWith((ref) => Stream.value(note)),
       noteLinksProvider(note.id).overrideWith((ref) => Stream.value(links)),

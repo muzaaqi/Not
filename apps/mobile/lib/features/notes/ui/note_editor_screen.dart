@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../projects/data/project_model.dart';
@@ -46,7 +47,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final TextEditingController _titleController = TextEditingController();
   final LiveMarkdownEditingController _bodyController =
       LiveMarkdownEditingController();
+  late String _activeNoteId = widget.noteId;
   late NoteEditorMode _mode = widget.initialMode;
+  StreamSubscription<({String entityType, String oldId, String newId})>?
+  _remapSubscription;
   Timer? _saveTimer;
   NotesController? _notesController;
   bool _initializedFromNote = false;
@@ -63,8 +67,22 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void initState() {
     super.initState();
     _notesController = ref.read(notesControllerProvider.notifier);
+    try {
+      _remapSubscription = ref.read(syncEngineProvider).entityRemaps.listen((
+        event,
+      ) {
+        if (!mounted) {
+          return;
+        }
+        if (event.entityType == 'notes' && event.oldId == _activeNoteId) {
+          setState(() => _activeNoteId = event.newId);
+        }
+      });
+    } on Object {
+      _remapSubscription = null;
+    }
     unawaited(
-      _notesController!.fetchNoteDetail(widget.noteId).catchError((Object _) {
+      _notesController!.fetchNoteDetail(_activeNoteId).catchError((Object _) {
         return null;
       }),
     );
@@ -72,6 +90,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   @override
   void dispose() {
+    _remapSubscription?.cancel();
     _saveTimer?.cancel();
     _flushPendingSave();
     _titleController.dispose();
@@ -147,7 +166,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
     try {
       await _notesController?.updateNote(
-        noteId: widget.noteId,
+        noteId: _activeNoteId,
         title: titleChanged ? nextTitle : null,
         bodyMarkdown: bodyChanged ? nextBody : null,
       );
@@ -181,7 +200,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     unawaited(
       _notesController
           ?.updateNote(
-            noteId: widget.noteId,
+            noteId: _activeNoteId,
             title: titleChanged ? nextTitle : null,
             bodyMarkdown: bodyChanged ? nextBody : null,
           )
@@ -444,7 +463,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
-    final noteAsync = ref.watch(noteDetailProvider(widget.noteId));
+    final noteAsync = ref.watch(noteDetailProvider(_activeNoteId));
     final projects =
         ref.watch(projectsStreamProvider(includeArchived: true)).value ??
         const <Project>[];
@@ -466,7 +485,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             title: AppStrings.errorUnknown,
             description: AppStrings.errorLoadNotes,
             actionLabel: AppStrings.retry,
-            onAction: () => ref.invalidate(noteDetailProvider(widget.noteId)),
+            onAction: () => ref.invalidate(noteDetailProvider(_activeNoteId)),
           ),
         ),
         data: (note) {
