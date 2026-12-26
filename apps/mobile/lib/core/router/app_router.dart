@@ -7,6 +7,7 @@ import '../../features/auth/data/auth_models.dart';
 import '../../features/auth/providers/auth_controller.dart';
 import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
+import '../../features/projects/ui/projects_screen.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../strings/app_strings.dart';
 import '../widgets/widgets.dart';
@@ -78,11 +79,25 @@ GoRouter appRouter(Ref ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.projects,
-                builder: (context, state) => const NotEmptyState(
-                  icon: LucideIcons.folderPlus,
-                  title: AppStrings.emptyProjectsTitle,
-                  description: AppStrings.emptyProjectsBody,
-                ),
+                builder: (context, state) => const ProjectsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':projectId',
+                    builder: (context, state) {
+                      return Scaffold(
+                        appBar: AppBar(
+                          title: const Text(AppStrings.navProjects),
+                        ),
+                        body: const NotEmptyState(
+                          icon: LucideIcons.kanban,
+                          mediaVariant: NotEmptyMediaVariant.icon,
+                          title: AppStrings.emptyTasksTitle,
+                          description: AppStrings.boardComingSoon,
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),

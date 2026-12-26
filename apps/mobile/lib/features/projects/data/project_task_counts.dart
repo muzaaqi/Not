@@ -25,5 +25,6 @@ class ProjectTaskCounts {
   int get hashCode => Object.hash(todo, doing, done);
 
   @override
-  String toString() => 'ProjectTaskCounts(todo: $todo, doing: $doing, done: $done)';
+  String toString() =>
+      'ProjectTaskCounts(todo: $todo, doing: $doing, done: $done)';
 }

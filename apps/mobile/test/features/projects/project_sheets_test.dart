@@ -11,21 +11,25 @@ import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/projects/ui/project_actions_sheet.dart';
 import 'package:not_mobile/features/projects/ui/project_form_sheet.dart';
 
-class _FakeProjectsController extends ProjectsController {
+class _ProjectCallLog {
   String? createdName;
   String? updatedProjectId;
   String? updatedName;
-  bool? updatedPinned;
-  bool? updatedArchived;
   final List<({String projectId, bool? archived})> archiveCalls = [];
   String? deletedProjectId;
+}
+
+class _FakeProjectsController extends ProjectsController {
+  _FakeProjectsController(this._log);
+
+  final _ProjectCallLog _log;
 
   @override
   FutureOr<void> build() {}
 
   @override
   Future<Project> createProject({required String name, String? icon}) async {
-    createdName = name;
+    _log.createdName = name;
     final now = DateTime.utc(2026, 12, 26, 7, 0);
     return Project(
       id: 'proj_new',
@@ -47,18 +51,16 @@ class _FakeProjectsController extends ProjectsController {
     bool? pinned,
     bool? archived,
   }) async {
-    updatedProjectId = projectId;
-    updatedName = name;
-    updatedPinned = pinned;
-    updatedArchived = archived;
+    _log.updatedProjectId = projectId;
+    _log.updatedName = name;
     if (archived != null) {
-      archiveCalls.add((projectId: projectId, archived: archived));
+      _log.archiveCalls.add((projectId: projectId, archived: archived));
     }
   }
 
   @override
   Future<void> deleteProject(String projectId) async {
-    deletedProjectId = projectId;
+    _log.deletedProjectId = projectId;
   }
 }
 
@@ -84,11 +86,20 @@ Project _project({
 }
 
 Widget _host(
-  _FakeProjectsController controller,
+  _ProjectCallLog log,
   Future<void> Function(BuildContext context) onOpen,
 ) {
-  return ProviderScope(
-    overrides: [projectsControllerProvider.overrideWith(() => controller)],
+  final container = ProviderContainer(
+    overrides: [
+      projectsControllerProvider.overrideWith(
+        () => _FakeProjectsController(log),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+
+  return UncontrolledProviderScope(
+    container: container,
     child: MaterialApp(
       theme: NotTheme.light(),
       home: Scaffold(
@@ -107,9 +118,9 @@ void main() {
   testWidgets('create project sheet validates empty name and creates project', (
     tester,
   ) async {
-    final controller = _FakeProjectsController();
+    final log = _ProjectCallLog();
     await tester.pumpWidget(
-      _host(controller, (context) => showCreateProjectSheet(context)),
+      _host(log, (context) => showCreateProjectSheet(context)),
     );
 
     await tester.tap(find.text('Open'));
@@ -122,24 +133,24 @@ void main() {
     await tester.tap(submitButton);
     await tester.pump();
     expect(find.text(AppStrings.projectNameRequired), findsOneWidget);
-    expect(controller.createdName, isNull);
+    expect(log.createdName, isNull);
 
     await tester.enterText(find.byType(TextField), 'Thesis Draft');
     await tester.tap(submitButton);
     await tester.pumpAndSettle();
 
-    expect(controller.createdName, 'Thesis Draft');
+    expect(log.createdName, 'Thesis Draft');
     expect(find.text(AppStrings.projectNameLabel), findsNothing);
   });
 
   testWidgets('rename project sheet pre-fills name and calls updateProject', (
     tester,
   ) async {
-    final controller = _FakeProjectsController();
+    final log = _ProjectCallLog();
     final project = _project(id: 'proj_1', name: 'Old Name');
     await tester.pumpWidget(
       _host(
-        controller,
+        log,
         (context) => showRenameProjectSheet(context, project: project),
       ),
     );
@@ -152,20 +163,17 @@ void main() {
     await tester.tap(find.text(AppStrings.save));
     await tester.pumpAndSettle();
 
-    expect(controller.updatedProjectId, 'proj_1');
-    expect(controller.updatedName, 'New Name');
+    expect(log.updatedProjectId, 'proj_1');
+    expect(log.updatedName, 'New Name');
   });
 
   testWidgets('actions sheet hides Archive and Delete for General inbox', (
     tester,
   ) async {
-    final controller = _FakeProjectsController();
+    final log = _ProjectCallLog();
     final inbox = _project(id: 'proj_inbox', name: 'General', isInbox: true);
     await tester.pumpWidget(
-      _host(
-        controller,
-        (context) => showProjectActionsSheet(context, project: inbox),
-      ),
+      _host(log, (context) => showProjectActionsSheet(context, project: inbox)),
     );
 
     await tester.tap(find.text('Open'));
@@ -179,43 +187,43 @@ void main() {
 
   testWidgets(
     'actions sheet archives non-inbox project and Undo toast unarchives it',
-    (tester,
-  ) async {
-    final controller = _FakeProjectsController();
-    final project = _project(id: 'proj_1', name: 'Side Project');
-    await tester.pumpWidget(
-      _host(
-        controller,
-        (context) => showProjectActionsSheet(context, project: project),
-      ),
-    );
+    (tester) async {
+      final log = _ProjectCallLog();
+      final project = _project(id: 'proj_1', name: 'Side Project');
+      await tester.pumpWidget(
+        _host(
+          log,
+          (context) => showProjectActionsSheet(context, project: project),
+        ),
+      );
 
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text(AppStrings.archive));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.archive));
+      await tester.pumpAndSettle();
 
-    expect(controller.archiveCalls, [(projectId: 'proj_1', archived: true)]);
-    expect(find.text(AppStrings.projectArchived), findsOneWidget);
+      expect(log.archiveCalls, [(projectId: 'proj_1', archived: true)]);
+      expect(find.text(AppStrings.projectArchived), findsOneWidget);
 
-    await tester.tap(find.text(AppStrings.undo));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.undo));
+      await tester.pumpAndSettle();
 
-    expect(controller.archiveCalls, [
-      (projectId: 'proj_1', archived: true),
-      (projectId: 'proj_1', archived: false),
-    ]);
-  });
+      expect(log.archiveCalls, [
+        (projectId: 'proj_1', archived: true),
+        (projectId: 'proj_1', archived: false),
+      ]);
+    },
+  );
 
   testWidgets('actions sheet confirms before deleting non-inbox project', (
     tester,
   ) async {
-    final controller = _FakeProjectsController();
+    final log = _ProjectCallLog();
     final project = _project(id: 'proj_1', name: 'Side Project');
     await tester.pumpWidget(
       _host(
-        controller,
+        log,
         (context) => showProjectActionsSheet(context, project: project),
       ),
     );
@@ -227,11 +235,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppStrings.deleteProjectConfirmTitle), findsOneWidget);
-    expect(controller.deletedProjectId, isNull);
+    expect(log.deletedProjectId, isNull);
 
     await tester.tap(find.text(AppStrings.delete));
     await tester.pumpAndSettle();
 
-    expect(controller.deletedProjectId, 'proj_1');
+    expect(log.deletedProjectId, 'proj_1');
   });
 }

@@ -27,10 +27,7 @@ Future<Task?> showQuickCaptureSheet(
 }
 
 class _QuickCaptureSheetBody extends ConsumerStatefulWidget {
-  const _QuickCaptureSheetBody({
-    this.initialProjectId,
-    this.hostMessenger,
-  });
+  const _QuickCaptureSheetBody({this.initialProjectId, this.hostMessenger});
 
   final String? initialProjectId;
   final ScaffoldMessengerState? hostMessenger;
@@ -141,10 +138,7 @@ class _QuickCaptureSheetBodyState
         const SizedBox(height: NotSpacing.lg),
         Text(AppStrings.projectLabel, style: textTheme.labelLarge),
         const SizedBox(height: NotSpacing.xxs),
-        Text(
-          AppStrings.quickCaptureProjectHelper,
-          style: textTheme.bodySmall,
-        ),
+        Text(AppStrings.quickCaptureProjectHelper, style: textTheme.bodySmall),
         const SizedBox(height: NotSpacing.sm),
         if (projects.isNotEmpty && selectedProjectId != null)
           NotFilterBar<String>(

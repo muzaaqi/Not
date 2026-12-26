@@ -12,9 +12,15 @@ import 'package:not_mobile/features/tasks/data/task_model.dart';
 import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
 import 'package:not_mobile/features/tasks/ui/quick_capture_sheet.dart';
 
-class _FakeTasksController extends TasksController {
+class _TaskCallLog {
   String? lastProjectId;
   String? lastTitle;
+}
+
+class _FakeTasksController extends TasksController {
+  _FakeTasksController(this._log);
+
+  final _TaskCallLog _log;
 
   @override
   FutureOr<void> build() {}
@@ -27,8 +33,8 @@ class _FakeTasksController extends TasksController {
     TaskStatus status = TaskStatus.todo,
     String? parentId,
   }) async {
-    lastProjectId = projectId;
-    lastTitle = title;
+    _log.lastProjectId = projectId;
+    _log.lastTitle = title;
     final now = DateTime.utc(2026, 12, 26, 7, 0);
     return Task(
       id: 'task_new',
@@ -62,36 +68,48 @@ Project _project({
   );
 }
 
+Widget _buildSheetHost(
+  WidgetTester tester, {
+  required _TaskCallLog log,
+  required List<Project> projects,
+}) {
+  final container = ProviderContainer(
+    overrides: [
+      projectsStreamProvider(includeArchived: false)
+          .overrideWith((ref) => Stream.value(projects)),
+      tasksControllerProvider.overrideWith(() => _FakeTasksController(log)),
+    ],
+  );
+  addTearDown(container.dispose);
+
+  return UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp(
+      theme: NotTheme.light(),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showQuickCaptureSheet(context),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 void main() {
   testWidgets(
     'defaults to General, shows explicit labels, and validates empty title',
     (tester) async {
-      final controller = _FakeTasksController();
+      final log = _TaskCallLog();
       final projects = [
         _project(id: 'proj_general', name: 'General', isInbox: true),
         _project(id: 'proj_thesis', name: 'Thesis'),
       ];
 
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            projectsStreamProvider(
-              includeArchived: false,
-            ).overrideWith((ref) => Stream.value(projects)),
-            tasksControllerProvider.overrideWith(() => controller),
-          ],
-          child: MaterialApp(
-            theme: NotTheme.light(),
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () => showQuickCaptureSheet(context),
-                  child: const Text('Open'),
-                ),
-              ),
-            ),
-          ),
-        ),
+        _buildSheetHost(tester, log: log, projects: projects),
       );
 
       await tester.tap(find.text('Open'));
@@ -106,39 +124,21 @@ void main() {
       await tester.pump();
 
       expect(find.text(AppStrings.taskTitleRequired), findsOneWidget);
-      expect(controller.lastTitle, isNull);
+      expect(log.lastTitle, isNull);
     },
   );
 
   testWidgets('creates a task in the selected project and closes the sheet', (
     tester,
   ) async {
-    final controller = _FakeTasksController();
+    final log = _TaskCallLog();
     final projects = [
       _project(id: 'proj_general', name: 'General', isInbox: true),
       _project(id: 'proj_thesis', name: 'Thesis'),
     ];
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          projectsStreamProvider(
-            includeArchived: false,
-          ).overrideWith((ref) => Stream.value(projects)),
-          tasksControllerProvider.overrideWith(() => controller),
-        ],
-        child: MaterialApp(
-          theme: NotTheme.light(),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showQuickCaptureSheet(context),
-                child: const Text('Open'),
-              ),
-            ),
-          ),
-        ),
-      ),
+      _buildSheetHost(tester, log: log, projects: projects),
     );
 
     await tester.tap(find.text('Open'));
@@ -150,8 +150,8 @@ void main() {
     await tester.tap(find.text(AppStrings.addTask));
     await tester.pumpAndSettle();
 
-    expect(controller.lastProjectId, 'proj_thesis');
-    expect(controller.lastTitle, 'Review literature');
+    expect(log.lastProjectId, 'proj_thesis');
+    expect(log.lastTitle, 'Review literature');
     expect(find.text(AppStrings.quickCapture), findsNothing);
     expect(find.text(AppStrings.taskCreated), findsOneWidget);
   });
@@ -159,28 +159,10 @@ void main() {
   testWidgets('disables submit when no active projects are available yet', (
     tester,
   ) async {
-    final controller = _FakeTasksController();
+    final log = _TaskCallLog();
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          projectsStreamProvider(
-            includeArchived: false,
-          ).overrideWith((ref) => Stream.value(const <Project>[])),
-          tasksControllerProvider.overrideWith(() => controller),
-        ],
-        child: MaterialApp(
-          theme: NotTheme.light(),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showQuickCaptureSheet(context),
-                child: const Text('Open'),
-              ),
-            ),
-          ),
-        ),
-      ),
+      _buildSheetHost(tester, log: log, projects: const <Project>[]),
     );
 
     await tester.tap(find.text('Open'));

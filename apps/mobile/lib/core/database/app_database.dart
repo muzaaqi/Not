@@ -116,8 +116,7 @@ class AppDatabase extends _$AppDatabase {
     return query.watch().map((rows) {
       final counts = <String, ({int todo, int doing, int done})>{};
       for (final row in rows) {
-        final current =
-            counts[row.projectId] ?? (todo: 0, doing: 0, done: 0);
+        final current = counts[row.projectId] ?? (todo: 0, doing: 0, done: 0);
         counts[row.projectId] = switch (row.status) {
           'todo' => (
             todo: current.todo + 1,

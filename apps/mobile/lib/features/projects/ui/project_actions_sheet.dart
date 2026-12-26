@@ -17,10 +17,7 @@ Future<void> showProjectActionsSheet(
     context: context,
     title: project.name,
     builder: (sheetContext) {
-      return _ProjectActionsSheetBody(
-        project: project,
-        hostContext: context,
-      );
+      return _ProjectActionsSheetBody(project: project, hostContext: context);
     },
   );
 }
@@ -139,9 +136,7 @@ class _ProjectActionsSheetBody extends ConsumerWidget {
           ),
         if (!project.isInbox) ...[
           _ActionRow(
-            icon: isArchived
-                ? LucideIcons.archiveRestore
-                : LucideIcons.archive,
+            icon: isArchived ? LucideIcons.archiveRestore : LucideIcons.archive,
             label: isArchived ? AppStrings.unarchive : AppStrings.archive,
             onTap: () => _toggleArchive(context, ref),
           ),
