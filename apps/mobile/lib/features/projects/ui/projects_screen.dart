@@ -11,7 +11,6 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
-import '../../auth/providers/auth_controller.dart';
 import '../data/project_model.dart';
 import '../data/project_task_counts.dart';
 import '../providers/projects_providers.dart';
@@ -65,36 +64,8 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     });
   }
 
-  Future<void> _confirmSignOut() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      useRootNavigator: true,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NotRadius.xl4),
-          ),
-          title: const Text(AppStrings.signOutConfirmTitle),
-          content: const Text(AppStrings.signOutConfirmBody),
-          actions: [
-            NotButton(
-              label: AppStrings.cancel,
-              variant: NotButtonVariant.outline,
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-            ),
-            NotButton(
-              label: AppStrings.signOut,
-              variant: NotButtonVariant.destructive,
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmed != true || !mounted) {
-      return;
-    }
-    await ref.read(authControllerProvider.notifier).signOut();
+  void _openSettings() {
+    GoRouter.maybeOf(context)?.push(AppRoutes.settings);
   }
 
   @override
@@ -135,9 +106,9 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 ),
                 NotButton(
                   variant: NotButtonVariant.icon,
-                  icon: LucideIcons.logOut,
-                  semanticLabel: AppStrings.signOut,
-                  onPressed: _confirmSignOut,
+                  icon: LucideIcons.settings,
+                  semanticLabel: AppStrings.settingsTitle,
+                  onPressed: _openSettings,
                 ),
               ],
             ),

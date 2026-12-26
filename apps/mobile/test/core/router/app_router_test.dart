@@ -21,6 +21,9 @@ import 'package:not_mobile/features/notes/ui/note_editor_screen.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/data/project_task_counts.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
+import 'package:not_mobile/features/settings/data/api_key_model.dart';
+import 'package:not_mobile/features/settings/providers/settings_providers.dart';
+import 'package:not_mobile/features/settings/ui/settings_screen.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
 import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
 import 'package:not_mobile/features/tasks/ui/project_board_screen.dart';
@@ -671,6 +674,53 @@ void main() {
       await tester.tap(find.text('Architecture Notes'));
       await tester.pumpAndSettle();
       expect(find.byType(NoteEditorScreen), findsOneWidget);
+      expect(find.byType(NotFloatingNav), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'navigates from Projects header settings button to SettingsScreen',
+    (tester) async {
+      const user = AuthUser(
+        id: 'user-1',
+        email: 'pilot@example.com',
+        name: 'Pilot',
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(
+            () => _ControlledAuthController(
+              () async => const AuthState.authenticated(user),
+            ),
+          ),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus()),
+          ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value(const <Project>[])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
+          apiKeysProvider.overrideWith((ref) async => const <ApiKeySummary>[]),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: NotTheme.light(),
+            routerConfig: container.read(appRouterProvider),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel(AppStrings.settingsTitle));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.byType(NotFloatingNav), findsNothing);
     },
   );
