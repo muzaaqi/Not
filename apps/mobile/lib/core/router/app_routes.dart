@@ -5,5 +5,6 @@ abstract final class AppRoutes {
   static String projectBoard(String projectId) => '/projects/$projectId';
   static const String active = '/active';
   static const String notes = '/notes';
+  static String noteDetail(String noteId) => '/notes/$noteId';
   static const String settings = '/settings';
 }

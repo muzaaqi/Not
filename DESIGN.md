@@ -341,8 +341,7 @@ this before release.
   per-item action affordances (status advance or overflow menu), and accessible labels for every icon-only control.
 - **Project board:** status bar (Todo, Doing, Done with counts), one column at a time, full-width compact cards,
   swipe right to advance.
-- **Note:** Read / Edit / Source switch. Markdown is styled with the tokens above; the Mermaid theme is mapped to the
-  same tokens in light and dark.
+- **Note:** compact icon-only pill in the AppBar (`Read` / `Live Edit` / `Raw Source` with `Tooltip` and `Semantics` labels) saves vertical space above the keyboard. Markdown is styled with the tokens above; the Mermaid theme is mapped to the same tokens in light and dark.
 - **Empty states:** render **directly on the page background with no card or border container**, **centered both
   vertically and horizontally**, with a clear **icon above the title**, one concise line of helper text, and one
   primary action button.
@@ -353,22 +352,22 @@ this before release.
 
 ## 6. Components (v0.1 list)
 
-| Component         | Notes                                                                           |
-| ----------------- | ------------------------------------------------------------------------------- |
-| Tile              | Bento surface using `tile-1..3`, `tile-foreground`; hero tile uses `primary`    |
-| Card              | `card` surface, 24 px radius, no shadow                                         |
-| Chip              | `*-soft` background with `*-soft-foreground` text                               |
-| Button            | primary, secondary, ghost, destructive; 48 dp minimum height                    |
-| Bottom nav        | floating pill with 3 tabs (icon + label below); active item uses `primary-soft` |
-| Add button        | circular, `primary`, detached beside the nav pill (8-12 px gap)                 |
-| Board card        | title, subtask progress, linked-note count, agent badge; compact variant        |
-| Bottom sheet      | rounded top corners, soft shadow; every input and chip group explicitly labeled |
-| Search and filter | search bar plus filter chip row on list screens (Active, Notes, Boards)         |
-| Undo toast        | 5 seconds, appears after delete, move and archive                               |
-| Empty state       | no container, centered H+V on background, icon above title, text, 1 next action |
-| Agent badge       | `agent-soft` chip with the agent name                                           |
-| Segmented control | Read / Edit / Source                                                            |
-| Progress bar      | `primary` fill on a muted track                                                 |
+| Component         | Notes                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| Tile              | Bento surface using `tile-1..3`, `tile-foreground`; hero tile uses `primary`                  |
+| Card              | `card` surface, 24 px radius, no shadow                                                       |
+| Chip              | `*-soft` background with `*-soft-foreground` text                                             |
+| Button            | primary, secondary, ghost, destructive; 48 dp minimum height                                  |
+| Bottom nav        | floating pill with 3 tabs (icon + label below); active item uses `primary-soft`               |
+| Add button        | circular, `primary`, detached beside the nav pill (8-12 px gap)                               |
+| Board card        | title, subtask progress, linked-note count, agent badge; compact variant                      |
+| Bottom sheet      | rounded top corners, soft shadow; every input and chip group explicitly labeled               |
+| Search and filter | search bar plus filter chip row on list screens (Active, Notes, Boards)                       |
+| Undo toast        | 5 seconds, appears after delete, move and archive                                             |
+| Empty state       | no container, centered H+V on background, icon above title, text, 1 next action               |
+| Agent badge       | `agent-soft` chip with the agent name                                                         |
+| Note mode pill    | Compact icon-only AppBar pill (`Read`, `Live Edit`, `Raw Source`) with tooltips and semantics |
+| Progress bar      | `primary` fill on a muted track                                                               |
 
 ## 7. Motion and feedback
 

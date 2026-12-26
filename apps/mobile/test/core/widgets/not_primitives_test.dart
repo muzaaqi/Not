@@ -251,6 +251,7 @@ void main() {
             icon: LucideIcons.plus,
             title: 'No items',
             description: 'Create your first item.',
+            mediaVariant: NotEmptyMediaVariant.plain,
           ),
         ),
       );

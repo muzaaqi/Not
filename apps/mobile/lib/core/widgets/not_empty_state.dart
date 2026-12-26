@@ -11,7 +11,7 @@ class NotEmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.description,
-    this.mediaVariant = NotEmptyMediaVariant.plain,
+    this.mediaVariant = NotEmptyMediaVariant.icon,
     this.actionLabel,
     this.onAction,
   });

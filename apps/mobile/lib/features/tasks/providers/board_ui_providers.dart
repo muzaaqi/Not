@@ -39,6 +39,18 @@ class AddTaskDraft {
   }
 }
 
+enum ProjectSection { board, notes }
+
+@Riverpod(keepAlive: true)
+class ActiveProjectSection extends _$ActiveProjectSection {
+  @override
+  ProjectSection build() => ProjectSection.board;
+
+  void setSection(ProjectSection section) {
+    state = section;
+  }
+}
+
 @Riverpod(keepAlive: true)
 class ActiveBoardStatus extends _$ActiveBoardStatus {
   @override

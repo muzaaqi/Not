@@ -1,9 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/router/app_shell.dart';
+import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
@@ -102,6 +105,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     final countsMap =
         ref.watch(projectTaskCountsProvider).value ??
         const <String, ProjectTaskCounts>{};
+    final swipeConfig = ref.watch(projectSwipeActionsProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,114 +170,123 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
 
               final filtered = _applyFilters(allProjects);
 
-              return RefreshIndicator(
-                onRefresh: () => ref.read(syncEngineProvider).syncNow(),
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NotSpacing.lg,
-                          NotSpacing.xs,
-                          NotSpacing.lg,
-                          NotSpacing.md,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NotSpacing.lg,
+                      NotSpacing.xs,
+                      NotSpacing.lg,
+                      NotSpacing.md,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        NotSearchBar(
+                          controller: _searchController,
+                          onChanged: (value) {
+                            setState(() => _query = value);
+                          },
+                          onClear: () {
+                            setState(() => _query = '');
+                          },
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            NotSearchBar(
-                              controller: _searchController,
-                              onChanged: (value) {
-                                setState(() => _query = value);
-                              },
-                              onClear: () {
-                                setState(() => _query = '');
-                              },
+                        const SizedBox(height: NotSpacing.sm),
+                        NotFilterBar<_ProjectFilter>(
+                          variant: NotFilterVariant.outline,
+                          selected: _filter,
+                          onSelected: (value) {
+                            setState(() => _filter = value);
+                          },
+                          options: const [
+                            NotFilterOption<_ProjectFilter>(
+                              value: _ProjectFilter.all,
+                              label: AppStrings.filterAll,
+                              icon: LucideIcons.layers,
                             ),
-                            const SizedBox(height: NotSpacing.sm),
-                            NotFilterBar<_ProjectFilter>(
-                              variant: NotFilterVariant.outline,
-                              selected: _filter,
-                              onSelected: (value) {
-                                setState(() => _filter = value);
-                              },
-                              options: const [
-                                NotFilterOption<_ProjectFilter>(
-                                  value: _ProjectFilter.all,
-                                  label: AppStrings.filterAll,
-                                  icon: LucideIcons.layers,
-                                ),
-                                NotFilterOption<_ProjectFilter>(
-                                  value: _ProjectFilter.pinned,
-                                  label: AppStrings.filterPinned,
-                                  icon: LucideIcons.pin,
-                                ),
-                                NotFilterOption<_ProjectFilter>(
-                                  value: _ProjectFilter.archived,
-                                  label: AppStrings.filterArchived,
-                                  icon: LucideIcons.archive,
-                                ),
-                              ],
+                            NotFilterOption<_ProjectFilter>(
+                              value: _ProjectFilter.pinned,
+                              label: AppStrings.filterPinned,
+                              icon: LucideIcons.pin,
+                            ),
+                            NotFilterOption<_ProjectFilter>(
+                              value: _ProjectFilter.archived,
+                              label: AppStrings.filterArchived,
+                              icon: LucideIcons.archive,
                             ),
                           ],
                         ),
-                      ),
+                      ],
                     ),
-                    if (filtered.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child:
-                            (_filter == _ProjectFilter.all &&
-                                _query.trim().isEmpty)
-                            ? NotEmptyState(
-                                icon: LucideIcons.archive,
-                                mediaVariant: NotEmptyMediaVariant.icon,
-                                title: AppStrings.emptyProjectsTitle,
-                                description:
-                                    AppStrings.onlyArchivedProjectsBody,
-                                actionLabel: AppStrings.viewArchived,
-                                onAction: () {
-                                  setState(
-                                    () => _filter = _ProjectFilter.archived,
+                  ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: () => ref.read(syncEngineProvider).syncNow(),
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          if (filtered.isEmpty)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child:
+                                  (_filter == _ProjectFilter.all &&
+                                      _query.trim().isEmpty)
+                                  ? NotEmptyState(
+                                      icon: LucideIcons.archive,
+                                      mediaVariant: NotEmptyMediaVariant.icon,
+                                      title: AppStrings.emptyProjectsTitle,
+                                      description:
+                                          AppStrings.onlyArchivedProjectsBody,
+                                      actionLabel: AppStrings.viewArchived,
+                                      onAction: () {
+                                        setState(
+                                          () =>
+                                              _filter = _ProjectFilter.archived,
+                                        );
+                                      },
+                                    )
+                                  : NotEmptyState(
+                                      icon: LucideIcons.searchX,
+                                      mediaVariant: NotEmptyMediaVariant.icon,
+                                      title: AppStrings.noMatchingProjectsTitle,
+                                      description:
+                                          AppStrings.noMatchingProjectsBody,
+                                      actionLabel: AppStrings.clearFilters,
+                                      onAction: _clearFilters,
+                                    ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                NotSpacing.lg,
+                                0,
+                                NotSpacing.lg,
+                                AppShell.bottomClearance +
+                                    MediaQuery.paddingOf(context).bottom,
+                              ),
+                              sliver: SliverList.separated(
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: NotSpacing.md),
+                                itemBuilder: (context, index) {
+                                  final project = filtered[index];
+                                  final counts =
+                                      countsMap[project.id] ??
+                                      const ProjectTaskCounts();
+                                  return _ProjectCard(
+                                    project: project,
+                                    counts: counts,
+                                    swipeConfig: swipeConfig,
                                   );
                                 },
-                              )
-                            : NotEmptyState(
-                                icon: LucideIcons.searchX,
-                                mediaVariant: NotEmptyMediaVariant.icon,
-                                title: AppStrings.noMatchingProjectsTitle,
-                                description: AppStrings.noMatchingProjectsBody,
-                                actionLabel: AppStrings.clearFilters,
-                                onAction: _clearFilters,
                               ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NotSpacing.lg,
-                          0,
-                          NotSpacing.lg,
-                          NotSpacing.xl,
-                        ),
-                        sliver: SliverList.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: NotSpacing.md),
-                          itemBuilder: (context, index) {
-                            final project = filtered[index];
-                            final counts =
-                                countsMap[project.id] ??
-                                const ProjectTaskCounts();
-                            return _ProjectCard(
-                              project: project,
-                              counts: counts,
-                            );
-                          },
-                        ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                ],
               );
             },
           ),
@@ -283,19 +296,190 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
   }
 }
 
-class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({required this.project, required this.counts});
+class _ProjectCard extends ConsumerWidget {
+  const _ProjectCard({
+    required this.project,
+    required this.counts,
+    required this.swipeConfig,
+  });
 
   final Project project;
   final ProjectTaskCounts counts;
+  final ProjectSwipeConfig swipeConfig;
+
+  bool _isAllowed(ProjectSwipeAction action) {
+    if (action == ProjectSwipeAction.none) {
+      return false;
+    }
+    if (project.isInbox &&
+        (action == ProjectSwipeAction.archive ||
+            action == ProjectSwipeAction.delete)) {
+      return false;
+    }
+    if (project.archivedAt != null && action == ProjectSwipeAction.pin) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _handleAction(
+    BuildContext context,
+    WidgetRef ref,
+    ProjectSwipeAction action,
+  ) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final controller = ref.read(projectsControllerProvider.notifier);
+    switch (action) {
+      case ProjectSwipeAction.pin:
+        await controller.updateProject(
+          projectId: project.id,
+          pinned: project.pinnedAt == null,
+        );
+      case ProjectSwipeAction.archive:
+        final nextArchived = project.archivedAt == null;
+        await controller.updateProject(
+          projectId: project.id,
+          archived: nextArchived,
+        );
+        if (messenger != null && messenger.mounted) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                behavior: SnackBarBehavior.floating,
+                duration: NotDuration.toast,
+                content: Text(
+                  nextArchived
+                      ? AppStrings.projectArchived
+                      : AppStrings.projectUnarchived,
+                ),
+                action: SnackBarAction(
+                  label: AppStrings.undo,
+                  onPressed: () {
+                    controller.updateProject(
+                      projectId: project.id,
+                      archived: !nextArchived,
+                    );
+                  },
+                ),
+              ),
+            );
+        }
+      case ProjectSwipeAction.delete:
+        final confirmed = await showDialog<bool>(
+          context: context,
+          useRootNavigator: true,
+          builder: (dialogContext) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(NotRadius.xl4),
+              ),
+              title: const Text(AppStrings.deleteProjectConfirmTitle),
+              content: const Text(AppStrings.deleteProjectConfirmBody),
+              actions: [
+                NotButton(
+                  label: AppStrings.cancel,
+                  variant: NotButtonVariant.outline,
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                ),
+                NotButton(
+                  label: AppStrings.delete,
+                  variant: NotButtonVariant.destructive,
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                ),
+              ],
+            );
+          },
+        );
+        if (confirmed != true) {
+          return;
+        }
+        await controller.deleteProject(project.id);
+        if (messenger != null && messenger.mounted) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text(AppStrings.projectDeleted)),
+            );
+        }
+      case ProjectSwipeAction.none:
+        return;
+    }
+  }
+
+  Widget _buildSwipeBackground(
+    BuildContext context, {
+    required ProjectSwipeAction action,
+    required bool isStartToEnd,
+  }) {
+    final scheme = context.colorScheme;
+    final notColors = context.notColors;
+    final (background, foreground, icon, label) = switch (action) {
+      ProjectSwipeAction.pin => (
+        notColors.primarySoft,
+        notColors.primarySoftForeground,
+        project.pinnedAt != null ? LucideIcons.pinOff : LucideIcons.pin,
+        project.pinnedAt != null ? AppStrings.unpin : AppStrings.pin,
+      ),
+      ProjectSwipeAction.archive => (
+        notColors.warningSoft,
+        notColors.warningSoftForeground,
+        project.archivedAt != null
+            ? LucideIcons.archiveRestore
+            : LucideIcons.archive,
+        project.archivedAt != null ? AppStrings.unarchive : AppStrings.archive,
+      ),
+      ProjectSwipeAction.delete => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        LucideIcons.trash2,
+        AppStrings.delete,
+      ),
+      ProjectSwipeAction.none => (
+        Colors.transparent,
+        Colors.transparent,
+        LucideIcons.circle,
+        '',
+      ),
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(NotRadius.xl4),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: NotSpacing.lg),
+      alignment: isStartToEnd ? Alignment.centerLeft : Alignment.centerRight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!isStartToEnd) ...[
+            Text(
+              label,
+              style: context.textTheme.labelLarge?.copyWith(color: foreground),
+            ),
+            const SizedBox(width: NotSpacing.xs),
+          ],
+          Icon(icon, size: NotIconSize.md, color: foreground),
+          if (isStartToEnd) ...[
+            const SizedBox(width: NotSpacing.xs),
+            Text(
+              label,
+              style: context.textTheme.labelLarge?.copyWith(color: foreground),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
     final hasCustomIcon = project.icon != null && project.icon!.isNotEmpty;
 
-    return NotCard(
+    final card = NotCard(
       size: NotCardSize.sm,
       onTap: () {
         GoRouter.maybeOf(context)?.go(AppRoutes.projectBoard(project.id));
@@ -405,6 +589,48 @@ class _ProjectCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+
+    final canSwipeRight = _isAllowed(swipeConfig.swipeRight);
+    final canSwipeLeft = _isAllowed(swipeConfig.swipeLeft);
+    if (!canSwipeRight && !canSwipeLeft) {
+      return card;
+    }
+
+    final direction = canSwipeRight && canSwipeLeft
+        ? DismissDirection.horizontal
+        : (canSwipeRight
+              ? DismissDirection.startToEnd
+              : DismissDirection.endToStart);
+
+    return Dismissible(
+      key: ValueKey('project_swipe_${project.id}'),
+      direction: direction,
+      confirmDismiss: (dismissDirection) async {
+        HapticFeedback.lightImpact();
+        if (dismissDirection == DismissDirection.startToEnd && canSwipeRight) {
+          await _handleAction(context, ref, swipeConfig.swipeRight);
+        } else if (dismissDirection == DismissDirection.endToStart &&
+            canSwipeLeft) {
+          await _handleAction(context, ref, swipeConfig.swipeLeft);
+        }
+        return false;
+      },
+      background: canSwipeRight
+          ? _buildSwipeBackground(
+              context,
+              action: swipeConfig.swipeRight,
+              isStartToEnd: true,
+            )
+          : const SizedBox.shrink(),
+      secondaryBackground: canSwipeLeft
+          ? _buildSwipeBackground(
+              context,
+              action: swipeConfig.swipeLeft,
+              isStartToEnd: false,
+            )
+          : const SizedBox.shrink(),
+      child: card,
     );
   }
 }

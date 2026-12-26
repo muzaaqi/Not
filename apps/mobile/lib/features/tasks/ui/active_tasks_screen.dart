@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/router/app_shell.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
@@ -320,137 +321,147 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
               final filtered = _applyFilters(allActive);
               final groups = _groupByProject(filtered);
 
-              return RefreshIndicator(
-                onRefresh: () => ref.read(syncEngineProvider).syncNow(),
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NotSpacing.lg,
-                          NotSpacing.xs,
-                          NotSpacing.lg,
-                          NotSpacing.sm,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NotSpacing.lg,
+                      NotSpacing.xs,
+                      NotSpacing.lg,
+                      NotSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        NotSearchBar(
+                          controller: _searchController,
+                          onChanged: (value) {
+                            setState(() => _query = value);
+                          },
+                          onClear: () {
+                            setState(() => _query = '');
+                          },
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            NotSearchBar(
-                              controller: _searchController,
-                              onChanged: (value) {
-                                setState(() => _query = value);
-                              },
-                              onClear: () {
-                                setState(() => _query = '');
-                              },
+                        const SizedBox(height: NotSpacing.sm),
+                        NotFilterBar<_ActiveCreatorFilter>(
+                          variant: NotFilterVariant.outline,
+                          selected: _filter,
+                          onSelected: (value) {
+                            setState(() => _filter = value);
+                          },
+                          options: const [
+                            NotFilterOption<_ActiveCreatorFilter>(
+                              value: _ActiveCreatorFilter.all,
+                              label: AppStrings.filterAll,
+                              icon: LucideIcons.layers,
                             ),
-                            const SizedBox(height: NotSpacing.sm),
-                            NotFilterBar<_ActiveCreatorFilter>(
-                              variant: NotFilterVariant.outline,
-                              selected: _filter,
-                              onSelected: (value) {
-                                setState(() => _filter = value);
-                              },
-                              options: const [
-                                NotFilterOption<_ActiveCreatorFilter>(
-                                  value: _ActiveCreatorFilter.all,
-                                  label: AppStrings.filterAll,
-                                  icon: LucideIcons.layers,
-                                ),
-                                NotFilterOption<_ActiveCreatorFilter>(
-                                  value: _ActiveCreatorFilter.human,
-                                  label: AppStrings.filterHuman,
-                                  icon: LucideIcons.user,
-                                ),
-                                NotFilterOption<_ActiveCreatorFilter>(
-                                  value: _ActiveCreatorFilter.agent,
-                                  label: AppStrings.filterAgent,
-                                  icon: LucideIcons.bot,
-                                ),
-                              ],
+                            NotFilterOption<_ActiveCreatorFilter>(
+                              value: _ActiveCreatorFilter.human,
+                              label: AppStrings.filterHuman,
+                              icon: LucideIcons.user,
+                            ),
+                            NotFilterOption<_ActiveCreatorFilter>(
+                              value: _ActiveCreatorFilter.agent,
+                              label: AppStrings.filterAgent,
+                              icon: LucideIcons.bot,
                             ),
                           ],
                         ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: () => ref.read(syncEngineProvider).syncNow(),
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          if (groups.isEmpty)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: NotEmptyState(
+                                icon: LucideIcons.searchX,
+                                mediaVariant: NotEmptyMediaVariant.icon,
+                                title: AppStrings.noMatchingTasksTitle,
+                                description: AppStrings.noMatchingTasksBody,
+                                actionLabel: AppStrings.clearFilters,
+                                onAction: _clearFilters,
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                NotSpacing.lg,
+                                0,
+                                NotSpacing.lg,
+                                AppShell.bottomClearance +
+                                    MediaQuery.paddingOf(context).bottom,
+                              ),
+                              sliver: SliverList.separated(
+                                itemCount: groups.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: NotSpacing.lg),
+                                itemBuilder: (context, index) {
+                                  final group = groups[index];
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _buildGroupHeader(context, group),
+                                      const SizedBox(height: NotSpacing.xs),
+                                      for (
+                                        var taskIndex = 0;
+                                        taskIndex < group.tasks.length;
+                                        taskIndex++
+                                      ) ...[
+                                        if (taskIndex > 0)
+                                          const SizedBox(height: NotSpacing.md),
+                                        Builder(
+                                          builder: (context) {
+                                            final item = group.tasks[taskIndex];
+                                            final task = item.task;
+                                            final subtasks =
+                                                subtaskCounts[task.id];
+                                            return TaskCard(
+                                              task: task,
+                                              totalSubtasks:
+                                                  subtasks?.total ?? 0,
+                                              doneSubtasks: subtasks?.done ?? 0,
+                                              linkedNotesCount:
+                                                  linkCounts[task.id] ?? 0,
+                                              onTap: () => showTaskDetailSheet(
+                                                context,
+                                                projectId: task.projectId,
+                                                taskId: task.id,
+                                              ),
+                                              onLongPress: () =>
+                                                  showTaskActionsSheet(
+                                                    context,
+                                                    task: task,
+                                                  ),
+                                              onAdvance: () => _moveTaskStatus(
+                                                task,
+                                                TaskStatus.done,
+                                              ),
+                                              onRegress: () => _moveTaskStatus(
+                                                task,
+                                                TaskStatus.todo,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (groups.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: NotEmptyState(
-                          icon: LucideIcons.searchX,
-                          mediaVariant: NotEmptyMediaVariant.icon,
-                          title: AppStrings.noMatchingTasksTitle,
-                          description: AppStrings.noMatchingTasksBody,
-                          actionLabel: AppStrings.clearFilters,
-                          onAction: _clearFilters,
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NotSpacing.lg,
-                          0,
-                          NotSpacing.lg,
-                          NotSpacing.xl,
-                        ),
-                        sliver: SliverList.separated(
-                          itemCount: groups.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: NotSpacing.lg),
-                          itemBuilder: (context, index) {
-                            final group = groups[index];
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildGroupHeader(context, group),
-                                const SizedBox(height: NotSpacing.xs),
-                                for (
-                                  var taskIndex = 0;
-                                  taskIndex < group.tasks.length;
-                                  taskIndex++
-                                ) ...[
-                                  if (taskIndex > 0)
-                                    const SizedBox(height: NotSpacing.md),
-                                  Builder(
-                                    builder: (context) {
-                                      final item = group.tasks[taskIndex];
-                                      final task = item.task;
-                                      final subtasks = subtaskCounts[task.id];
-                                      return TaskCard(
-                                        task: task,
-                                        totalSubtasks: subtasks?.total ?? 0,
-                                        doneSubtasks: subtasks?.done ?? 0,
-                                        linkedNotesCount:
-                                            linkCounts[task.id] ?? 0,
-                                        onTap: () => showTaskDetailSheet(
-                                          context,
-                                          projectId: task.projectId,
-                                          taskId: task.id,
-                                        ),
-                                        onLongPress: () => showTaskActionsSheet(
-                                          context,
-                                          task: task,
-                                        ),
-                                        onAdvance: () => _moveTaskStatus(
-                                          task,
-                                          TaskStatus.done,
-                                        ),
-                                        onRegress: () => _moveTaskStatus(
-                                          task,
-                                          TaskStatus.todo,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               );
             },
           ),

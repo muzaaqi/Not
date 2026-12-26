@@ -45,6 +45,30 @@ class NotesRepository {
         .map((rows) => rows.map(_toLink).toList());
   }
 
+  Stream<NoteDetail?> watchNoteDetail(String noteId) {
+    return database.watchNoteById(noteId).map((row) {
+      if (row == null) {
+        return null;
+      }
+      final hasFullBody = row.bodyMarkdown != null;
+      return _toDetail(
+        row,
+        row.bodyMarkdown ?? row.bodyPreview,
+        isBodyLoaded: hasFullBody,
+      );
+    });
+  }
+
+  Stream<List<TaskNoteLink>> watchNoteLinks(String noteId) {
+    return database
+        .watchLinksForNote(noteId)
+        .map((rows) => rows.map(_toLink).toList());
+  }
+
+  Stream<Map<String, int>> watchAllNoteLinkCounts() {
+    return database.watchAllNoteLinkCounts();
+  }
+
   Future<NoteDetail?> getNoteDetail(String noteId) async {
     final local = await database.getNoteById(noteId);
     if (local != null && local.bodyMarkdown != null) {
@@ -103,7 +127,7 @@ class NotesRepository {
     } on DioException catch (error) {
       final mapped = ApiError.fromDioException(error);
       if (local != null && mapped is NetworkError) {
-        return _toDetail(local, local.bodyPreview);
+        return _toDetail(local, local.bodyPreview, isBodyLoaded: false);
       }
       if (mapped is NotFoundError) {
         return null;
@@ -519,10 +543,15 @@ class NotesRepository {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       hasPendingSync: row.syncState != SyncState.synced.name,
+      hasDiagram: (row.bodyMarkdown ?? row.bodyPreview).contains('```mermaid'),
     );
   }
 
-  NoteDetail _toDetail(LocalNote row, String bodyMarkdown) {
+  NoteDetail _toDetail(
+    LocalNote row,
+    String bodyMarkdown, {
+    bool isBodyLoaded = true,
+  }) {
     return NoteDetail(
       id: row.id,
       projectId: row.projectId,
@@ -535,6 +564,7 @@ class NotesRepository {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       hasPendingSync: row.syncState != SyncState.synced.name,
+      isBodyLoaded: isBodyLoaded,
     );
   }
 

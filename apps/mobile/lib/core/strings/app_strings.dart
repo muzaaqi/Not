@@ -160,6 +160,70 @@ abstract final class AppStrings {
   static const String errorLoadTasks =
       'Could not load tasks from device storage.';
   static const String openProjectBoardLabel = 'Open project board';
+  static const String createNote = 'Create note';
+  static const String newNote = 'New note';
+  static const String untitledNote = 'Untitled note';
+  static const String noteCreated = 'Note created';
+  static const String noteMoved = 'Note moved';
+  static const String noteDeleted = 'Note deleted';
+  static const String noteActionsLabel = 'Note actions';
+  static const String moveNoteClearsLinksWarning =
+      'Moving this note removes its linked tasks.';
+  static const String deleteNoteConfirmTitle = 'Delete note?';
+  static const String deleteNoteConfirmBody =
+      'This note will be moved to trash.';
+  static const String copyMarkdown = 'Copy as Markdown';
+  static const String markdownCopied = 'Markdown copied';
+  static const String exportMarkdown = 'Export .md';
+  static const String markdownExported = 'Exported to documents';
+  static const String filterWithDiagrams = 'With diagrams';
+  static const String noMatchingNotesTitle = 'No matching notes';
+  static const String noMatchingNotesBody = 'Try a different search or filter.';
+  static const String errorLoadNotes =
+      'Could not load notes from device storage.';
+  static const String diagramRenderError = 'Diagram could not render';
+  static const String diagramShowCode = 'Source';
+  static const String diagramBadgeLabel = 'Diagram';
+  static const String diagramTemplateFlowchart = 'Flowchart';
+  static const String diagramTemplateEr = 'ER diagram';
+  static const String diagramTemplateClass = 'Class diagram';
+  static const String diagramTemplateSequence = 'Sequence diagram';
+  static const String insertDiagram = 'Insert diagram';
+  static const String linkedTasksLabel = 'Linked tasks';
+  static const String linkTask = 'Link task';
+  static const String linkNote = 'Link note';
+  static const String unlink = 'Unlink';
+  static const String createLinkedNote = 'Create note';
+  static const String noLinkedTasks = 'No tasks linked to this note yet.';
+  static const String noLinkedNotes = 'No notes linked to this task yet.';
+  static const String selectTaskToLink = 'Select a task to link';
+  static const String selectNoteToLink = 'Select a note to link';
+  static const String tabBoard = 'Board';
+  static const String tabNotes = 'Notes';
+  static const String openNoteLabel = 'Open note';
+  static const String noteNotFound = 'Note not found';
+  static const String wikiLinkNotFound =
+      'Linked note not found in this project.';
+  static const String quickCaptureTypeTask = 'Task';
+  static const String quickCaptureTypeNote = 'Note';
+  static const String toolbarHeading = 'Heading';
+  static const String toolbarBold = 'Bold';
+  static const String toolbarItalic = 'Italic';
+  static const String toolbarStrike = 'Strikethrough';
+  static const String toolbarBulletList = 'Bullet list';
+  static const String toolbarChecklist = 'Checklist';
+  static const String toolbarLink = 'Link';
+  static const String toolbarCode = 'Code block';
+  static const String toolbarQuote = 'Quote';
+  static const String toolbarTable = 'Table';
+  static const String toolbarWikiLink = 'Wiki link';
+  static const String tasksCountSingular = 'task';
+  static const String tasksCountPlural = 'tasks';
+  static const String agentLabel = 'Agent';
+  static const String noteBodyHint = 'Write in Markdown...';
+  static const String noteTitleRequired = 'Enter a note title.';
+  static const String saveFailed = 'Could not save changes.';
+  static const String externalLinkCopied = 'Link copied';
 
   static const List<String> allValues = [
     appName,
@@ -294,5 +358,65 @@ abstract final class AppStrings {
     noMatchingTasksBody,
     errorLoadTasks,
     openProjectBoardLabel,
+    createNote,
+    newNote,
+    untitledNote,
+    noteCreated,
+    noteMoved,
+    noteDeleted,
+    noteActionsLabel,
+    moveNoteClearsLinksWarning,
+    deleteNoteConfirmTitle,
+    deleteNoteConfirmBody,
+    copyMarkdown,
+    markdownCopied,
+    exportMarkdown,
+    markdownExported,
+    filterWithDiagrams,
+    noMatchingNotesTitle,
+    noMatchingNotesBody,
+    errorLoadNotes,
+    diagramRenderError,
+    diagramShowCode,
+    diagramBadgeLabel,
+    diagramTemplateFlowchart,
+    diagramTemplateEr,
+    diagramTemplateClass,
+    diagramTemplateSequence,
+    insertDiagram,
+    linkedTasksLabel,
+    linkTask,
+    linkNote,
+    unlink,
+    createLinkedNote,
+    noLinkedTasks,
+    noLinkedNotes,
+    selectTaskToLink,
+    selectNoteToLink,
+    tabBoard,
+    tabNotes,
+    openNoteLabel,
+    noteNotFound,
+    wikiLinkNotFound,
+    quickCaptureTypeTask,
+    quickCaptureTypeNote,
+    toolbarHeading,
+    toolbarBold,
+    toolbarItalic,
+    toolbarStrike,
+    toolbarBulletList,
+    toolbarChecklist,
+    toolbarLink,
+    toolbarCode,
+    toolbarQuote,
+    toolbarTable,
+    toolbarWikiLink,
+    tasksCountSingular,
+    tasksCountPlural,
+    agentLabel,
+    noteBodyHint,
+    noteTitleRequired,
+    saveFailed,
+    externalLinkCopied,
   ];
 }

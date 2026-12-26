@@ -14,6 +14,8 @@ class AppShell extends StatelessWidget {
     this.addSemanticLabel = AppStrings.quickCapture,
   });
 
+  static const double bottomClearance = 104;
+
   final StatefulNavigationShell navigationShell;
   final VoidCallback? onAddPressed;
   final String addSemanticLabel;
@@ -33,6 +35,7 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: context.colorScheme.surface,
       body: SafeArea(
         bottom: false,

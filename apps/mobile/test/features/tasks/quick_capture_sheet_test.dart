@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:not_mobile/core/strings/app_strings.dart';
 import 'package:not_mobile/core/theme/theme.dart';
 import 'package:not_mobile/core/widgets/not_button.dart';
+import 'package:not_mobile/features/notes/data/note_model.dart';
+import 'package:not_mobile/features/notes/providers/notes_providers.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
@@ -15,6 +17,39 @@ import 'package:not_mobile/features/tasks/ui/quick_capture_sheet.dart';
 class _TaskCallLog {
   String? lastProjectId;
   String? lastTitle;
+  String? lastNoteProjectId;
+  String? lastNoteTitle;
+}
+
+class _FakeNotesController extends NotesController {
+  _FakeNotesController(this._log);
+
+  final _TaskCallLog _log;
+
+  @override
+  FutureOr<void> build() {}
+
+  @override
+  Future<NoteDetail> createNote({
+    required String projectId,
+    required String title,
+    String bodyMarkdown = '',
+    bool pinned = false,
+  }) async {
+    _log.lastNoteProjectId = projectId;
+    _log.lastNoteTitle = title;
+    final now = DateTime.utc(2026, 12, 26, 10, 0);
+    return NoteDetail(
+      id: 'note_new',
+      projectId: projectId,
+      title: title,
+      bodyMarkdown: bodyMarkdown,
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
 }
 
 class _FakeTasksController extends TasksController {
@@ -78,6 +113,7 @@ Widget _buildSheetHost(
       projectsStreamProvider(includeArchived: false)
           .overrideWith((ref) => Stream.value(projects)),
       tasksControllerProvider.overrideWith(() => _FakeTasksController(log)),
+      notesControllerProvider.overrideWith(() => _FakeNotesController(log)),
     ],
   );
   addTearDown(container.dispose);
@@ -173,4 +209,33 @@ void main() {
     );
     expect(addButton.onPressed, isNull);
   });
+
+  testWidgets(
+    'switches to Note mode and creates a note in General without requiring project selection',
+    (tester) async {
+      final log = _TaskCallLog();
+      final projects = [
+        _project(id: 'proj_general', name: 'General', isInbox: true),
+        _project(id: 'proj_thesis', name: 'Thesis'),
+      ];
+
+      await tester.pumpWidget(
+        _buildSheetHost(tester, log: log, projects: projects),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppStrings.quickCaptureTypeNote));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'Quick lecture note');
+      await tester.tap(find.text(AppStrings.createNote));
+      await tester.pumpAndSettle();
+
+      expect(log.lastNoteProjectId, 'proj_general');
+      expect(log.lastNoteTitle, 'Quick lecture note');
+      expect(find.text(AppStrings.noteCreated), findsOneWidget);
+    },
+  );
 }

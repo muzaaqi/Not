@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -8,6 +7,9 @@ import '../../features/auth/data/auth_models.dart';
 import '../../features/auth/providers/auth_controller.dart';
 import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
+import '../../features/notes/ui/create_note_sheet.dart';
+import '../../features/notes/ui/note_editor_screen.dart';
+import '../../features/notes/ui/notes_screen.dart';
 import '../../features/projects/data/project_model.dart';
 import '../../features/projects/providers/projects_providers.dart';
 import '../../features/projects/ui/project_form_sheet.dart';
@@ -18,7 +20,6 @@ import '../../features/tasks/ui/add_task_sheet.dart';
 import '../../features/tasks/ui/project_board_screen.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../strings/app_strings.dart';
-import '../widgets/widgets.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
 
@@ -75,52 +76,95 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.welcome,
         builder: (context, state) => const WelcomeSignInScreen(),
       ),
+      GoRoute(
+        path: '${AppRoutes.notes}/:noteId',
+        builder: (context, state) {
+          return NoteEditorScreen(noteId: state.pathParameters['noteId']!);
+        },
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          final projectId = state.pathParameters['projectId'];
-          final location = state.matchedLocation;
-          final isProjectsRoot =
-              navigationShell.currentIndex == 0 &&
-              location == AppRoutes.projects;
-          final isActiveTab = navigationShell.currentIndex == 1;
+          return Consumer(
+            builder: (consumerContext, shellRef, _) {
+              final projectId = state.pathParameters['projectId'];
+              final location = state.matchedLocation;
+              final isProjectsRoot =
+                  navigationShell.currentIndex == 0 &&
+                  location == AppRoutes.projects;
+              final isActiveTab = navigationShell.currentIndex == 1;
+              final isNotesTab = navigationShell.currentIndex == 2;
+              final currentSection = shellRef.watch(
+                activeProjectSectionProvider,
+              );
 
-          final (addLabel, onAdd) = isProjectsRoot
-              ? (
-                  AppStrings.createProject,
-                  () => showCreateProjectSheet(context),
-                )
-              : projectId != null
-              ? (
-                  AppStrings.addTask,
-                  () {
-                    final projects =
-                        ProviderScope.containerOf(context)
-                            .read(projectsStreamProvider(includeArchived: true))
-                            .value ??
-                        const <Project>[];
-                    final isArchived = projects.any(
-                      (project) =>
-                          project.id == projectId && project.archivedAt != null,
-                    );
-                    if (isArchived) {
-                      showQuickCaptureSheet(context);
-                      return;
-                    }
-                    showAddTaskSheet(
-                      context,
-                      projectId: projectId,
-                      initialStatus: ref.read(activeBoardStatusProvider),
-                    );
-                  },
-                )
-              : isActiveTab
-              ? (AppStrings.addTask, () => showQuickCaptureSheet(context))
-              : (AppStrings.quickCapture, () => showQuickCaptureSheet(context));
+              bool isArchivedProject(String id) {
+                final projects =
+                    shellRef
+                        .read(projectsStreamProvider(includeArchived: true))
+                        .value ??
+                    const <Project>[];
+                return projects.any(
+                  (project) => project.id == id && project.archivedAt != null,
+                );
+              }
 
-          return AppShell(
-            navigationShell: navigationShell,
-            onAddPressed: onAdd,
-            addSemanticLabel: addLabel,
+              final (addLabel, onAdd) = isProjectsRoot
+                  ? (
+                      AppStrings.createProject,
+                      () => showCreateProjectSheet(consumerContext),
+                    )
+                  : projectId != null
+                  ? currentSection == ProjectSection.notes
+                        ? (
+                            AppStrings.createNote,
+                            () {
+                              if (isArchivedProject(projectId)) {
+                                showQuickCaptureSheet(consumerContext);
+                                return;
+                              }
+                              showCreateNoteSheet(
+                                consumerContext,
+                                initialProjectId: projectId,
+                              );
+                            },
+                          )
+                        : (
+                            AppStrings.addTask,
+                            () {
+                              if (isArchivedProject(projectId)) {
+                                showQuickCaptureSheet(consumerContext);
+                                return;
+                              }
+                              showAddTaskSheet(
+                                consumerContext,
+                                projectId: projectId,
+                                initialStatus: shellRef.read(
+                                  activeBoardStatusProvider,
+                                ),
+                              );
+                            },
+                          )
+                  : isActiveTab
+                  ? (
+                      AppStrings.addTask,
+                      () => showQuickCaptureSheet(consumerContext),
+                    )
+                  : isNotesTab
+                  ? (
+                      AppStrings.createNote,
+                      () => showCreateNoteSheet(consumerContext),
+                    )
+                  : (
+                      AppStrings.quickCapture,
+                      () => showQuickCaptureSheet(consumerContext),
+                    );
+
+              return AppShell(
+                navigationShell: navigationShell,
+                onAddPressed: onAdd,
+                addSemanticLabel: addLabel,
+              );
+            },
           );
         },
         branches: [
@@ -154,11 +198,7 @@ GoRouter appRouter(Ref ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.notes,
-                builder: (context, state) => const NotEmptyState(
-                  icon: LucideIcons.notebookPen,
-                  title: AppStrings.emptyNotesTitle,
-                  description: AppStrings.emptyNotesBody,
-                ),
+                builder: (context, state) => const NotesScreen(),
               ),
             ],
           ),

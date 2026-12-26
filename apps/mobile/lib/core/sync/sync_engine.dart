@@ -28,9 +28,17 @@ class SyncEngine {
 
   final StreamController<SyncStatus> _statusController =
       StreamController<SyncStatus>.broadcast();
+  final StreamController<({String entityType, String oldId, String newId})>
+  _entityRemapsController =
+      StreamController<
+        ({String entityType, String oldId, String newId})
+      >.broadcast();
   SyncStatus _currentStatus = const SyncStatus();
   Future<void>? _activeSync;
   int _sessionGeneration = 0;
+
+  Stream<({String entityType, String oldId, String newId})> get entityRemaps =>
+      _entityRemapsController.stream;
 
   void resetForSignOut() {
     _sessionGeneration += 1;
@@ -674,6 +682,13 @@ class SyncEngine {
             newId: note.id,
             afterOutboxId: op.id,
           );
+          if (!_entityRemapsController.isClosed) {
+            _entityRemapsController.add((
+              entityType: 'notes',
+              oldId: localNoteId,
+              newId: note.id,
+            ));
+          }
         }
         if (localLinkId != null) {
           await database.remapEntityId(
@@ -727,6 +742,13 @@ class SyncEngine {
           newId: remote.id,
           afterOutboxId: op.id,
         );
+        if (!_entityRemapsController.isClosed) {
+          _entityRemapsController.add((
+            entityType: 'notes',
+            oldId: op.entityId,
+            newId: remote.id,
+          ));
+        }
         await database.updateQueuedExpectedVersion(
           entityType: 'notes',
           entityId: remote.id,
@@ -738,21 +760,26 @@ class SyncEngine {
           entityId: remote.id,
           afterOutboxId: op.id,
         );
+        final currentLocal = hasMore
+            ? await database.getNoteById(remote.id)
+            : null;
         final preview = remote.bodyMarkdown.length > 240
             ? remote.bodyMarkdown.substring(0, 240)
             : remote.bodyMarkdown;
         await database.upsertNote(
           id: remote.id,
-          projectId: remote.projectId,
-          title: remote.title,
-          bodyPreview: preview,
-          bodyMarkdown: remote.bodyMarkdown,
-          pinnedAt: remote.pinnedAt,
+          projectId: currentLocal?.projectId ?? remote.projectId,
+          title: currentLocal?.title ?? remote.title,
+          bodyPreview: currentLocal?.bodyPreview ?? preview,
+          bodyMarkdown: currentLocal?.bodyMarkdown ?? remote.bodyMarkdown,
+          pinnedAt: currentLocal != null
+              ? currentLocal.pinnedAt
+              : remote.pinnedAt,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
           version: remote.version,
           createdAt: remote.createdAt,
-          updatedAt: remote.updatedAt,
+          updatedAt: currentLocal?.updatedAt ?? remote.updatedAt,
           syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('notes', 'update'):
@@ -778,16 +805,21 @@ class SyncEngine {
           entityId: remote.id,
           afterOutboxId: op.id,
         );
+        final currentLocal = hasMore
+            ? await database.getNoteById(remote.id)
+            : null;
         final preview = remote.bodyMarkdown.length > 240
             ? remote.bodyMarkdown.substring(0, 240)
             : remote.bodyMarkdown;
         await database.upsertNote(
           id: remote.id,
-          projectId: remote.projectId,
-          title: remote.title,
-          bodyPreview: preview,
-          bodyMarkdown: remote.bodyMarkdown,
-          pinnedAt: remote.pinnedAt,
+          projectId: currentLocal?.projectId ?? remote.projectId,
+          title: currentLocal?.title ?? remote.title,
+          bodyPreview: currentLocal?.bodyPreview ?? preview,
+          bodyMarkdown: currentLocal?.bodyMarkdown ?? remote.bodyMarkdown,
+          pinnedAt: currentLocal != null
+              ? currentLocal.pinnedAt
+              : remote.pinnedAt,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
           version: remote.version,
