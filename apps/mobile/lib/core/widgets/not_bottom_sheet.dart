@@ -56,38 +56,41 @@ class NotBottomSheetFrame extends StatelessWidget {
         ),
         boxShadow: NotShadows.sheet(scheme),
       ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            NotSpacing.lg,
-            NotSpacing.sm,
-            NotSpacing.lg,
-            NotSpacing.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: NotSizes.sheetHandleWidth,
-                  height: NotSizes.sheetHandleHeight,
-                  decoration: BoxDecoration(
-                    color: scheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(NotRadius.full),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              NotSpacing.lg,
+              NotSpacing.sm,
+              NotSpacing.lg,
+              NotSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: NotSizes.sheetHandleWidth,
+                    height: NotSizes.sheetHandleHeight,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(NotRadius.full),
+                    ),
                   ),
                 ),
-              ),
-              if (title != null) ...[
-                const SizedBox(height: NotSpacing.md),
-                Text(title!, style: textTheme.headlineSmall),
-                const SizedBox(height: NotSpacing.md),
-              ] else ...[
-                const SizedBox(height: NotSpacing.md),
+                if (title != null) ...[
+                  const SizedBox(height: NotSpacing.md),
+                  Text(title!, style: textTheme.headlineSmall),
+                  const SizedBox(height: NotSpacing.md),
+                ] else ...[
+                  const SizedBox(height: NotSpacing.md),
+                ],
+                child,
               ],
-              child,
-            ],
+            ),
           ),
         ),
       ),
