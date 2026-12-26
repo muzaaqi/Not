@@ -57,11 +57,11 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **Android release checks** - `[MVP]` confirm `minSdk` and `flutter_secure_storage` Android options, and pass `--dart-define=MOBILE_API_BASE_URL=https://...` in release builds
 - [x] ~~Sign-in screen~~ (2026-12-26) - 3-slide `WelcomeSignInScreen` with sticky Google Sign-In, `AppStrings`, and `go_router` auth guard wired to `AuthController`; verified end-to-end on Android emulator (`emulator-5554`)
 - [x] ~~Home: project list~~ (2026-12-26) - `ProjectsScreen` (ordered `General` -> pinned -> recent), search bar, `All`/`Pinned`/`Archived` filters, status/agent count chips, progress bar, create/rename/actions sheets (with `General` protection, Undo archive toast, delete and sign-out confirmation dialogs), and contextual floating `+` button; verified with `123/123` tests
-- [ ] **Board screen** - `[MVP]` R3: status bar with counts, one column at a time, full-width cards, floating + button
-- [ ] **Swipe to advance and the → button** - `[MVP]` with haptic feedback
-- [ ] **Task detail sheet** - `[MVP]` status, short description, subtask checklist with progress, linked notes placeholder
-- [ ] **Card long-press menu** - `[MVP]` move, duplicate, archive, delete
-- [ ] **Undo toast** - `[MVP]` after delete, move and archive
+- [x] ~~Board screen~~ (2026-12-26) - `ProjectBoardScreen` at `/projects/:projectId` with status counter tabs (`Todo`/`Doing`/`Done`), one column at a time, neutral full-width `TaskCard`s (description preview, subtask/link/agent chips), drag-and-drop reorder via `onReorderItem`, archived read-only banner, `AddTaskSheet` with draft persistence and queued subtasks, and contextual floating `+` button
+- [x] ~~Swipe to advance and the → button~~ (2026-12-26) - bidirectional swipe (`startToEnd` advance, `endToStart` regress) plus `←`/`→` buttons with haptic feedback and reduce-motion support
+- [x] ~~Task detail sheet~~ (2026-12-26) - `TaskDetailSheet` with `Task details` header and overflow menu, status switcher (`enabled` disabled when read-only), debounced auto-save for title and description with dispose flush, 1-level subtask checklist with progress bar and drag-and-drop reorder, and linked notes placeholder
+- [x] ~~Card long-press menu~~ (2026-12-26) - `TaskActionsSheet` with move back/advance, move to project (with linked-note warning and Undo toast), duplicate, and confirmed delete (`useRootNavigator: true`)
+- [x] ~~Undo toast~~ (2026-12-26) - floating 5s Undo `SnackBar` for project archive/unarchive, task status advance/regress, and task move
 - [ ] **Empty states, sample project on first run** - `[MVP]`
 - [ ] **Offline banner and retry** - `[MVP]` UI wired to completed `syncStatusProvider` and `SyncEngine.retryFailed()` (offline-first v1)
 - [ ] **Dark mode, edge-to-edge, back gesture, TalkBack labels, system font scale** - `[MVP]` baseline Android quality
