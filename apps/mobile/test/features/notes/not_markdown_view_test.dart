@@ -99,38 +99,37 @@ hello world
     },
   );
 
-  testWidgets(
-    'does not execute or render raw HTML tags as markup',
-    (tester) async {
-      const sample = '''
+  testWidgets('does not execute or render raw HTML tags as markup', (
+    tester,
+  ) async {
+    const sample = '''
 <script>alert(1)</script>
 
 <img src="x" onerror="alert(1)">
 
 [Bad link](javascript:alert(1))
 ''';
-      String? tappedUrl;
+    String? tappedUrl;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: NotTheme.light(),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: NotMarkdownView(
-                markdown: sample,
-                onExternalLinkTap: (url) => tappedUrl = url,
-              ),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NotTheme.light(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NotMarkdownView(
+              markdown: sample,
+              onExternalLinkTap: (url) => tappedUrl = url,
             ),
           ),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.byType(Image), findsNothing);
-      await tester.tap(find.text('Bad link'));
-      await tester.pumpAndSettle();
-      expect(tappedUrl, isNull);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(find.byType(Image), findsNothing);
+    await tester.tap(find.text('Bad link'));
+    await tester.pumpAndSettle();
+    expect(tappedUrl, isNull);
+    expect(tester.takeException(), isNull);
+  });
 }

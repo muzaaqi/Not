@@ -137,8 +137,9 @@ class NotMarkdownView extends StatelessWidget {
         .toList();
     final inlineSyntaxes = <md.InlineSyntax>[
       _WikiLinkSyntax(),
-      ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes
-          .where((syntax) => syntax is! md.InlineHtmlSyntax),
+      ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes.where(
+        (syntax) => syntax is! md.InlineHtmlSyntax,
+      ),
     ];
     return md.ExtensionSet(blockSyntaxes, inlineSyntaxes);
   }

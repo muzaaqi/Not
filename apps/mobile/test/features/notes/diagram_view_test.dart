@@ -159,9 +159,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: NotTheme.light(),
-          home: const Scaffold(
-            body: DiagramView(source: invalidSource),
-          ),
+          home: const Scaffold(body: DiagramView(source: invalidSource)),
         ),
       );
       await tester.pumpAndSettle();

@@ -88,7 +88,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         _bodyController.text = note.bodyMarkdown;
         _lastSavedBody = note.bodyMarkdown;
       }
-      if (_titleController.text != note.title && _lastSavedTitle != note.title) {
+      if (_titleController.text != note.title &&
+          _lastSavedTitle != note.title) {
         _titleController.text = note.title;
         _lastSavedTitle = note.title;
       }

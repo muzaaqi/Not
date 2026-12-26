@@ -699,10 +699,7 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
 }
 
 class _TaskLinkedNotesSection extends ConsumerWidget {
-  const _TaskLinkedNotesSection({
-    required this.task,
-    required this.isReadOnly,
-  });
+  const _TaskLinkedNotesSection({required this.task, required this.isReadOnly});
 
   final Task task;
   final bool isReadOnly;

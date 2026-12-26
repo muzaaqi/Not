@@ -242,13 +242,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                               note: note,
                               projectName: projectNames[note.projectId],
                               linkedTasksCount: linkCounts[note.id] ?? 0,
-                              onTap: () => GoRouter.maybeOf(context)?.push(
-                                AppRoutes.noteDetail(note.id),
-                              ),
-                              onLongPress: () => showNoteActionsSheet(
-                                context,
-                                note: note,
-                              ),
+                              onTap: () =>
+                                  GoRouter.maybeOf(context)
+                                      ?.push(AppRoutes.noteDetail(note.id)),
+                              onLongPress: () =>
+                                  showNoteActionsSheet(context, note: note),
                             );
                           },
                         ),

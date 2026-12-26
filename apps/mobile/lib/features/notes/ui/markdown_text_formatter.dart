@@ -144,24 +144,28 @@ abstract final class MarkdownTextFormatter {
     DiagramTemplateType type,
   ) {
     final template = switch (type) {
-      DiagramTemplateType.flowchart => '''
+      DiagramTemplateType.flowchart =>
+        '''
 ```mermaid
 flowchart TD
   A[Start] --> B[Next step]
 ```''',
-      DiagramTemplateType.er => '''
+      DiagramTemplateType.er =>
+        '''
 ```mermaid
 erDiagram
   PROJECT ||--o{ TASK : contains
 ```''',
-      DiagramTemplateType.classDiagram => '''
+      DiagramTemplateType.classDiagram =>
+        '''
 ```mermaid
 classDiagram
   class Note {
     +String title
   }
 ```''',
-      DiagramTemplateType.sequence => '''
+      DiagramTemplateType.sequence =>
+        '''
 ```mermaid
 sequenceDiagram
   participant User

@@ -101,10 +101,8 @@ class MarkdownToolbar extends StatelessWidget {
                 icon: LucideIcons.heading2,
                 semanticLabel: AppStrings.toolbarHeading,
                 onPressed: () => _apply(
-                  (value) => MarkdownTextFormatter.toggleLinePrefix(
-                    value,
-                    '## ',
-                  ),
+                  (value) =>
+                      MarkdownTextFormatter.toggleLinePrefix(value, '## '),
                 ),
               ),
               NotButton(
@@ -112,10 +110,8 @@ class MarkdownToolbar extends StatelessWidget {
                 icon: LucideIcons.bold,
                 semanticLabel: AppStrings.toolbarBold,
                 onPressed: () => _apply(
-                  (value) => MarkdownTextFormatter.toggleInlineWrap(
-                    value,
-                    '**',
-                  ),
+                  (value) =>
+                      MarkdownTextFormatter.toggleInlineWrap(value, '**'),
                 ),
               ),
               NotButton(
@@ -123,10 +119,7 @@ class MarkdownToolbar extends StatelessWidget {
                 icon: LucideIcons.italic,
                 semanticLabel: AppStrings.toolbarItalic,
                 onPressed: () => _apply(
-                  (value) => MarkdownTextFormatter.toggleInlineWrap(
-                    value,
-                    '*',
-                  ),
+                  (value) => MarkdownTextFormatter.toggleInlineWrap(value, '*'),
                 ),
               ),
               NotButton(
@@ -134,10 +127,8 @@ class MarkdownToolbar extends StatelessWidget {
                 icon: LucideIcons.strikethrough,
                 semanticLabel: AppStrings.toolbarStrike,
                 onPressed: () => _apply(
-                  (value) => MarkdownTextFormatter.toggleInlineWrap(
-                    value,
-                    '~~',
-                  ),
+                  (value) =>
+                      MarkdownTextFormatter.toggleInlineWrap(value, '~~'),
                 ),
               ),
               NotButton(
@@ -145,10 +136,8 @@ class MarkdownToolbar extends StatelessWidget {
                 icon: LucideIcons.list,
                 semanticLabel: AppStrings.toolbarBulletList,
                 onPressed: () => _apply(
-                  (value) => MarkdownTextFormatter.toggleLinePrefix(
-                    value,
-                    '- ',
-                  ),
+                  (value) =>
+                      MarkdownTextFormatter.toggleLinePrefix(value, '- '),
                 ),
               ),
               NotButton(
@@ -156,10 +145,8 @@ class MarkdownToolbar extends StatelessWidget {
                 icon: LucideIcons.squareCheck,
                 semanticLabel: AppStrings.toolbarChecklist,
                 onPressed: () => _apply(
-                  (value) => MarkdownTextFormatter.toggleLinePrefix(
-                    value,
-                    '- [ ] ',
-                  ),
+                  (value) =>
+                      MarkdownTextFormatter.toggleLinePrefix(value, '- [ ] '),
                 ),
               ),
               NotButton(
@@ -179,10 +166,8 @@ class MarkdownToolbar extends StatelessWidget {
                 icon: LucideIcons.quote,
                 semanticLabel: AppStrings.toolbarQuote,
                 onPressed: () => _apply(
-                  (value) => MarkdownTextFormatter.toggleLinePrefix(
-                    value,
-                    '> ',
-                  ),
+                  (value) =>
+                      MarkdownTextFormatter.toggleLinePrefix(value, '> '),
                 ),
               ),
               NotButton(

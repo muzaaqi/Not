@@ -15,6 +15,9 @@ import 'package:not_mobile/features/auth/data/auth_models.dart';
 import 'package:not_mobile/features/auth/providers/auth_controller.dart';
 import 'package:not_mobile/features/auth/ui/splash_screen.dart';
 import 'package:not_mobile/features/auth/ui/welcome_sign_in_screen.dart';
+import 'package:not_mobile/features/notes/data/note_model.dart';
+import 'package:not_mobile/features/notes/providers/notes_providers.dart';
+import 'package:not_mobile/features/notes/ui/note_editor_screen.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/data/project_task_counts.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
@@ -158,6 +161,11 @@ void main() {
             (ref) => Stream.value(const <String, ({int total, int done})>{}),
           ),
           allTaskLinkCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, int>{}),
+          ),
+          recentNotesProvider(includeArchivedProjects: false)
+              .overrideWith((ref) => Stream.value(const <NoteSummary>[])),
+          allNoteLinkCountsProvider.overrideWith(
             (ref) => Stream.value(const <String, int>{}),
           ),
         ],
@@ -570,6 +578,100 @@ void main() {
       expect(find.text(AppStrings.subtasksLabel), findsOneWidget);
       expect(find.text(AppStrings.quickCapture), findsNothing);
       expect(find.text(AppStrings.projectLabel), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'navigates from Notes tab to NoteEditorScreen without floating nav',
+    (tester) async {
+      const user = AuthUser(
+        id: 'user-1',
+        email: 'pilot@example.com',
+        name: 'Pilot',
+      );
+      final now = DateTime.utc(2026, 12, 26, 10, 0);
+      final project = Project(
+        id: 'proj_app',
+        name: 'Not App',
+        isInbox: false,
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final summary = NoteSummary(
+        id: 'note_1',
+        projectId: 'proj_app',
+        title: 'Architecture Notes',
+        bodyPreview: '# Overview',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final detail = NoteDetail(
+        id: 'note_1',
+        projectId: 'proj_app',
+        title: 'Architecture Notes',
+        bodyMarkdown: '# Overview',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(
+            () => _ControlledAuthController(
+              () async => const AuthState.authenticated(user),
+            ),
+          ),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(const SyncStatus()),
+          ),
+          projectsStreamProvider(includeArchived: true)
+              .overrideWith((ref) => Stream.value([project])),
+          projectsStreamProvider(includeArchived: false)
+              .overrideWith((ref) => Stream.value([project])),
+          projectTaskCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, ProjectTaskCounts>{}),
+          ),
+          recentNotesProvider(includeArchivedProjects: false)
+              .overrideWith((ref) => Stream.value([summary])),
+          allNoteLinkCountsProvider.overrideWith(
+            (ref) => Stream.value(const <String, int>{}),
+          ),
+          noteDetailProvider('note_1')
+              .overrideWith((ref) => Stream.value(detail)),
+          noteLinksProvider('note_1')
+              .overrideWith((ref) => Stream.value(const <TaskNoteLink>[])),
+          projectTasksProvider('proj_app')
+              .overrideWith((ref) => Stream.value(const <Task>[])),
+          projectNotesProvider('proj_app')
+              .overrideWith((ref) => Stream.value([summary])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: NotTheme.light(),
+            routerConfig: container.read(appRouterProvider),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppStrings.navNotes));
+      await tester.pumpAndSettle();
+      expect(find.text('Architecture Notes'), findsOneWidget);
+
+      await tester.tap(find.text('Architecture Notes'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteEditorScreen), findsOneWidget);
+      expect(find.byType(NotFloatingNav), findsNothing);
     },
   );
 }

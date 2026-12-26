@@ -202,7 +202,8 @@ abstract final class AppStrings {
   static const String tabNotes = 'Notes';
   static const String openNoteLabel = 'Open note';
   static const String noteNotFound = 'Note not found';
-  static const String wikiLinkNotFound = 'Linked note not found in this project.';
+  static const String wikiLinkNotFound =
+      'Linked note not found in this project.';
   static const String quickCaptureTypeTask = 'Task';
   static const String quickCaptureTypeNote = 'Note';
   static const String toolbarHeading = 'Heading';

@@ -101,10 +101,10 @@ Widget _wrapBoard({
       tasksControllerProvider.overrideWith(() => _FakeTasksController(log)),
       projectsStreamProvider(includeArchived: true)
           .overrideWith((ref) => Stream.value(projects)),
-      projectNotesProvider('proj_1')
-          .overrideWith((ref) => Stream.value(notes)),
-      allNoteLinkCountsProvider
-          .overrideWith((ref) => Stream.value(const <String, int>{})),
+      projectNotesProvider('proj_1').overrideWith((ref) => Stream.value(notes)),
+      allNoteLinkCountsProvider.overrideWith(
+        (ref) => Stream.value(const <String, int>{}),
+      ),
       projectTasksProvider('proj_1').overrideWith((ref) => Stream.value(tasks)),
       projectTaskLinkCountsProvider('proj_1')
           .overrideWith((ref) => Stream.value(linkCounts)),

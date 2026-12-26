@@ -70,17 +70,17 @@ Phase 0 and Phase 1 are the current focus.
 
 - [x] ~~Notes API~~ (2026-12-25) - `GET /notes` (global recent list, hides archived/deleted projects by default), `GET/POST /projects/:projectId/notes`, `GET/PATCH/DELETE /notes/:noteId`, `POST /notes/:noteId/move` (locks projects `FOR SHARE` sorted by id and note `FOR UPDATE`, soft-deletes active links via `LinksService`); preserves `body_markdown` verbatim and `pinned_at` on repeat pin, `desc(notes.id)` tie-breaker, atomic `expected_version` (`409`), in-tx TOCTOU protection (R4)
 - [x] ~~Link table API~~ (2026-12-25) - `GET /tasks/:taskId/notes`, `POST /tasks/:taskId/notes` (atomic create-note-from-task with task `FOR SHARE` lock), `GET /notes/:noteId/tasks`, `POST /links` (`409` cross-project and `23505` duplicate), `DELETE /links/:linkId?expected_version=`; enforces cross-module service boundaries, `project_id` filtering on both sides, `P0001` mapping outside tx (`409`/`404` `LinkTargetNotFoundError`), and in-tx TOCTOU protection (R5)
-- [ ] **Markdown renderer with `mermaid` block builder** - `[MVP]` `flutter_markdown_plus`; unknown blocks fall back to code
-- [ ] **`DiagramView` with fallback** - `[MVP]` pinned `mermaid_flutter` `0.8.0`; show the code block and error on failure
-- [ ] **Editor: Read, Edit, Source modes** - `[MVP]` plain `TextField`; switching modes never changes content
-- [ ] **Toolbar** - `[MVP]` headings, bold/italic/strike, lists, checklist, link, code, quote, table
-- [ ] **Diagram templates** - `[MVP]` insert flowchart, ER, class and sequence skeletons
-- [ ] **Autosave** - `[MVP]` debounce; never lose typed text
-- [ ] **Create note from a task** - `[MVP]` new note in the same project, already linked
-- [ ] **Quick capture to General** - `[MVP]` home + button, no project question (R6)
-- [ ] **Move note to a project** - `[MVP]` from General or any project
-- [ ] **Copy as Markdown and export `.md`** - `[MVP]`
-- [ ] **Notes tab per project and a global Notes list** - `[MVP]` (`notes_global_recent_idx` already in DB)
+- [x] ~~Markdown renderer with `mermaid` block builder~~ (2026-12-26) - `NotMarkdownView` using `flutter_markdown_plus` with GFM, zero raw HTML, `[[wiki links]]`, and custom `mermaid` block builder
+- [x] ~~`DiagramView` with fallback~~ (2026-12-26) - pinned `mermaid_flutter` `0.8.0` wrapped in `DiagramView` with monospace code block + error badge fallback; 8 real diagrams verified in Light and Dark modes
+- [x] ~~Editor: Read, Edit, Source modes~~ (2026-12-26) - `NoteEditorScreen` at root-level `/notes/:noteId` sharing one `TextEditingController` so mode switches never mutate content
+- [x] ~~Toolbar~~ (2026-12-26) - `MarkdownToolbar` (`48dp`) with headings, bold, italic, strike, lists, checklist, link, code block, quote, table, wiki link, and diagram picker
+- [x] ~~Diagram templates~~ (2026-12-26) - flowchart, ER, class, and sequence Mermaid skeletons in `MarkdownTextFormatter`
+- [x] ~~Autosave~~ (2026-12-26) - `400ms` debounced autosave with flush on dispose/pop/mode switch
+- [x] ~~Create note from a task~~ (2026-12-26) - live `Linked notes` section in `TaskDetailSheet` with `Create note` (`createNoteFromTask`), `Link note`, tap-to-open, and unlink
+- [x] ~~Quick capture to General~~ (2026-12-26) - `QuickCaptureSheet` supports both `Task` and `Note` defaulting to `General` (R6)
+- [x] ~~Move note to a project~~ (2026-12-26) - `NoteActionsSheet` move-to-project picker with cleared-links warning and Undo toast
+- [x] ~~Copy as Markdown and export `.md`~~ (2026-12-26) - `NoteActionsSheet` clipboard copy and sanitized `.md` export via `path_provider`
+- [x] ~~Notes tab per project and a global Notes list~~ (2026-12-26) - global `NotesScreen` at `/notes` with search and `All`/`Pinned`/`With diagrams`/`Agent` filters, plus `Board | Notes` switcher in `ProjectBoardScreen`
 
 ## Phase 3: Agents (MCP)
 

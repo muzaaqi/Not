@@ -15,7 +15,9 @@ import 'package:not_mobile/features/tasks/data/task_model.dart';
 import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
 
 class _NoteCallLog {
-  final List<({String noteId, String? title, String? bodyMarkdown, bool? pinned})>
+  final List<
+    ({String noteId, String? title, String? bodyMarkdown, bool? pinned})
+  >
   updates = [];
   final List<({String taskId, String noteId})> links = [];
   final List<String> unlinkedIds = [];
@@ -129,9 +131,8 @@ Widget _wrapEditor({
       theme: theme ?? NotTheme.light(),
       builder: (context, child) {
         return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(textScale),
-          ),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         );
       },
@@ -208,41 +209,38 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Edit mode toolbar inserts Mermaid diagram template',
-    (tester) async {
-      final log = _NoteCallLog();
-      final note = NoteDetail(
-        id: 'n1',
-        projectId: 'p1',
-        title: 'Diagrams',
-        bodyMarkdown: '',
-        createdBy: 'human',
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      );
+  testWidgets('Edit mode toolbar inserts Mermaid diagram template', (
+    tester,
+  ) async {
+    final log = _NoteCallLog();
+    final note = NoteDetail(
+      id: 'n1',
+      projectId: 'p1',
+      title: 'Diagrams',
+      bodyMarkdown: '',
+      createdBy: 'human',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
 
-      await tester.pumpWidget(_wrapEditor(log: log, note: note));
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(_wrapEditor(log: log, note: note));
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.text(AppStrings.noteModeEdit));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.noteModeEdit));
+    await tester.pumpAndSettle();
 
-      await tester.ensureVisible(
-        find.bySemanticsLabel(AppStrings.insertDiagram),
-      );
-      await tester.tap(find.bySemanticsLabel(AppStrings.insertDiagram));
-      await tester.pumpAndSettle();
+    await tester.ensureVisible(find.bySemanticsLabel(AppStrings.insertDiagram));
+    await tester.tap(find.bySemanticsLabel(AppStrings.insertDiagram));
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.text(AppStrings.diagramTemplateFlowchart));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.diagramTemplateFlowchart));
+    await tester.pumpAndSettle();
 
-      final editorField = tester.widget<TextField>(find.byType(TextField).last);
-      expect(editorField.controller?.text, contains('```mermaid'));
-      expect(editorField.controller?.text, contains('flowchart TD'));
-    },
-  );
+    final editorField = tester.widget<TextField>(find.byType(TextField).last);
+    expect(editorField.controller?.text, contains('```mermaid'));
+    expect(editorField.controller?.text, contains('flowchart TD'));
+  });
 
   testWidgets(
     'displays linked tasks backlinks, links a task in same project, and unlinks a task',
@@ -294,12 +292,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        _wrapEditor(
-          log: log,
-          note: note,
-          tasks: [task1, task2],
-          links: [link],
-        ),
+        _wrapEditor(log: log, note: note, tasks: [task1, task2], links: [link]),
       );
       await tester.pumpAndSettle();
 
@@ -348,7 +341,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(AppStrings.projectArchivedReadOnlyError), findsOneWidget);
+      expect(
+        find.text(AppStrings.projectArchivedReadOnlyError),
+        findsOneWidget,
+      );
       expect(find.text(AppStrings.linkTask), findsNothing);
       expect(find.byType(MarkdownToolbar), findsNothing);
 

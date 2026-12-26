@@ -51,9 +51,7 @@ Future<void> showNoteActionsSheet(
       final scheme = sheetContext.colorScheme;
       final textTheme = sheetContext.textTheme;
       final projects =
-          container
-              .read(projectsStreamProvider(includeArchived: true))
-              .value ??
+          container.read(projectsStreamProvider(includeArchived: true)).value ??
           const <Project>[];
       final targetProjects = projects
           .where(
