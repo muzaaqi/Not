@@ -39,7 +39,7 @@ abstract final class NotSizes {
   static const double floatingNavHeight = 64;
   static const double detachedAddSize = 56;
   static const double floatingNavGap = 10;
-  static const double progressBarHeight = 6;
+  static const double progressBarHeight = 12;
   static const double sheetHandleWidth = 36;
   static const double sheetHandleHeight = 4;
 }

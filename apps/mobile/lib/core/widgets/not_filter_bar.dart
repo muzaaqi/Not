@@ -11,17 +11,21 @@ class NotFilterOption<T> {
   final IconData? icon;
 }
 
+enum NotFilterVariant { soft, outline }
+
 class NotFilterBar<T> extends StatelessWidget {
   const NotFilterBar({
     super.key,
     required this.options,
     required this.selected,
     required this.onSelected,
+    this.variant = NotFilterVariant.soft,
   });
 
   final List<NotFilterOption<T>> options;
   final T selected;
   final ValueChanged<T> onSelected;
+  final NotFilterVariant variant;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +46,7 @@ class NotFilterBar<T> extends StatelessWidget {
               option: options[index],
               isSelected: options[index].value == selected,
               onSelected: onSelected,
+              variant: variant,
               scheme: scheme,
               notColors: notColors,
               textTheme: textTheme,
@@ -59,6 +64,7 @@ class _FilterChipItem<T> extends StatelessWidget {
     required this.option,
     required this.isSelected,
     required this.onSelected,
+    required this.variant,
     required this.scheme,
     required this.notColors,
     required this.textTheme,
@@ -68,6 +74,7 @@ class _FilterChipItem<T> extends StatelessWidget {
   final NotFilterOption<T> option;
   final bool isSelected;
   final ValueChanged<T> onSelected;
+  final NotFilterVariant variant;
   final ColorScheme scheme;
   final NotColors notColors;
   final TextTheme textTheme;
@@ -75,15 +82,12 @@ class _FilterChipItem<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isOutline = variant == NotFilterVariant.outline;
     final background = isSelected
-        ? notColors.primarySoft
-        : scheme.surfaceContainerLow;
-    final foreground = isSelected
-        ? notColors.primarySoftForeground
-        : scheme.onSurfaceVariant;
-    final borderColor = isSelected
-        ? scheme.primary.withValues(alpha: 0.35)
-        : scheme.outlineVariant;
+        ? scheme.surfaceContainerHighest
+        : Colors.transparent;
+    final foreground = isSelected ? scheme.onSurface : scheme.onSurfaceVariant;
+    final borderColor = isOutline ? scheme.outlineVariant : Colors.transparent;
     final borderRadius = BorderRadius.circular(NotRadius.full);
 
     return Semantics(

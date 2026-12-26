@@ -2,7 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 
-enum NotBadgeVariant { neutral, todo, doing, done, agent, primarySoft }
+enum NotBadgeVariant {
+  neutral,
+  todo,
+  doing,
+  done,
+  agent,
+  primarySoft,
+  outline,
+  destructive,
+}
 
 class NotBadge extends StatelessWidget {
   const NotBadge({
@@ -22,26 +31,41 @@ class NotBadge extends StatelessWidget {
     final notColors = context.notColors;
     final textTheme = context.textTheme;
 
-    final (background, foreground) = switch (variant) {
+    final (background, foreground, borderColor) = switch (variant) {
       NotBadgeVariant.neutral || NotBadgeVariant.todo => (
         scheme.surfaceContainerHighest,
         scheme.onSurfaceVariant,
+        Colors.transparent,
       ),
       NotBadgeVariant.doing => (
         notColors.warningSoft,
         notColors.warningSoftForeground,
+        Colors.transparent,
       ),
       NotBadgeVariant.done => (
         notColors.successSoft,
         notColors.successSoftForeground,
+        Colors.transparent,
       ),
       NotBadgeVariant.agent => (
         notColors.agentSoft,
         notColors.agentSoftForeground,
+        Colors.transparent,
       ),
       NotBadgeVariant.primarySoft => (
         notColors.primarySoft,
         notColors.primarySoftForeground,
+        Colors.transparent,
+      ),
+      NotBadgeVariant.outline => (
+        Colors.transparent,
+        scheme.onSurface,
+        scheme.outlineVariant,
+      ),
+      NotBadgeVariant.destructive => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        Colors.transparent,
       ),
     };
 
@@ -53,6 +77,7 @@ class NotBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(NotRadius.full),
+        border: Border.all(color: borderColor, width: NotBorder.width),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

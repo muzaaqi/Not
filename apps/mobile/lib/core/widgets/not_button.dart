@@ -2,7 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 
-enum NotButtonVariant { primary, secondary, ghost, destructive, icon }
+enum NotButtonVariant {
+  primary,
+  secondary,
+  outline,
+  ghost,
+  destructive,
+  link,
+  icon,
+}
+
+enum NotButtonSize { sm, md, lg }
 
 class NotButton extends StatelessWidget {
   const NotButton({
@@ -10,6 +20,7 @@ class NotButton extends StatelessWidget {
     this.label,
     this.icon,
     this.variant = NotButtonVariant.primary,
+    this.size = NotButtonSize.md,
     this.onPressed,
     this.isLoading = false,
     this.expand = false,
@@ -29,6 +40,7 @@ class NotButton extends StatelessWidget {
   final String? label;
   final IconData? icon;
   final NotButtonVariant variant;
+  final NotButtonSize size;
   final VoidCallback? onPressed;
   final bool isLoading;
   final bool expand;
@@ -53,6 +65,11 @@ class NotButton extends StatelessWidget {
         scheme.onSecondaryContainer,
         Colors.transparent,
       ),
+      NotButtonVariant.outline => (
+        Colors.transparent,
+        scheme.onSurface,
+        scheme.outlineVariant,
+      ),
       NotButtonVariant.ghost => (
         Colors.transparent,
         scheme.onSurface,
@@ -63,6 +80,11 @@ class NotButton extends StatelessWidget {
         scheme.onErrorContainer,
         Colors.transparent,
       ),
+      NotButtonVariant.link => (
+        Colors.transparent,
+        scheme.primary,
+        Colors.transparent,
+      ),
       NotButtonVariant.icon => (
         Colors.transparent,
         scheme.onSurface,
@@ -70,18 +92,19 @@ class NotButton extends StatelessWidget {
       ),
     };
 
+    final isBorderlessTransparent =
+        variant == NotButtonVariant.ghost ||
+        variant == NotButtonVariant.link ||
+        variant == NotButtonVariant.icon;
     final effectiveBackground = isVisuallyDisabled
-        ? (variant == NotButtonVariant.ghost || variant == NotButtonVariant.icon
+        ? (isBorderlessTransparent || variant == NotButtonVariant.outline
               ? Colors.transparent
               : scheme.surfaceContainerHighest)
         : background;
     final effectiveForeground = isVisuallyDisabled
         ? scheme.onSurfaceVariant
         : foreground;
-    final effectiveBorder =
-        isVisuallyDisabled &&
-            variant != NotButtonVariant.ghost &&
-            variant != NotButtonVariant.icon
+    final effectiveBorder = isVisuallyDisabled && !isBorderlessTransparent
         ? scheme.outlineVariant
         : borderColor;
 
@@ -90,6 +113,20 @@ class NotButton extends StatelessWidget {
         : scheme.primary.withValues(alpha: 0.12);
 
     final borderRadius = BorderRadius.circular(NotRadius.full);
+    final visualHeight = switch (size) {
+      NotButtonSize.sm => 32.0,
+      NotButtonSize.md => 40.0,
+      NotButtonSize.lg => NotSizes.minTouchTarget,
+    };
+    final horizontalPadding = switch (variant) {
+      NotButtonVariant.icon => 0.0,
+      NotButtonVariant.link => NotSpacing.sm,
+      _ => switch (size) {
+        NotButtonSize.sm => NotSpacing.md,
+        NotButtonSize.md => NotSpacing.lg,
+        NotButtonSize.lg => NotSpacing.xl,
+      },
+    };
 
     final idleContent = _buildContent(effectiveForeground, textTheme);
     final content = Stack(
@@ -98,8 +135,8 @@ class NotButton extends StatelessWidget {
         Opacity(opacity: isLoading ? 0 : 1, child: idleContent),
         if (isLoading)
           SizedBox(
-            width: 18,
-            height: 18,
+            width: NotIconSize.md,
+            height: NotIconSize.md,
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(effectiveForeground),
@@ -108,15 +145,11 @@ class NotButton extends StatelessWidget {
       ],
     );
 
-    final horizontalPadding = variant == NotButtonVariant.icon
-        ? 0.0
-        : NotSpacing.lg;
-
-    Widget button = Material(
+    Widget visualButton = Material(
       color: effectiveBackground,
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
-        side: BorderSide(color: effectiveBorder),
+        side: BorderSide(color: effectiveBorder, width: NotBorder.width),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -124,14 +157,18 @@ class NotButton extends StatelessWidget {
         focusColor: focusColor,
         borderRadius: borderRadius,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: NotSizes.minTouchTarget,
-            minHeight: NotSizes.minTouchTarget,
+          constraints: BoxConstraints(
+            minWidth: variant == NotButtonVariant.icon
+                ? visualHeight
+                : NotSizes.minTouchTarget,
+            minHeight: visualHeight,
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: horizontalPadding,
-              vertical: NotSpacing.sm,
+              vertical: size == NotButtonSize.sm
+                  ? NotSpacing.xs
+                  : NotSpacing.sm,
             ),
             child: Center(widthFactor: expand ? null : 1, child: content),
           ),
@@ -140,8 +177,16 @@ class NotButton extends StatelessWidget {
     );
 
     if (expand) {
-      button = SizedBox(width: double.infinity, child: button);
+      visualButton = SizedBox(width: double.infinity, child: visualButton);
     }
+
+    final tapTarget = ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: NotSizes.minTouchTarget,
+        minHeight: NotSizes.minTouchTarget,
+      ),
+      child: Center(widthFactor: expand ? null : 1, child: visualButton),
+    );
 
     final effectiveLabel = semanticLabel ?? label;
 
@@ -150,7 +195,7 @@ class NotButton extends StatelessWidget {
       enabled: _isInteractive,
       label: effectiveLabel,
       excludeSemantics: effectiveLabel != null,
-      child: button,
+      child: tapTarget,
     );
   }
 
@@ -159,13 +204,20 @@ class NotButton extends StatelessWidget {
       return Icon(icon, size: NotIconSize.lg, color: foreground);
     }
 
+    final textStyle = textTheme.labelLarge?.copyWith(
+      color: foreground,
+      decoration: variant == NotButtonVariant.link
+          ? TextDecoration.underline
+          : TextDecoration.none,
+      decorationColor: foreground,
+    );
     final textWidget = label == null
         ? null
         : Text(
             label!,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: textTheme.labelLarge?.copyWith(color: foreground),
+            style: textStyle,
           );
 
     if (icon == null) {

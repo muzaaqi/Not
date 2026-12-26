@@ -2,18 +2,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 
+enum NotCardSize { md, sm }
+
 class NotCard extends StatelessWidget {
   const NotCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(NotSpacing.lg),
+    this.size = NotCardSize.md,
+    this.padding,
     this.onTap,
     this.onLongPress,
     this.semanticLabel,
   });
 
   final Widget child;
-  final EdgeInsetsGeometry padding;
+  final NotCardSize size;
+  final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final String? semanticLabel;
@@ -23,8 +27,11 @@ class NotCard extends StatelessWidget {
     final scheme = context.colorScheme;
     final borderRadius = BorderRadius.circular(NotRadius.xl4);
     final hasInteraction = onTap != null || onLongPress != null;
+    final effectivePadding =
+        padding ??
+        EdgeInsets.all(size == NotCardSize.sm ? NotSpacing.lg : NotSpacing.xl);
 
-    final cardBody = Padding(padding: padding, child: child);
+    final cardBody = Padding(padding: effectivePadding, child: child);
 
     final material = DecoratedBox(
       decoration: BoxDecoration(

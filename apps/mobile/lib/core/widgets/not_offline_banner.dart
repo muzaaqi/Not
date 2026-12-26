@@ -9,9 +9,15 @@ import '../theme/theme.dart';
 import 'not_button.dart';
 
 class NotOfflineBanner extends StatelessWidget {
-  const NotOfflineBanner({super.key, required this.status, this.onRetry});
+  const NotOfflineBanner({
+    super.key,
+    required this.status,
+    this.title,
+    this.onRetry,
+  });
 
   final SyncStatus status;
+  final String? title;
   final VoidCallback? onRetry;
 
   @override
@@ -81,8 +87,8 @@ class NotOfflineBanner extends StatelessWidget {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(
-          horizontal: NotSpacing.md,
-          vertical: NotSpacing.sm,
+          horizontal: NotSpacing.lg,
+          vertical: NotSpacing.md,
         ),
         decoration: BoxDecoration(
           color: background,
@@ -97,10 +103,30 @@ class NotOfflineBanner extends StatelessWidget {
             Icon(icon, size: NotIconSize.md, color: foreground),
             const SizedBox(width: NotSpacing.sm),
             Expanded(
-              child: Text(
-                message,
-                style: textTheme.labelMedium?.copyWith(color: foreground),
-              ),
+              child: title != null
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title!,
+                          style: textTheme.labelLarge?.copyWith(
+                            color: foreground,
+                          ),
+                        ),
+                        const SizedBox(height: NotSpacing.xxs),
+                        Text(
+                          message,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: foreground.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      message,
+                      style: textTheme.labelMedium?.copyWith(color: foreground),
+                    ),
             ),
             if (showRetry && onRetry != null) ...[
               const SizedBox(width: NotSpacing.sm),

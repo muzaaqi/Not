@@ -50,6 +50,9 @@ void main() {
         if (variant == NotButtonVariant.secondary) {
           expect(shape.side.color, Colors.transparent);
         }
+        if (variant == NotButtonVariant.outline) {
+          expect(shape.side.color, isNot(Colors.transparent));
+        }
 
         final size = tester.getSize(find.byType(NotButton));
         expect(
@@ -277,21 +280,31 @@ void main() {
   });
 
   group('NotProgressBar', () {
-    testWidgets('clamps values and exposes percentage semantics', (
+    testWidgets('clamps values, shows optional header, and exposes semantics', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
-          _wrap(const NotProgressBar(value: -0.2, semanticLabel: 'Progress')),
+          _wrap(
+            const NotProgressBar(
+              value: -0.2,
+              label: 'Tasks',
+              showValue: true,
+              semanticLabel: 'Progress',
+            ),
+          ),
         );
         expect(tester.getSemantics(find.byType(NotProgressBar)).value, '0%');
+        expect(find.text('Tasks'), findsOneWidget);
+        expect(find.text('0%'), findsOneWidget);
 
         await tester.pumpWidget(
           _wrap(const NotProgressBar(value: 1.4, semanticLabel: 'Progress')),
         );
         await tester.pump();
         expect(tester.getSemantics(find.byType(NotProgressBar)).value, '100%');
+        expect(tester.getSize(find.byType(NotProgressBar)).height, 12);
       } finally {
         handle.dispose();
       }

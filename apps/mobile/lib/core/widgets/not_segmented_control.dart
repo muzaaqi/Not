@@ -10,17 +10,21 @@ class NotSegment<T> {
   final IconData? icon;
 }
 
+enum NotSegmentedVariant { pill, line }
+
 class NotSegmentedControl<T> extends StatelessWidget {
   const NotSegmentedControl({
     super.key,
     required this.segments,
     required this.selected,
     required this.onChanged,
+    this.variant = NotSegmentedVariant.pill,
   });
 
   final List<NotSegment<T>> segments;
   final T selected;
   final ValueChanged<T> onChanged;
+  final NotSegmentedVariant variant;
 
   @override
   Widget build(BuildContext context) {
@@ -29,34 +33,44 @@ class NotSegmentedControl<T> extends StatelessWidget {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final duration = disableAnimations ? Duration.zero : NotDuration.fast;
 
+    final row = Row(
+      children: [
+        for (final segment in segments)
+          Expanded(
+            child: _SegmentItem<T>(
+              segment: segment,
+              isSelected: segment.value == selected,
+              onChanged: onChanged,
+              variant: variant,
+              scheme: scheme,
+              textTheme: textTheme,
+              duration: duration,
+            ),
+          ),
+      ],
+    );
+
+    if (variant == NotSegmentedVariant.line) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: scheme.outlineVariant,
+              width: NotBorder.width,
+            ),
+          ),
+        ),
+        child: row,
+      );
+    }
+
     return Material(
       color: scheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(NotRadius.full),
-        side: BorderSide(
-          color: NotBorder.ringColor(scheme),
-          width: NotBorder.width,
-        ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(NotSpacing.xs),
-        child: Row(
-          children: [
-            for (final segment in segments)
-              Expanded(
-                child: _SegmentItem<T>(
-                  segment: segment,
-                  isSelected: segment.value == selected,
-                  onChanged: onChanged,
-                  scheme: scheme,
-                  textTheme: textTheme,
-                  duration: duration,
-                ),
-              ),
-          ],
-        ),
-      ),
+      child: Padding(padding: const EdgeInsets.all(NotSpacing.xs), child: row),
     );
   }
 }
@@ -66,6 +80,7 @@ class _SegmentItem<T> extends StatelessWidget {
     required this.segment,
     required this.isSelected,
     required this.onChanged,
+    required this.variant,
     required this.scheme,
     required this.textTheme,
     required this.duration,
@@ -74,6 +89,7 @@ class _SegmentItem<T> extends StatelessWidget {
   final NotSegment<T> segment;
   final bool isSelected;
   final ValueChanged<T> onChanged;
+  final NotSegmentedVariant variant;
   final ColorScheme scheme;
   final TextTheme textTheme;
   final Duration duration;
@@ -81,75 +97,82 @@ class _SegmentItem<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreground = isSelected ? scheme.onSurface : scheme.onSurfaceVariant;
-    final targetColor = isSelected
-        ? scheme.surfaceContainerLow
-        : Colors.transparent;
-    final borderRadius = BorderRadius.circular(NotRadius.full);
+    final isLine = variant == NotSegmentedVariant.line;
+    final targetColor = isLine
+        ? Colors.transparent
+        : (isSelected
+              ? (scheme.brightness == Brightness.dark
+                    ? NotBorder.inputFill(scheme)
+                    : scheme.surfaceContainerLow)
+              : Colors.transparent);
+    final borderRadius = BorderRadius.circular(isLine ? 0 : NotRadius.full);
+
+    final content = InkWell(
+      onTap: () => onChanged(segment.value),
+      borderRadius: borderRadius,
+      focusColor: scheme.primary.withValues(alpha: 0.12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: NotSizes.minTouchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NotSpacing.sm,
+            vertical: NotSpacing.sm,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (segment.icon != null) ...[
+                Icon(segment.icon, size: NotIconSize.sm, color: foreground),
+                const SizedBox(width: NotSpacing.xs),
+              ],
+              Flexible(
+                child: Text(
+                  segment.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: foreground,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
     return Semantics(
       button: true,
       selected: isSelected,
       label: segment.label,
       excludeSemantics: true,
-      child: TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: targetColor),
-        duration: duration,
-        curve: NotCurves.standard,
-        builder: (context, animatedColor, child) {
-          return Material(
-            color: animatedColor ?? targetColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: borderRadius,
-              side: isSelected
-                  ? BorderSide(
-                      color: NotBorder.ringColor(scheme),
-                      width: NotBorder.width,
-                    )
-                  : BorderSide.none,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: child,
-          );
-        },
-        child: InkWell(
-          onTap: () => onChanged(segment.value),
-          borderRadius: borderRadius,
-          focusColor: scheme.primary.withValues(alpha: 0.12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: NotSizes.minTouchTarget,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: NotSpacing.sm,
-                vertical: NotSpacing.sm,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (segment.icon != null) ...[
-                    Icon(segment.icon, size: NotIconSize.sm, color: foreground),
-                    const SizedBox(width: NotSpacing.xs),
-                  ],
-                  Flexible(
-                    child: Text(
-                      segment.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.labelMedium?.copyWith(
-                        color: foreground,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
+      child: isLine
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: isSelected ? scheme.primary : Colors.transparent,
+                    width: NotBorder.focusWidth,
                   ),
-                ],
+                ),
               ),
+              child: Material(color: Colors.transparent, child: content),
+            )
+          : TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: targetColor),
+              duration: duration,
+              curve: NotCurves.standard,
+              builder: (context, animatedColor, child) {
+                return Material(
+                  color: animatedColor ?? targetColor,
+                  shape: RoundedRectangleBorder(borderRadius: borderRadius),
+                  clipBehavior: Clip.antiAlias,
+                  child: child,
+                );
+              },
+              child: content,
             ),
-          ),
-        ),
-      ),
     );
   }
 }
