@@ -152,6 +152,7 @@ abstract final class AppStrings {
   static const String savingLabel = 'Saving...';
   static const String savedLabel = 'Saved';
   static const String draftRestoredLabel = 'Draft restored';
+  static const String taskDetailsTitle = 'Task details';
 
   static const List<String> allValues = [
     appName,
@@ -279,5 +280,6 @@ abstract final class AppStrings {
     savingLabel,
     savedLabel,
     draftRestoredLabel,
+    taskDetailsTitle,
   ];
 }

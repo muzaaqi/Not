@@ -401,70 +401,75 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (currentTask.createdBy == 'agent' || !effectiveReadOnly) ...[
-          Row(
-            children: [
-              if (currentTask.createdBy == 'agent')
-                NotBadge(
-                  label:
-                      currentTask.createdByLabel ??
-                      AppStrings.welcomePreviewMcpLabel,
-                  icon: LucideIcons.bot,
-                  variant: NotBadgeVariant.agent,
-                )
-              else
-                const Spacer(),
-              if (currentTask.createdBy == 'agent') const Spacer(),
-              if (_isSaving)
-                Text(
-                  AppStrings.savingLabel,
-                  style: textTheme.labelSmall?.copyWith(
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                AppStrings.taskDetailsTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.headlineSmall,
+              ),
+            ),
+            if (_isSaving)
+              Text(
+                AppStrings.savingLabel,
+                style: textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
+            else if (_showSaved)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    LucideIcons.check,
+                    size: NotIconSize.xs,
                     color: scheme.onSurfaceVariant,
                   ),
-                )
-              else if (_showSaved)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      LucideIcons.check,
-                      size: NotIconSize.xs,
+                  const SizedBox(width: NotSpacing.xxs),
+                  Text(
+                    AppStrings.savedLabel,
+                    style: textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: NotSpacing.xxs),
-                    Text(
-                      AppStrings.savedLabel,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              if (!effectiveReadOnly)
-                NotButton(
-                  variant: NotButtonVariant.icon,
-                  icon: LucideIcons.ellipsisVertical,
-                  semanticLabel: AppStrings.taskActionsLabel,
-                  onPressed: () {
-                    final navigator = Navigator.of(
-                      context,
-                      rootNavigator: true,
-                    );
-                    final hostContext = navigator.context;
-                    Navigator.of(context).pop();
-                    if (!hostContext.mounted) {
-                      return;
-                    }
-                    showTaskActionsSheet(
-                      hostContext,
-                      task: currentTask,
-                      isReadOnly: effectiveReadOnly,
-                    );
-                  },
-                ),
-            ],
+                  ),
+                ],
+              ),
+            if (!effectiveReadOnly)
+              NotButton(
+                variant: NotButtonVariant.icon,
+                icon: LucideIcons.ellipsisVertical,
+                semanticLabel: AppStrings.taskActionsLabel,
+                onPressed: () {
+                  final navigator = Navigator.of(context, rootNavigator: true);
+                  final hostContext = navigator.context;
+                  Navigator.of(context).pop();
+                  if (!hostContext.mounted) {
+                    return;
+                  }
+                  showTaskActionsSheet(
+                    hostContext,
+                    task: currentTask,
+                    isReadOnly: effectiveReadOnly,
+                  );
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: NotSpacing.sm),
+        if (currentTask.createdBy == 'agent') ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: NotBadge(
+              label:
+                  currentTask.createdByLabel ??
+                  AppStrings.welcomePreviewMcpLabel,
+              icon: LucideIcons.bot,
+              variant: NotBadgeVariant.agent,
+            ),
           ),
-          const SizedBox(height: NotSpacing.sm),
+          const SizedBox(height: NotSpacing.md),
         ],
         if (effectiveReadOnly) ...[
           Text(
