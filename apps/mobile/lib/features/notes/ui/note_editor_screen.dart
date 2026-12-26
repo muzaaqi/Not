@@ -88,11 +88,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       _lastSeenUpdatedAt = note.updatedAt;
       return;
     }
+    if (!note.isBodyLoaded) {
+      return;
+    }
     final becameLoaded = !_lastSeenBodyLoaded && note.isBodyLoaded;
     final remoteChanged =
         note.version != _lastSeenVersion ||
         note.updatedAt != _lastSeenUpdatedAt;
-    if (!_isDirty && !_isSaving && (becameLoaded || remoteChanged)) {
+    if (!_isDirty &&
+        !_isSaving &&
+        (becameLoaded || (remoteChanged && !note.hasPendingSync))) {
       _lastSeenBodyLoaded = note.isBodyLoaded;
       _lastSeenVersion = note.version;
       _lastSeenUpdatedAt = note.updatedAt;
@@ -479,7 +484,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             (project) =>
                 project.id == note.projectId && project.archivedAt != null,
           );
-          final isReadOnly = isProjectArchived || !note.isBodyLoaded;
+          final isReadOnly =
+              isProjectArchived || (!note.isBodyLoaded && !_lastSeenBodyLoaded);
           final effectiveMode = isReadOnly && _mode == NoteEditorMode.edit
               ? NoteEditorMode.read
               : _mode;

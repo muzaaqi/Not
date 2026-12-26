@@ -738,21 +738,26 @@ class SyncEngine {
           entityId: remote.id,
           afterOutboxId: op.id,
         );
+        final currentLocal = hasMore
+            ? await database.getNoteById(remote.id)
+            : null;
         final preview = remote.bodyMarkdown.length > 240
             ? remote.bodyMarkdown.substring(0, 240)
             : remote.bodyMarkdown;
         await database.upsertNote(
           id: remote.id,
-          projectId: remote.projectId,
-          title: remote.title,
-          bodyPreview: preview,
-          bodyMarkdown: remote.bodyMarkdown,
-          pinnedAt: remote.pinnedAt,
+          projectId: currentLocal?.projectId ?? remote.projectId,
+          title: currentLocal?.title ?? remote.title,
+          bodyPreview: currentLocal?.bodyPreview ?? preview,
+          bodyMarkdown: currentLocal?.bodyMarkdown ?? remote.bodyMarkdown,
+          pinnedAt: currentLocal != null
+              ? currentLocal.pinnedAt
+              : remote.pinnedAt,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
           version: remote.version,
           createdAt: remote.createdAt,
-          updatedAt: remote.updatedAt,
+          updatedAt: currentLocal?.updatedAt ?? remote.updatedAt,
           syncState: hasMore ? SyncState.pending : SyncState.synced,
         );
       case ('notes', 'update'):
@@ -778,16 +783,21 @@ class SyncEngine {
           entityId: remote.id,
           afterOutboxId: op.id,
         );
+        final currentLocal = hasMore
+            ? await database.getNoteById(remote.id)
+            : null;
         final preview = remote.bodyMarkdown.length > 240
             ? remote.bodyMarkdown.substring(0, 240)
             : remote.bodyMarkdown;
         await database.upsertNote(
           id: remote.id,
-          projectId: remote.projectId,
-          title: remote.title,
-          bodyPreview: preview,
-          bodyMarkdown: remote.bodyMarkdown,
-          pinnedAt: remote.pinnedAt,
+          projectId: currentLocal?.projectId ?? remote.projectId,
+          title: currentLocal?.title ?? remote.title,
+          bodyPreview: currentLocal?.bodyPreview ?? preview,
+          bodyMarkdown: currentLocal?.bodyMarkdown ?? remote.bodyMarkdown,
+          pinnedAt: currentLocal != null
+              ? currentLocal.pinnedAt
+              : remote.pinnedAt,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
           version: remote.version,

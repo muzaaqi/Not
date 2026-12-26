@@ -410,4 +410,101 @@ void main() {
       expect(log.updates, isEmpty);
     },
   );
+
+  testWidgets(
+    'never overwrites typed text on pending sync or preview-only stream emissions',
+    (tester) async {
+      final streamController = StreamController<NoteDetail?>.broadcast();
+      addTearDown(streamController.close);
+      final log = _NoteCallLog();
+      final initial = NoteDetail(
+        id: 'n1',
+        projectId: 'p1',
+        title: 'Live Note',
+        bodyMarkdown: 'Start',
+        createdBy: 'human',
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          notesControllerProvider.overrideWith(() => _FakeNotesController(log)),
+          noteDetailProvider('n1')
+              .overrideWith((ref) => streamController.stream),
+          noteLinksProvider('n1')
+              .overrideWith((ref) => Stream.value(const <TaskNoteLink>[])),
+          projectsStreamProvider(includeArchived: true).overrideWith(
+            (ref) => Stream.value([
+              Project(
+                id: 'p1',
+                name: 'Thesis',
+                isInbox: false,
+                createdBy: 'human',
+                version: 1,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            ]),
+          ),
+          projectTasksProvider('p1')
+              .overrideWith((ref) => Stream.value(const <Task>[])),
+          projectNotesProvider('p1')
+              .overrideWith((ref) => Stream.value(const <NoteSummary>[])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: NotTheme.light(),
+            home: const NoteEditorScreen(noteId: 'n1'),
+          ),
+        ),
+      );
+      streamController.add(initial);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppStrings.noteModeEdit));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextField).last,
+        'Start with new text',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(log.updates.last.bodyMarkdown, 'Start with new text');
+
+      streamController.add(
+        initial.copyWith(
+          bodyMarkdown: 'Stale server text',
+          version: 2,
+          updatedAt: now.add(const Duration(seconds: 5)),
+          hasPendingSync: true,
+        ),
+      );
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).controller?.text,
+        'Start with new text',
+      );
+
+      streamController.add(
+        initial.copyWith(
+          bodyMarkdown: 'Truncated',
+          version: 3,
+          updatedAt: now.add(const Duration(seconds: 10)),
+          isBodyLoaded: false,
+        ),
+      );
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).controller?.text,
+        'Start with new text',
+      );
+    },
+  );
 }
