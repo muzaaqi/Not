@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/router/app_router.dart';
+import 'core/settings/theme_mode_provider.dart';
 import 'core/strings/app_strings.dart';
 import 'core/sync/connectivity_provider.dart';
 import 'core/sync/sync_providers.dart';
@@ -41,12 +42,13 @@ class _MainAppState extends ConsumerState<MainApp> {
     });
 
     final router = ref.watch(appRouterProvider);
+    final themeMode = ref.watch(themeModeSettingProvider);
 
     return MaterialApp.router(
       title: AppStrings.appName,
       theme: NotTheme.light(),
       darkTheme: NotTheme.dark(),
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       debugShowCheckedModeBanner: false,
       routerConfig: router,
     );
