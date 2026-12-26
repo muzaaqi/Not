@@ -14,13 +14,14 @@ Future<Task?> showQuickCaptureSheet(
   BuildContext context, {
   String? initialProjectId,
 }) {
+  final hostMessenger = ScaffoldMessenger.maybeOf(context);
   return showNotBottomSheet<Task>(
     context: context,
     title: AppStrings.quickCapture,
     builder: (sheetContext) {
       return _QuickCaptureSheetBody(
         initialProjectId: initialProjectId,
-        hostMessenger: ScaffoldMessenger.maybeOf(context),
+        hostMessenger: hostMessenger,
       );
     },
   );
@@ -71,6 +72,9 @@ class _QuickCaptureSheetBodyState
   }
 
   Future<void> _submit(String? targetProjectId) async {
+    if (_isSubmitting) {
+      return;
+    }
     final trimmed = _titleController.text.trim();
     if (trimmed.isEmpty) {
       setState(() => _errorText = AppStrings.taskTitleRequired);
@@ -93,10 +97,11 @@ class _QuickCaptureSheetBodyState
         return;
       }
       Navigator.of(context).pop(created);
-      widget.hostMessenger?.hideCurrentSnackBar();
-      widget.hostMessenger?.showSnackBar(
-        const SnackBar(content: Text(AppStrings.taskCreated)),
-      );
+      if (widget.hostMessenger != null && widget.hostMessenger!.mounted) {
+        widget.hostMessenger!
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text(AppStrings.taskCreated)));
+      }
     } on Object {
       if (!mounted) {
         return;
@@ -116,6 +121,11 @@ class _QuickCaptureSheetBodyState
     );
     final projects = projectsAsync.value ?? const <Project>[];
     final selectedProjectId = _resolveProjectId(projects);
+    final selectedIsInbox =
+        selectedProjectId != null &&
+        projects.any(
+          (project) => project.id == selectedProjectId && project.isInbox,
+        );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -137,10 +147,27 @@ class _QuickCaptureSheetBodyState
         ),
         const SizedBox(height: NotSpacing.lg),
         Text(AppStrings.projectLabel, style: textTheme.labelLarge),
-        const SizedBox(height: NotSpacing.xxs),
-        Text(AppStrings.quickCaptureProjectHelper, style: textTheme.bodySmall),
+        if (selectedIsInbox) ...[
+          const SizedBox(height: NotSpacing.xxs),
+          Text(
+            AppStrings.quickCaptureProjectHelper,
+            style: textTheme.bodySmall,
+          ),
+        ],
         const SizedBox(height: NotSpacing.sm),
-        if (projects.isNotEmpty && selectedProjectId != null)
+        if (projectsAsync.isLoading && projects.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: NotSpacing.sm),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (projectsAsync.hasError && projects.isEmpty)
+          Text(
+            AppStrings.errorLoadProjects,
+            style: textTheme.bodySmall?.copyWith(
+              color: context.colorScheme.error,
+            ),
+          )
+        else if (projects.isNotEmpty && selectedProjectId != null)
           NotFilterBar<String>(
             variant: NotFilterVariant.outline,
             selected: selectedProjectId,

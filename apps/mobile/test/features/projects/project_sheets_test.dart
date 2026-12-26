@@ -242,4 +242,30 @@ void main() {
 
     expect(log.deletedProjectId, 'proj_1');
   });
+
+  testWidgets('actions sheet hides Pin and Rename on archived project', (
+    tester,
+  ) async {
+    final log = _ProjectCallLog();
+    final archived = _project(
+      id: 'proj_arch',
+      name: 'Archived Project',
+      archivedAt: DateTime.utc(2026, 12, 26, 7, 0),
+    );
+    await tester.pumpWidget(
+      _host(
+        log,
+        (context) => showProjectActionsSheet(context, project: archived),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.pin), findsNothing);
+    expect(find.text(AppStrings.unpin), findsNothing);
+    expect(find.text(AppStrings.renameProject), findsNothing);
+    expect(find.text(AppStrings.unarchive), findsOneWidget);
+    expect(find.text(AppStrings.delete), findsOneWidget);
+  });
 }

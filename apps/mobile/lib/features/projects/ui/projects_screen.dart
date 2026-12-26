@@ -117,7 +117,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               icon: LucideIcons.circleAlert,
               mediaVariant: NotEmptyMediaVariant.icon,
               title: AppStrings.errorUnknown,
-              description: AppStrings.errorNetwork,
+              description: AppStrings.errorLoadProjects,
               actionLabel: AppStrings.retry,
               onAction: () {
                 ref.invalidate(projectsStreamProvider(includeArchived: true));
@@ -194,14 +194,30 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                     if (filtered.isEmpty)
                       SliverFillRemaining(
                         hasScrollBody: false,
-                        child: NotEmptyState(
-                          icon: LucideIcons.searchX,
-                          mediaVariant: NotEmptyMediaVariant.icon,
-                          title: AppStrings.noMatchingProjectsTitle,
-                          description: AppStrings.noMatchingProjectsBody,
-                          actionLabel: AppStrings.clearFilters,
-                          onAction: _clearFilters,
-                        ),
+                        child:
+                            (_filter == _ProjectFilter.all &&
+                                _query.trim().isEmpty)
+                            ? NotEmptyState(
+                                icon: LucideIcons.archive,
+                                mediaVariant: NotEmptyMediaVariant.icon,
+                                title: AppStrings.emptyProjectsTitle,
+                                description:
+                                    AppStrings.onlyArchivedProjectsBody,
+                                actionLabel: AppStrings.viewArchived,
+                                onAction: () {
+                                  setState(
+                                    () => _filter = _ProjectFilter.archived,
+                                  );
+                                },
+                              )
+                            : NotEmptyState(
+                                icon: LucideIcons.searchX,
+                                mediaVariant: NotEmptyMediaVariant.icon,
+                                title: AppStrings.noMatchingProjectsTitle,
+                                description: AppStrings.noMatchingProjectsBody,
+                                actionLabel: AppStrings.clearFilters,
+                                onAction: _clearFilters,
+                              ),
                       )
                     else
                       SliverPadding(
@@ -261,25 +277,30 @@ class _ProjectCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(NotRadius.lg),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(NotRadius.lg),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(NotSpacing.xs),
+                    child: Center(
+                      child: hasCustomIcon
+                          ? Text(project.icon!, style: textTheme.titleMedium)
+                          : Icon(
+                              project.isInbox
+                                  ? LucideIcons.inbox
+                                  : LucideIcons.folderKanban,
+                              size: NotIconSize.md,
+                              color: project.isInbox
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                    ),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: hasCustomIcon
-                    ? Text(project.icon!, style: textTheme.titleMedium)
-                    : Icon(
-                        project.isInbox
-                            ? LucideIcons.inbox
-                            : LucideIcons.folderKanban,
-                        size: NotIconSize.md,
-                        color: project.isInbox
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                      ),
               ),
               const SizedBox(width: NotSpacing.md),
               Expanded(

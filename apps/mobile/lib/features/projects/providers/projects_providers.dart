@@ -28,7 +28,7 @@ Stream<Map<String, ProjectTaskCounts>> projectTaskCounts(Ref ref) {
   return ref.watch(projectsRepositoryProvider).watchProjectTaskCounts();
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class ProjectsController extends _$ProjectsController {
   @override
   FutureOr<void> build() {}

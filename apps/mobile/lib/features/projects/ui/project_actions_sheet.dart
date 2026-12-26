@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,11 +15,18 @@ Future<void> showProjectActionsSheet(
   BuildContext context, {
   required Project project,
 }) {
+  final hostMessenger = ScaffoldMessenger.maybeOf(context);
+  final hostNavigator = Navigator.maybeOf(context);
+
   return showNotBottomSheet<void>(
     context: context,
     title: project.name,
     builder: (sheetContext) {
-      return _ProjectActionsSheetBody(project: project, hostContext: context);
+      return _ProjectActionsSheetBody(
+        project: project,
+        hostMessenger: hostMessenger,
+        hostNavigator: hostNavigator,
+      );
     },
   );
 }
@@ -25,60 +34,95 @@ Future<void> showProjectActionsSheet(
 class _ProjectActionsSheetBody extends ConsumerWidget {
   const _ProjectActionsSheetBody({
     required this.project,
-    required this.hostContext,
+    this.hostMessenger,
+    this.hostNavigator,
   });
 
   final Project project;
-  final BuildContext hostContext;
+  final ScaffoldMessengerState? hostMessenger;
+  final NavigatorState? hostNavigator;
+
+  void _showError() {
+    if (hostMessenger != null && hostMessenger!.mounted) {
+      hostMessenger!
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text(AppStrings.errorUnknown)));
+    }
+  }
 
   Future<void> _togglePin(BuildContext context, WidgetRef ref) async {
     final controller = ref.read(projectsControllerProvider.notifier);
     final shouldPin = project.pinnedAt == null;
     Navigator.of(context).pop();
-    await controller.updateProject(projectId: project.id, pinned: shouldPin);
+    try {
+      await controller.updateProject(projectId: project.id, pinned: shouldPin);
+    } on Object {
+      _showError();
+    }
   }
 
   Future<void> _openRename(BuildContext context) async {
+    final navigatorContext = hostNavigator?.context;
     Navigator.of(context).pop();
-    if (!hostContext.mounted) {
+    if (navigatorContext == null || !navigatorContext.mounted) {
       return;
     }
-    await showRenameProjectSheet(hostContext, project: project);
+    await showRenameProjectSheet(navigatorContext, project: project);
   }
 
   Future<void> _toggleArchive(BuildContext context, WidgetRef ref) async {
     final controller = ref.read(projectsControllerProvider.notifier);
     final shouldArchive = project.archivedAt == null;
     Navigator.of(context).pop();
-    await controller.updateProject(
-      projectId: project.id,
-      archived: shouldArchive,
-    );
-    if (!hostContext.mounted) {
+    try {
+      await controller.updateProject(
+        projectId: project.id,
+        archived: shouldArchive,
+      );
+    } on Object {
+      _showError();
       return;
     }
-    showNotUndoToast(
-      hostContext,
-      message: shouldArchive
-          ? AppStrings.projectArchived
-          : AppStrings.projectUnarchived,
-      onUndo: () {
-        controller.updateProject(
-          projectId: project.id,
-          archived: !shouldArchive,
-        );
-      },
-    );
+    if (hostMessenger == null || !hostMessenger!.mounted) {
+      return;
+    }
+    hostMessenger!
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: NotDuration.toast,
+          content: Text(
+            shouldArchive
+                ? AppStrings.projectArchived
+                : AppStrings.projectUnarchived,
+          ),
+          action: SnackBarAction(
+            label: AppStrings.undo,
+            onPressed: () {
+              unawaited(
+                controller
+                    .updateProject(
+                      projectId: project.id,
+                      archived: !shouldArchive,
+                    )
+                    .catchError((Object _) => _showError()),
+              );
+            },
+          ),
+        ),
+      );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final controller = ref.read(projectsControllerProvider.notifier);
+    final navigatorContext = hostNavigator?.context;
     Navigator.of(context).pop();
-    if (!hostContext.mounted) {
+    if (navigatorContext == null || !navigatorContext.mounted) {
       return;
     }
     final confirmed = await showDialog<bool>(
-      context: hostContext,
+      context: navigatorContext,
       builder: (dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(
@@ -104,13 +148,19 @@ class _ProjectActionsSheetBody extends ConsumerWidget {
     if (confirmed != true) {
       return;
     }
-    await controller.deleteProject(project.id);
-    if (!hostContext.mounted) {
+    try {
+      await controller.deleteProject(project.id);
+    } on Object {
+      _showError();
       return;
     }
-    ScaffoldMessenger.of(hostContext)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text(AppStrings.projectDeleted)));
+    if (hostMessenger != null && hostMessenger!.mounted) {
+      hostMessenger!
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text(AppStrings.projectDeleted)),
+        );
+    }
   }
 
   @override
@@ -123,17 +173,18 @@ class _ProjectActionsSheetBody extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ActionRow(
-          icon: isPinned ? LucideIcons.pinOff : LucideIcons.pin,
-          label: isPinned ? AppStrings.unpin : AppStrings.pin,
-          onTap: () => _togglePin(context, ref),
-        ),
-        if (!isArchived)
+        if (!isArchived) ...[
+          _ActionRow(
+            icon: isPinned ? LucideIcons.pinOff : LucideIcons.pin,
+            label: isPinned ? AppStrings.unpin : AppStrings.pin,
+            onTap: () => _togglePin(context, ref),
+          ),
           _ActionRow(
             icon: LucideIcons.pencil,
             label: AppStrings.renameProject,
             onTap: () => _openRename(context),
           ),
+        ],
         if (!project.isInbox) ...[
           _ActionRow(
             icon: isArchived ? LucideIcons.archiveRestore : LucideIcons.archive,

@@ -43,6 +43,8 @@ abstract final class AppStrings {
   static const String errorRateLimited = 'Too many requests. Wait a moment.';
   static const String errorServer = 'Server error. Try again shortly.';
   static const String errorUnknown = 'Something went wrong. Try again.';
+  static const String errorLoadProjects =
+      'Could not load projects from device storage.';
 
   static const String generalProjectName = 'General';
   static const String generalProtectedError =
@@ -110,6 +112,9 @@ abstract final class AppStrings {
   static const String boardComingSoon = 'Board view coming next.';
   static const String pinnedLabel = 'Pinned';
   static const String archivedLabel = 'Archived';
+  static const String viewArchived = 'View archived';
+  static const String onlyArchivedProjectsBody =
+      'All your projects are archived. View archived projects or create a new one.';
 
   static const List<String> allValues = [
     appName,
@@ -145,6 +150,7 @@ abstract final class AppStrings {
     errorRateLimited,
     errorServer,
     errorUnknown,
+    errorLoadProjects,
     generalProjectName,
     generalProtectedError,
     projectArchivedReadOnlyError,
@@ -202,5 +208,7 @@ abstract final class AppStrings {
     boardComingSoon,
     pinnedLabel,
     archivedLabel,
+    viewArchived,
+    onlyArchivedProjectsBody,
   ];
 }

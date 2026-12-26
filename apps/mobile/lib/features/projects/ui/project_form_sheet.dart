@@ -58,6 +58,9 @@ class _ProjectFormSheetBodyState extends ConsumerState<_ProjectFormSheetBody> {
   }
 
   Future<void> _submit() async {
+    if (_isSubmitting) {
+      return;
+    }
     final trimmed = _nameController.text.trim();
     if (trimmed.isEmpty) {
       setState(() => _errorText = AppStrings.projectNameRequired);

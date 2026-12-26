@@ -230,4 +230,27 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'offers View archived when only archived projects exist instead of dead Clear filters',
+    (tester) async {
+      final now = DateTime.utc(2026, 12, 26, 7, 0);
+      final projects = [
+        _project(id: 'p_archived', name: 'Old Course', archivedAt: now),
+      ];
+
+      await tester.pumpWidget(
+        _wrapScreen(projectsStream: Stream.value(projects)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(AppStrings.viewArchived), findsOneWidget);
+      expect(find.text(AppStrings.clearFilters), findsNothing);
+
+      await tester.tap(find.text(AppStrings.viewArchived));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Old Course'), findsOneWidget);
+    },
+  );
 }
