@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +11,7 @@ import 'core/sync/sync_providers.dart';
 import 'core/theme/theme.dart';
 import 'features/auth/data/auth_models.dart';
 import 'features/auth/providers/auth_controller.dart';
+import 'features/projects/providers/projects_providers.dart';
 
 void main() {
   runApp(const ProviderScope(child: MainApp()));
@@ -23,6 +26,46 @@ class MainApp extends ConsumerStatefulWidget {
 
 class _MainAppState extends ConsumerState<MainApp> {
   bool? _lastOnline;
+  final Set<String> _seededUserIds = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _maybeSeedSampleProject(ref.read(authControllerProvider).value);
+    });
+  }
+
+  void _maybeSeedSampleProject(AuthState? authState) {
+    if (authState is! AuthenticatedState || authState.isOfflineSession) {
+      return;
+    }
+    final userId = authState.user.id;
+    if (userId.isEmpty ||
+        userId == 'offline' ||
+        _seededUserIds.contains(userId)) {
+      return;
+    }
+    _seededUserIds.add(userId);
+    unawaited(_syncThenSeed(userId));
+  }
+
+  Future<void> _syncThenSeed(String userId) async {
+    try {
+      await ref.read(syncEngineProvider).syncNow();
+      if (!mounted) {
+        return;
+      }
+      await ref.read(sampleProjectSeederProvider).seedIfFirstRun(
+        userId: userId,
+      );
+    } on Object {
+      _seededUserIds.remove(userId);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +82,10 @@ class _MainAppState extends ConsumerState<MainApp> {
       if (wasOffline && isNowOnline && isAuthenticated) {
         ref.read(syncEngineProvider).syncNow();
       }
+    });
+
+    ref.listen<AsyncValue<AuthState>>(authControllerProvider, (previous, next) {
+      _maybeSeedSampleProject(next.value);
     });
 
     final router = ref.watch(appRouterProvider);

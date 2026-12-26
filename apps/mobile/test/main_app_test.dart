@@ -16,10 +16,13 @@ import 'package:not_mobile/features/auth/providers/auth_controller.dart';
 import 'package:not_mobile/features/auth/ui/welcome_sign_in_screen.dart';
 import 'package:not_mobile/features/projects/data/project_model.dart';
 import 'package:not_mobile/features/projects/data/project_task_counts.dart';
+import 'package:not_mobile/features/projects/data/sample_project_seeder.dart';
 import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/main.dart';
 
 class _MockSyncEngine extends Mock implements SyncEngine {}
+
+class _MockSampleProjectSeeder extends Mock implements SampleProjectSeeder {}
 
 class _StaticAuthController extends AuthController {
   _StaticAuthController(this._initialState);
@@ -92,9 +95,12 @@ void main() {
       final connectivityController = StreamController<bool>.broadcast();
       addTearDown(connectivityController.close);
       final mockSyncEngine = _MockSyncEngine();
+      final mockSeeder = _MockSampleProjectSeeder();
       when(() => mockSyncEngine.syncNow()).thenAnswer((_) async {});
       when(() => mockSyncEngine.watchStatus())
           .thenAnswer((_) => Stream.value(const SyncStatus()));
+      when(() => mockSeeder.seedIfFirstRun(userId: any(named: 'userId')))
+          .thenAnswer((_) async => false);
 
       const user = AuthUser(
         id: 'user-1',
@@ -112,6 +118,7 @@ void main() {
               (ref) => connectivityController.stream,
             ),
             syncEngineProvider.overrideWithValue(mockSyncEngine),
+            sampleProjectSeederProvider.overrideWithValue(mockSeeder),
             syncStatusProvider.overrideWith(
               (ref) => Stream.value(const SyncStatus()),
             ),
@@ -127,6 +134,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AppShell), findsOneWidget);
+      verify(() => mockSeeder.seedIfFirstRun(userId: 'user-1')).called(1);
+      clearInteractions(mockSyncEngine);
 
       connectivityController.add(false);
       await tester.pump();
