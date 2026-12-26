@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../projects/data/project_model.dart';
+import '../../projects/providers/projects_providers.dart';
 import '../data/task_model.dart';
 import '../providers/tasks_providers.dart';
 
@@ -71,8 +73,20 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
     _initialized = true;
   }
 
-  Future<void> _updateStatus(Task task, TaskStatus nextStatus) async {
-    if (widget.isReadOnly || task.status == nextStatus) {
+  String _mapError(Object error) {
+    if (error is StateError &&
+        error.message == AppStrings.projectArchivedReadOnlyError) {
+      return AppStrings.projectArchivedReadOnlyError;
+    }
+    return AppStrings.errorUnknown;
+  }
+
+  Future<void> _updateStatus(
+    Task task,
+    TaskStatus nextStatus, {
+    required bool isReadOnly,
+  }) async {
+    if (isReadOnly || task.status == nextStatus) {
       return;
     }
     HapticFeedback.selectionClick();
@@ -80,15 +94,15 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
       await ref
           .read(tasksControllerProvider.notifier)
           .updateTask(taskId: task.id, status: nextStatus);
-    } on Object {
+    } on Object catch (error) {
       if (mounted) {
-        setState(() => _saveError = AppStrings.errorUnknown);
+        setState(() => _saveError = _mapError(error));
       }
     }
   }
 
-  Future<void> _saveDetails(Task task) async {
-    if (widget.isReadOnly || _isSaving) {
+  Future<void> _saveDetails(Task task, {required bool isReadOnly}) async {
+    if (isReadOnly || _isSaving) {
       return;
     }
     final trimmedTitle = _titleController.text.trim();
@@ -115,19 +129,19 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
         return;
       }
       Navigator.of(context).pop();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
       setState(() {
-        _saveError = AppStrings.errorUnknown;
+        _saveError = _mapError(error);
         _isSaving = false;
       });
     }
   }
 
-  Future<void> _addSubtask(Task parentTask) async {
-    if (widget.isReadOnly || _isAddingSubtask) {
+  Future<void> _addSubtask(Task parentTask, {required bool isReadOnly}) async {
+    if (isReadOnly || _isAddingSubtask) {
       return;
     }
     final trimmed = _subtaskController.text.trim();
@@ -146,10 +160,12 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
       if (!mounted) {
         return;
       }
-      _subtaskController.clear();
-    } on Object {
+      if (_subtaskController.text.trim() == trimmed) {
+        _subtaskController.clear();
+      }
+    } on Object catch (error) {
       if (mounted) {
-        setState(() => _saveError = AppStrings.errorUnknown);
+        setState(() => _saveError = _mapError(error));
       }
     } finally {
       if (mounted) {
@@ -158,8 +174,8 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
     }
   }
 
-  Future<void> _toggleSubtask(Task subtask) async {
-    if (widget.isReadOnly) {
+  Future<void> _toggleSubtask(Task subtask, {required bool isReadOnly}) async {
+    if (isReadOnly) {
       return;
     }
     HapticFeedback.selectionClick();
@@ -170,22 +186,22 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
       await ref
           .read(tasksControllerProvider.notifier)
           .updateTask(taskId: subtask.id, status: nextStatus);
-    } on Object {
+    } on Object catch (error) {
       if (mounted) {
-        setState(() => _saveError = AppStrings.errorUnknown);
+        setState(() => _saveError = _mapError(error));
       }
     }
   }
 
-  Future<void> _deleteSubtask(Task subtask) async {
-    if (widget.isReadOnly) {
+  Future<void> _deleteSubtask(Task subtask, {required bool isReadOnly}) async {
+    if (isReadOnly) {
       return;
     }
     try {
       await ref.read(tasksControllerProvider.notifier).deleteTask(subtask.id);
-    } on Object {
+    } on Object catch (error) {
       if (mounted) {
-        setState(() => _saveError = AppStrings.errorUnknown);
+        setState(() => _saveError = _mapError(error));
       }
     }
   }
@@ -195,11 +211,32 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
     final tasksAsync = ref.watch(projectTasksProvider(widget.projectId));
+    final projectsAsync = ref.watch(
+      projectsStreamProvider(includeArchived: true),
+    );
+    var effectiveReadOnly = widget.isReadOnly;
+    final projects = projectsAsync.value ?? const <Project>[];
+    for (final project in projects) {
+      if (project.id == widget.projectId) {
+        effectiveReadOnly = project.archivedAt != null;
+        break;
+      }
+    }
 
     if (tasksAsync.isLoading && !tasksAsync.hasValue) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: NotSpacing.xl),
         child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (tasksAsync.hasError && !tasksAsync.hasValue) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: NotSpacing.lg),
+        child: Text(
+          AppStrings.errorLoadProjects,
+          style: textTheme.bodyMedium?.copyWith(color: scheme.error),
+        ),
       );
     }
 
@@ -250,7 +287,7 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
           ),
           const SizedBox(height: NotSpacing.md),
         ],
-        if (widget.isReadOnly) ...[
+        if (effectiveReadOnly) ...[
           Text(
             AppStrings.projectArchivedReadOnlyError,
             style: textTheme.bodySmall?.copyWith(
@@ -261,7 +298,12 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
         ],
         NotSegmentedControl<TaskStatus>(
           selected: currentTask.status,
-          onChanged: (nextStatus) => _updateStatus(currentTask, nextStatus),
+          enabled: !effectiveReadOnly,
+          onChanged: (nextStatus) => _updateStatus(
+            currentTask,
+            nextStatus,
+            isReadOnly: effectiveReadOnly,
+          ),
           segments: const [
             NotSegment<TaskStatus>(
               value: TaskStatus.todo,
@@ -281,7 +323,7 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
         NotInput(
           label: AppStrings.taskTitleLabel,
           controller: _titleController,
-          enabled: !widget.isReadOnly,
+          enabled: !effectiveReadOnly,
           errorText: _titleError,
           textInputAction: TextInputAction.next,
           onChanged: (_) {
@@ -295,7 +337,7 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
           label: AppStrings.descriptionLabel,
           controller: _descriptionController,
           hintText: AppStrings.descriptionHint,
-          enabled: !widget.isReadOnly,
+          enabled: !effectiveReadOnly,
           maxLines: 3,
         ),
         if (_saveError != null) ...[
@@ -305,14 +347,15 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
             style: textTheme.bodySmall?.copyWith(color: scheme.error),
           ),
         ],
-        if (!widget.isReadOnly) ...[
+        if (!effectiveReadOnly) ...[
           const SizedBox(height: NotSpacing.md),
           Align(
             alignment: Alignment.centerRight,
             child: NotButton(
               label: AppStrings.save,
               isLoading: _isSaving,
-              onPressed: () => _saveDetails(currentTask),
+              onPressed: () =>
+                  _saveDetails(currentTask, isReadOnly: effectiveReadOnly),
             ),
           ),
         ],
@@ -346,40 +389,55 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
             for (final subtask in subtasks)
               Row(
                 children: [
-                  SizedBox(
-                    width: NotSizes.minTouchTarget,
-                    height: NotSizes.minTouchTarget,
-                    child: Checkbox(
-                      value: subtask.status == TaskStatus.done,
-                      onChanged: widget.isReadOnly
-                          ? null
-                          : (_) => _toggleSubtask(subtask),
-                    ),
-                  ),
                   Expanded(
-                    child: Text(
-                      subtask.title,
-                      style: textTheme.bodyMedium?.copyWith(
-                        decoration: subtask.status == TaskStatus.done
-                            ? TextDecoration.lineThrough
-                            : TextDecoration.none,
-                        color: subtask.status == TaskStatus.done
-                            ? scheme.onSurfaceVariant
-                            : scheme.onSurface,
+                    child: MergeSemantics(
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: NotSizes.minTouchTarget,
+                            height: NotSizes.minTouchTarget,
+                            child: Checkbox(
+                              value: subtask.status == TaskStatus.done,
+                              onChanged: effectiveReadOnly
+                                  ? null
+                                  : (_) => _toggleSubtask(
+                                      subtask,
+                                      isReadOnly: effectiveReadOnly,
+                                    ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              subtask.title,
+                              style: textTheme.bodyMedium?.copyWith(
+                                decoration: subtask.status == TaskStatus.done
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
+                                color: subtask.status == TaskStatus.done
+                                    ? scheme.onSurfaceVariant
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  if (!widget.isReadOnly)
+                  if (!effectiveReadOnly)
                     NotButton(
                       variant: NotButtonVariant.icon,
                       icon: LucideIcons.x,
-                      semanticLabel: AppStrings.removeSubtaskLabel,
-                      onPressed: () => _deleteSubtask(subtask),
+                      semanticLabel:
+                          '${AppStrings.removeSubtaskLabel}: ${subtask.title}',
+                      onPressed: () => _deleteSubtask(
+                        subtask,
+                        isReadOnly: effectiveReadOnly,
+                      ),
                     ),
                 ],
               ),
           ],
-          if (!widget.isReadOnly) ...[
+          if (!effectiveReadOnly) ...[
             const SizedBox(height: NotSpacing.sm),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -389,8 +447,10 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
                     label: AppStrings.addSubtask,
                     controller: _subtaskController,
                     hintText: AppStrings.addSubtaskHint,
+                    enabled: !effectiveReadOnly && !_isAddingSubtask,
                     textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _addSubtask(currentTask),
+                    onSubmitted: (_) =>
+                        _addSubtask(currentTask, isReadOnly: effectiveReadOnly),
                   ),
                 ),
                 const SizedBox(width: NotSpacing.sm),
@@ -399,7 +459,8 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
                   icon: LucideIcons.plus,
                   semanticLabel: AppStrings.addSubtask,
                   isLoading: _isAddingSubtask,
-                  onPressed: () => _addSubtask(currentTask),
+                  onPressed: () =>
+                      _addSubtask(currentTask, isReadOnly: effectiveReadOnly),
                 ),
               ],
             ),

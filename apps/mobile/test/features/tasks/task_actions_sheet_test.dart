@@ -96,12 +96,17 @@ Widget _host(
   required Task task,
   List<Project> projects = const [],
   bool isReadOnly = false,
+  Map<String, int> linkCounts = const {},
 }) {
   final container = ProviderContainer(
     overrides: [
       tasksControllerProvider.overrideWith(() => _FakeTasksController(log)),
       projectsStreamProvider(includeArchived: false)
           .overrideWith((ref) => Stream.value(projects)),
+      projectsStreamProvider(includeArchived: true)
+          .overrideWith((ref) => Stream.value(projects)),
+      projectTaskLinkCountsProvider(task.projectId)
+          .overrideWith((ref) => Stream.value(linkCounts)),
     ],
   );
   addTearDown(container.dispose);
@@ -215,5 +220,47 @@ void main() {
     expect(find.text(AppStrings.duplicate), findsNothing);
     expect(find.text(AppStrings.delete), findsNothing);
     expect(find.text(AppStrings.projectArchivedReadOnlyError), findsOneWidget);
+  });
+
+  testWidgets('warns when moving a task that has linked notes', (tester) async {
+    final log = _TaskActionLog();
+    final task = _task();
+    final projects = [
+      _project('proj_a', 'Project A'),
+      _project('proj_b', 'Project B'),
+    ];
+
+    await tester.pumpWidget(
+      _host(
+        tester,
+        log: log,
+        task: task,
+        projects: projects,
+        linkCounts: const {'task_1': 2},
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.moveToProject));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.moveClearsLinksWarning), findsOneWidget);
+  });
+
+  testWidgets('shows noOtherProjects when only current project exists', (
+    tester,
+  ) async {
+    final log = _TaskActionLog();
+    final projects = [_project('proj_a', 'Project A')];
+
+    await tester.pumpWidget(
+      _host(tester, log: log, task: _task(), projects: projects),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.moveToProject));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.noOtherProjects), findsOneWidget);
   });
 }

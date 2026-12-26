@@ -48,6 +48,14 @@ class _TaskActionsSheetBody extends ConsumerWidget {
   final ScaffoldMessengerState? hostMessenger;
   final NavigatorState? hostNavigator;
 
+  String _mapError(Object error) {
+    if (error is StateError &&
+        error.message == AppStrings.projectArchivedReadOnlyError) {
+      return AppStrings.projectArchivedReadOnlyError;
+    }
+    return AppStrings.errorUnknown;
+  }
+
   void _showMessage(String message) {
     if (hostMessenger != null && hostMessenger!.mounted) {
       hostMessenger!
@@ -64,8 +72,8 @@ class _TaskActionsSheetBody extends ConsumerWidget {
     HapticFeedback.lightImpact();
     try {
       await controller.advanceStatus(task.id);
-    } on Object {
-      _showMessage(AppStrings.errorUnknown);
+    } on Object catch (error) {
+      _showMessage(_mapError(error));
       return;
     }
     if (hostMessenger == null || !hostMessenger!.mounted) {
@@ -124,8 +132,8 @@ class _TaskActionsSheetBody extends ConsumerWidget {
     Navigator.of(context).pop();
     try {
       await controller.duplicateTask(task.id);
-    } on Object {
-      _showMessage(AppStrings.errorUnknown);
+    } on Object catch (error) {
+      _showMessage(_mapError(error));
       return;
     }
     _showMessage(AppStrings.taskDuplicated);
@@ -168,8 +176,8 @@ class _TaskActionsSheetBody extends ConsumerWidget {
     }
     try {
       await controller.deleteTask(task.id);
-    } on Object {
-      _showMessage(AppStrings.errorUnknown);
+    } on Object catch (error) {
+      _showMessage(_mapError(error));
       return;
     }
     _showMessage(AppStrings.taskDeleted);
@@ -179,8 +187,19 @@ class _TaskActionsSheetBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
+    final projectsAsync = ref.watch(
+      projectsStreamProvider(includeArchived: true),
+    );
+    var effectiveReadOnly = isReadOnly;
+    final allProjects = projectsAsync.value ?? const <Project>[];
+    for (final project in allProjects) {
+      if (project.id == task.projectId) {
+        effectiveReadOnly = project.archivedAt != null;
+        break;
+      }
+    }
 
-    if (isReadOnly) {
+    if (effectiveReadOnly) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: NotSpacing.sm),
         child: Text(
@@ -233,6 +252,14 @@ class _MoveProjectPickerBody extends ConsumerWidget {
   final TasksController controller;
   final ScaffoldMessengerState? hostMessenger;
 
+  String _mapError(Object error) {
+    if (error is StateError &&
+        error.message == AppStrings.projectArchivedReadOnlyError) {
+      return AppStrings.projectArchivedReadOnlyError;
+    }
+    return AppStrings.errorUnknown;
+  }
+
   void _showMessage(String message) {
     if (hostMessenger != null && hostMessenger!.mounted) {
       hostMessenger!
@@ -247,8 +274,8 @@ class _MoveProjectPickerBody extends ConsumerWidget {
     Navigator.of(context).pop();
     try {
       await controller.moveTask(taskId: task.id, targetProjectId: target.id);
-    } on Object {
-      _showMessage(AppStrings.errorUnknown);
+    } on Object catch (error) {
+      _showMessage(_mapError(error));
       return;
     }
     if (hostMessenger == null || !hostMessenger!.mounted) {
@@ -286,6 +313,10 @@ class _MoveProjectPickerBody extends ConsumerWidget {
     final projectsAsync = ref.watch(
       projectsStreamProvider(includeArchived: false),
     );
+    final linkCounts =
+        ref.watch(projectTaskLinkCountsProvider(task.projectId)).value ??
+        const <String, int>{};
+    final hasLinks = (linkCounts[task.id] ?? 0) > 0;
     final candidates = (projectsAsync.value ?? const <Project>[])
         .where((project) => project.id != task.projectId)
         .toList();
@@ -294,6 +325,18 @@ class _MoveProjectPickerBody extends ConsumerWidget {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: NotSpacing.lg),
         child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (projectsAsync.hasError && !projectsAsync.hasValue) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: NotSpacing.sm),
+        child: Text(
+          AppStrings.errorLoadProjects,
+          style: context.textTheme.bodyMedium?.copyWith(
+            color: context.colorScheme.error,
+          ),
+        ),
       );
     }
 
@@ -313,6 +356,17 @@ class _MoveProjectPickerBody extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (hasLinks) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: NotSpacing.sm),
+            child: Text(
+              AppStrings.moveClearsLinksWarning,
+              style: context.textTheme.bodySmall?.copyWith(
+                color: context.notColors.warning,
+              ),
+            ),
+          ),
+        ],
         for (final project in candidates)
           _ActionRow(
             icon: project.isInbox

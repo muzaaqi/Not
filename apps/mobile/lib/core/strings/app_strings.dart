@@ -144,6 +144,8 @@ abstract final class AppStrings {
       'Tasks in this status will appear here.';
   static const String projectNotFound = 'Project not found';
   static const String removeSubtaskLabel = 'Remove subtask';
+  static const String moveClearsLinksWarning =
+      'Moving this task removes its linked notes.';
 
   static const List<String> allValues = [
     appName,
@@ -264,5 +266,6 @@ abstract final class AppStrings {
     emptyColumnBody,
     projectNotFound,
     removeSubtaskLabel,
+    moveClearsLinksWarning,
   ];
 }

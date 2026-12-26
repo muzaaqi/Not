@@ -117,9 +117,16 @@ class TaskCard extends StatelessWidget {
       return card;
     }
 
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final swipeDuration = disableAnimations
+        ? Duration.zero
+        : NotDuration.normal;
+
     return Dismissible(
       key: ValueKey('task_swipe_${task.id}'),
       direction: DismissDirection.startToEnd,
+      movementDuration: swipeDuration,
+      resizeDuration: swipeDuration,
       confirmDismiss: (_) async {
         HapticFeedback.mediumImpact();
         onAdvance!();

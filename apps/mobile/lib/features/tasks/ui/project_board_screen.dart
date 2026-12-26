@@ -29,6 +29,7 @@ class ProjectBoardScreen extends ConsumerStatefulWidget {
 
 class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
   TaskStatus _selectedStatus = TaskStatus.todo;
+  final Set<String> _advancingTaskIds = <String>{};
 
   String _statusLabel(TaskStatus status) {
     return switch (status) {
@@ -39,6 +40,9 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
   }
 
   Future<void> _advanceTask(Task task) async {
+    if (_advancingTaskIds.contains(task.id)) {
+      return;
+    }
     final messenger = ScaffoldMessenger.maybeOf(context);
     final controller = ref.read(tasksControllerProvider.notifier);
     final previousStatus = task.status;
@@ -46,10 +50,12 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
     if (nextStatus == previousStatus) {
       return;
     }
+    _advancingTaskIds.add(task.id);
 
     try {
       await controller.advanceStatus(task.id);
     } on Object {
+      _advancingTaskIds.remove(task.id);
       if (messenger != null && messenger.mounted) {
         messenger
           ..hideCurrentSnackBar()
@@ -59,6 +65,7 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
       }
       return;
     }
+    _advancingTaskIds.remove(task.id);
 
     if (messenger == null || !messenger.mounted) {
       return;
@@ -120,6 +127,21 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
 
     if (projectsAsync.isLoading && !projectsAsync.hasValue) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    if (projectsAsync.hasError && !projectsAsync.hasValue) {
+      return Scaffold(
+        appBar: AppBar(title: const Text(AppStrings.navProjects)),
+        body: NotEmptyState(
+          icon: LucideIcons.circleAlert,
+          mediaVariant: NotEmptyMediaVariant.icon,
+          title: AppStrings.errorUnknown,
+          description: AppStrings.errorLoadProjects,
+          actionLabel: AppStrings.retry,
+          onAction: () =>
+              ref.invalidate(projectsStreamProvider(includeArchived: true)),
+        ),
+      );
     }
 
     if (project == null) {

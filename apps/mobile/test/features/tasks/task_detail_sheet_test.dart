@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:not_mobile/core/strings/app_strings.dart';
 import 'package:not_mobile/core/theme/theme.dart';
 import 'package:not_mobile/core/widgets/not_progress_bar.dart';
+import 'package:not_mobile/features/projects/data/project_model.dart';
+import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/tasks/data/task_model.dart';
 import 'package:not_mobile/features/tasks/providers/tasks_providers.dart';
 import 'package:not_mobile/features/tasks/ui/task_detail_sheet.dart';
@@ -106,6 +108,20 @@ Widget _host(
   final container = ProviderContainer(
     overrides: [
       tasksControllerProvider.overrideWith(() => _FakeTasksController(log)),
+      projectsStreamProvider(includeArchived: true).overrideWith(
+        (ref) => Stream.value([
+          Project(
+            id: 'proj_1',
+            name: 'Project 1',
+            isInbox: false,
+            archivedAt: isReadOnly ? DateTime.utc(2026, 12, 26, 8, 0) : null,
+            createdBy: 'human',
+            version: 1,
+            createdAt: DateTime.utc(2026, 12, 26, 8, 0),
+            updatedAt: DateTime.utc(2026, 12, 26, 8, 0),
+          ),
+        ]),
+      ),
       projectTasksProvider('proj_1').overrideWith((ref) => Stream.value(tasks)),
     ],
   );
@@ -231,6 +247,27 @@ void main() {
       expect(find.text(AppStrings.linkedNotesPlaceholder), findsOneWidget);
       expect(find.text(AppStrings.save), findsNothing);
       expect(find.bySemanticsLabel(AppStrings.addSubtask), findsNothing);
+
+      await tester.tap(find.text(AppStrings.statusDoing));
+      await tester.pump();
+      expect(log.updates, isEmpty);
     },
   );
+
+  testWidgets('hides subtask section when opened for a subtask', (
+    tester,
+  ) async {
+    final log = _DetailCallLog();
+    final tasks = [
+      _task(id: 'parent', title: 'Parent'),
+      _task(id: 't1', parentId: 'parent', title: 'Child subtask'),
+    ];
+
+    await tester.pumpWidget(_host(tester, log: log, tasks: tasks));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.subtasksLabel), findsNothing);
+    expect(find.bySemanticsLabel(AppStrings.addSubtask), findsNothing);
+  });
 }
