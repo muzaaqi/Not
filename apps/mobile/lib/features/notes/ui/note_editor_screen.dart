@@ -606,6 +606,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     icon: LucideIcons.listTree,
                     semanticLabel: AppStrings.noteOutlineTitle,
                     onPressed: () async {
+                      final disableAnimations = MediaQuery.disableAnimationsOf(
+                        context,
+                      );
                       final headings = parseMarkdownHeadings(
                         _bodyController.text,
                       );
@@ -614,13 +617,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         headings: headings,
                       );
                       if (selected == null ||
+                          !mounted ||
                           !_readScrollController.hasClients) {
                         return;
                       }
                       final targetOffset =
                           _readScrollController.position.maxScrollExtent *
                           selected.relativeOffset;
-                      if (MediaQuery.disableAnimationsOf(context)) {
+                      if (disableAnimations) {
                         _readScrollController.jumpTo(targetOffset);
                       } else {
                         unawaited(
