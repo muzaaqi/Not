@@ -17,7 +17,7 @@ class WelcomeSignInScreen extends ConsumerStatefulWidget {
 }
 
 class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
-  final PageController _pageController = PageController();
+  final PageController _pageController = PageController(viewportFraction: 0.88);
   int _activeIndex = 0;
 
   static const int _slideCount = 3;
@@ -61,175 +61,207 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
     final errorMessage = authState.hasError && !isLoading
         ? _mapAuthError(authState.error!)
         : null;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    final ambientTint = switch (_activeIndex) {
+      0 => notColors.tile1,
+      1 => notColors.tile2,
+      _ => notColors.agentSoft,
+    };
+
+    final activeTitle = switch (_activeIndex) {
+      0 => AppStrings.welcomeSlide1Title,
+      1 => AppStrings.welcomeSlide2Title,
+      _ => AppStrings.welcomeSlide3Title,
+    };
+
+    final activeBody = switch (_activeIndex) {
+      0 => AppStrings.welcomeSlide1Body,
+      1 => AppStrings.welcomeSlide2Body,
+      _ => AppStrings.welcomeSlide3Body,
+    };
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                NotSpacing.lg,
-                NotSpacing.lg,
-                NotSpacing.lg,
-                NotSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  const NotBrandMark(size: 32, withBackground: true),
-                  const SizedBox(width: NotSpacing.sm),
-                  Text(AppStrings.appName, style: textTheme.titleLarge),
-                ],
-              ),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                onPageChanged: (index) {
-                  setState(() => _activeIndex = index);
-                },
-                children: [
-                  _WelcomeSlide(
-                    title: AppStrings.welcomeSlide1Title,
-                    body: AppStrings.welcomeSlide1Body,
-                    stageColor: notColors.tile1,
-                    preview: const _ProjectsPreviewStage(),
-                  ),
-                  _WelcomeSlide(
-                    title: AppStrings.welcomeSlide2Title,
-                    body: AppStrings.welcomeSlide2Body,
-                    stageColor: notColors.tile2,
-                    preview: const _NotesPreviewStage(),
-                  ),
-                  _WelcomeSlide(
-                    title: AppStrings.welcomeSlide3Title,
-                    body: AppStrings.welcomeSlide3Body,
-                    stageColor: notColors.agentSoft,
-                    preview: const _AgentPreviewStage(),
-                  ),
-                ],
-              ),
-            ),
-            _SlideDots(
-              count: _slideCount,
-              activeIndex: _activeIndex,
-              onSelect: _goToSlide,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                NotSpacing.lg,
-                NotSpacing.sm,
-                NotSpacing.lg,
-                NotSpacing.lg,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (errorMessage != null) ...[
-                    _AuthErrorBanner(message: errorMessage),
-                    const SizedBox(height: NotSpacing.md),
-                  ],
-                  NotButton(
-                    label: AppStrings.signInWithGoogle,
-                    icon: LucideIcons.logIn,
-                    size: NotButtonSize.lg,
-                    expand: true,
-                    isLoading: isLoading,
-                    onPressed: () {
-                      ref
-                          .read(authControllerProvider.notifier)
-                          .signInWithGoogle();
-                    },
-                  ),
-                  const SizedBox(height: NotSpacing.sm),
-                  Text(
-                    AppStrings.welcomeSignInHint,
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+      body: AnimatedContainer(
+        duration: disableAnimations ? Duration.zero : NotDuration.normal,
+        curve: NotCurves.standard,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              ambientTint.withValues(alpha: 0.55),
+              ambientTint.withValues(alpha: 0.14),
+              scheme.surface,
+            ],
+            stops: const [0.0, 0.45, 0.85],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NotSpacing.lg,
+                  NotSpacing.xl,
+                  NotSpacing.lg,
+                  NotSpacing.sm,
+                ),
+                child: Column(
+                  children: [
+                    const NotBrandMark(size: 40, withBackground: true),
+                    const SizedBox(height: NotSpacing.xs),
+                    Text(
+                      AppStrings.appName,
+                      style: textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: _slideCount,
+                  onPageChanged: (index) {
+                    setState(() => _activeIndex = index);
+                  },
+                  itemBuilder: (context, index) {
+                    final isActive = index == _activeIndex;
+                    final stageColor = switch (index) {
+                      0 => notColors.tile1,
+                      1 => notColors.tile2,
+                      _ => notColors.agentSoft,
+                    };
+                    final stageChild = switch (index) {
+                      0 => const _ProjectsPreviewStage(),
+                      1 => const _NotesPreviewStage(),
+                      _ => const _AgentPreviewStage(),
+                    };
+                    return Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NotSpacing.xs,
+                          vertical: NotSpacing.sm,
+                        ),
+                        child: AnimatedScale(
+                          scale: isActive ? 1.0 : 0.94,
+                          duration: disableAnimations
+                              ? Duration.zero
+                              : NotDuration.normal,
+                          curve: NotCurves.standard,
+                          child: AnimatedOpacity(
+                            opacity: isActive ? 1.0 : 0.65,
+                            duration: disableAnimations
+                                ? Duration.zero
+                                : NotDuration.normal,
+                            child: Container(
+                              padding: const EdgeInsets.all(NotSpacing.lg),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerLow.withValues(
+                                  alpha: 0.92,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  NotRadius.xl4,
+                                ),
+                                border: Border.all(
+                                  color: stageColor.withValues(alpha: 0.9),
+                                  width: 1.5,
+                                ),
+                                boxShadow: NotShadows.floating(scheme),
+                              ),
+                              child: stageChild,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NotSpacing.xl,
+                  NotSpacing.sm,
+                  NotSpacing.xl,
+                  NotSpacing.xs,
+                ),
+                child: AnimatedSwitcher(
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : NotDuration.fast,
+                  child: Column(
+                    key: ValueKey<int>(_activeIndex),
+                    children: [
+                      Text(
+                        activeTitle,
+                        textAlign: TextAlign.center,
+                        style: textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: NotSpacing.xs),
+                      Text(
+                        activeBody,
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: NotSpacing.xs),
+              _SlideDots(
+                count: _slideCount,
+                activeIndex: _activeIndex,
+                onSelect: _goToSlide,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NotSpacing.lg,
+                  NotSpacing.sm,
+                  NotSpacing.lg,
+                  NotSpacing.lg,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (errorMessage != null) ...[
+                      _AuthErrorBanner(message: errorMessage),
+                      const SizedBox(height: NotSpacing.md),
+                    ],
+                    NotButton(
+                      label: AppStrings.signInWithGoogle,
+                      icon: LucideIcons.logIn,
+                      size: NotButtonSize.lg,
+                      expand: true,
+                      isLoading: isLoading,
+                      onPressed: () {
+                        ref
+                            .read(authControllerProvider.notifier)
+                            .signInWithGoogle();
+                      },
+                    ),
+                    const SizedBox(height: NotSpacing.sm),
+                    Text(
+                      AppStrings.welcomeSignInHint,
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _WelcomeSlide extends StatelessWidget {
-  const _WelcomeSlide({
-    required this.title,
-    required this.body,
-    required this.stageColor,
-    required this.preview,
-  });
-
-  final String title;
-  final String body;
-  final Color stageColor;
-  final Widget preview;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.colorScheme;
-    final textTheme = context.textTheme;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: NotSpacing.lg,
-            vertical: NotSpacing.md,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - NotSpacing.xl).clamp(
-                0.0,
-                double.infinity,
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(NotSpacing.lg),
-                  decoration: BoxDecoration(
-                    color: stageColor,
-                    borderRadius: BorderRadius.circular(NotRadius.xl4),
-                  ),
-                  child: preview,
-                ),
-                const SizedBox(height: NotSpacing.xl),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: NotSpacing.sm),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: NotSpacing.sm,
-                  ),
-                  child: Text(
-                    body,
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodyLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -247,131 +279,116 @@ class _ProjectsPreviewStage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        NotCard(
-          size: NotCardSize.sm,
-          showShadow: false,
-          borderColor: Colors.transparent,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    LucideIcons.folderKanban,
-                    size: NotIconSize.md,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(width: NotSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      AppStrings.generalProjectName,
-                      style: textTheme.titleMedium,
-                    ),
-                  ),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: NotIconSize.sm,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-              const SizedBox(height: NotSpacing.md),
-              const Wrap(
-                spacing: NotSpacing.xs,
-                runSpacing: NotSpacing.xs,
-                children: [
-                  NotBadge(
-                    label: AppStrings.statusTodo,
-                    icon: LucideIcons.circle,
-                    variant: NotBadgeVariant.todo,
-                  ),
-                  NotBadge(
-                    label: AppStrings.statusDoing,
-                    icon: LucideIcons.clock,
-                    variant: NotBadgeVariant.doing,
-                  ),
-                  NotBadge(
-                    label: AppStrings.statusDone,
-                    icon: LucideIcons.circleCheck,
-                    variant: NotBadgeVariant.done,
-                  ),
-                ],
-              ),
-              const SizedBox(height: NotSpacing.md),
-              const NotProgressBar(
-                value: 0.62,
-                semanticLabel: AppStrings.statusDone,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: NotSpacing.sm),
         Row(
           children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: NotSpacing.md,
-                  vertical: NotSpacing.md,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(NotRadius.xl2),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.clock,
-                      size: NotIconSize.sm,
-                      color: notColors.warning,
-                    ),
-                    const SizedBox(width: NotSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        AppStrings.statusDoing,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelLarge,
-                      ),
-                    ),
-                  ],
-                ),
+            Container(
+              padding: const EdgeInsets.all(NotSpacing.xs),
+              decoration: BoxDecoration(
+                color: notColors.tile1,
+                borderRadius: BorderRadius.circular(NotRadius.lg),
+              ),
+              child: Icon(
+                LucideIcons.folderKanban,
+                size: NotIconSize.md,
+                color: notColors.tileForeground,
               ),
             ),
             const SizedBox(width: NotSpacing.sm),
             Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: NotSpacing.md,
-                  vertical: NotSpacing.md,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(NotRadius.xl2),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.circleCheck,
-                      size: NotIconSize.sm,
-                      color: notColors.success,
-                    ),
-                    const SizedBox(width: NotSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        AppStrings.statusDone,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelLarge,
-                      ),
-                    ),
-                  ],
+              child: Text(
+                AppStrings.generalProjectName,
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
+            const NotBadge(
+              label: AppStrings.statusDoing,
+              icon: LucideIcons.clock,
+              variant: NotBadgeVariant.doing,
+            ),
           ],
         ),
+        const SizedBox(height: NotSpacing.md),
+        const NotProgressBar(value: 0.62, semanticLabel: AppStrings.statusDone),
+        const SizedBox(height: NotSpacing.md),
+        _MiniTaskRow(
+          icon: LucideIcons.circleCheck,
+          iconColor: notColors.success,
+          label: AppStrings.statusDone,
+          trailingColor: notColors.successSoft,
+        ),
+        const SizedBox(height: NotSpacing.xs),
+        _MiniTaskRow(
+          icon: LucideIcons.clock,
+          iconColor: notColors.warning,
+          label: AppStrings.statusDoing,
+          trailingColor: notColors.warningSoft,
+        ),
+        const SizedBox(height: NotSpacing.xs),
+        _MiniTaskRow(
+          icon: LucideIcons.circle,
+          iconColor: scheme.onSurfaceVariant,
+          label: AppStrings.statusTodo,
+          trailingColor: scheme.surfaceContainerHighest,
+        ),
       ],
+    );
+  }
+}
+
+class _MiniTaskRow extends StatelessWidget {
+  const _MiniTaskRow({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.trailingColor,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final Color trailingColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: NotSpacing.md,
+        vertical: NotSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(NotRadius.xl2),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: NotIconSize.sm, color: iconColor),
+          const SizedBox(width: NotSpacing.sm),
+          Expanded(
+            child: Container(
+              height: 8,
+              decoration: BoxDecoration(
+                color: scheme.outlineVariant,
+                borderRadius: BorderRadius.circular(NotRadius.full),
+              ),
+            ),
+          ),
+          const SizedBox(width: NotSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: NotSpacing.sm,
+              vertical: NotSpacing.xxs,
+            ),
+            decoration: BoxDecoration(
+              color: trailingColor,
+              borderRadius: BorderRadius.circular(NotRadius.full),
+            ),
+            child: Text(label, style: context.textTheme.labelSmall),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -382,114 +399,120 @@ class _NotesPreviewStage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = context.textTheme;
+    final notColors = context.notColors;
     final scheme = context.colorScheme;
 
-    return NotCard(
-      size: NotCardSize.sm,
-      showShadow: false,
-      borderColor: Colors.transparent,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(NotSpacing.xs),
+              decoration: BoxDecoration(
+                color: notColors.tile2,
+                borderRadius: BorderRadius.circular(NotRadius.lg),
+              ),
+              child: Icon(
                 LucideIcons.notebookPen,
                 size: NotIconSize.md,
-                color: scheme.primary,
-              ),
-              const SizedBox(width: NotSpacing.sm),
-              Expanded(
-                child: Text(
-                  AppStrings.noteTitleLabel,
-                  style: textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: NotSpacing.md),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(NotSpacing.md),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(NotRadius.xl2),
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: 0.7),
+                color: notColors.tileForeground,
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.gitBranch,
-                      size: NotIconSize.sm,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: NotSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        AppStrings.welcomePreviewDiagramLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+            const SizedBox(width: NotSpacing.sm),
+            Expanded(
+              child: Text(
+                AppStrings.noteTitleLabel,
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: NotSpacing.md),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(NotSpacing.md),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(NotRadius.xl2),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.7),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    LucideIcons.gitBranch,
+                    size: NotIconSize.sm,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: NotSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      AppStrings.welcomePreviewDiagramLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: NotSpacing.md),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: NotSpacing.xs,
-                  runSpacing: NotSpacing.xs,
-                  children: [
-                    _MiniFlowNode(label: AppStrings.statusTodo),
-                    Icon(
-                      LucideIcons.arrowRight,
-                      size: NotIconSize.xs,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    _MiniFlowNode(label: AppStrings.statusDoing),
-                    Icon(
-                      LucideIcons.arrowRight,
-                      size: NotIconSize.xs,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    _MiniFlowNode(label: AppStrings.statusDone),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: NotSpacing.md),
-          const Wrap(
-            spacing: NotSpacing.xs,
-            runSpacing: NotSpacing.xs,
-            children: [
-              NotBadge(
-                label: AppStrings.noteModeRead,
-                icon: LucideIcons.bookOpen,
-                variant: NotBadgeVariant.primarySoft,
+                  ),
+                ],
               ),
-              NotBadge(
-                label: AppStrings.noteModeEdit,
-                icon: LucideIcons.pencil,
-                variant: NotBadgeVariant.neutral,
-              ),
-              NotBadge(
-                label: AppStrings.noteModeSource,
-                icon: LucideIcons.code,
-                variant: NotBadgeVariant.neutral,
+              const SizedBox(height: NotSpacing.md),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: NotSpacing.xs,
+                runSpacing: NotSpacing.xs,
+                children: [
+                  _MiniFlowNode(label: AppStrings.statusTodo),
+                  Icon(
+                    LucideIcons.arrowRight,
+                    size: NotIconSize.xs,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  _MiniFlowNode(label: AppStrings.statusDoing),
+                  Icon(
+                    LucideIcons.arrowRight,
+                    size: NotIconSize.xs,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  _MiniFlowNode(label: AppStrings.statusDone),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: NotSpacing.md),
+        const Wrap(
+          spacing: NotSpacing.xs,
+          runSpacing: NotSpacing.xs,
+          children: [
+            NotBadge(
+              label: AppStrings.noteModeRead,
+              icon: LucideIcons.bookOpen,
+              variant: NotBadgeVariant.primarySoft,
+            ),
+            NotBadge(
+              label: AppStrings.noteModeEdit,
+              icon: LucideIcons.pencil,
+              variant: NotBadgeVariant.neutral,
+            ),
+            NotBadge(
+              label: AppStrings.noteModeSource,
+              icon: LucideIcons.code,
+              variant: NotBadgeVariant.neutral,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -530,39 +553,51 @@ class _AgentPreviewStage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        NotCard(
-          size: NotCardSize.sm,
-          showShadow: false,
-          borderColor: Colors.transparent,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(NotSpacing.xs),
+              decoration: BoxDecoration(
+                color: notColors.agentSoft,
+                borderRadius: BorderRadius.circular(NotRadius.lg),
+              ),
+              child: Icon(
+                LucideIcons.bot,
+                size: NotIconSize.md,
+                color: notColors.agentSoftForeground,
+              ),
+            ),
+            const SizedBox(width: NotSpacing.sm),
+            const NotBadge(
+              label: AppStrings.welcomePreviewMcpLabel,
+              icon: LucideIcons.shieldCheck,
+              variant: NotBadgeVariant.agent,
+            ),
+          ],
+        ),
+        const SizedBox(height: NotSpacing.md),
+        Container(
+          padding: const EdgeInsets.all(NotSpacing.md),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(NotRadius.xl2),
+          ),
+          child: Row(
             children: [
-              const NotBadge(
-                label: AppStrings.welcomePreviewMcpLabel,
-                icon: LucideIcons.bot,
-                variant: NotBadgeVariant.agent,
+              Icon(
+                LucideIcons.squareCheck,
+                size: NotIconSize.md,
+                color: notColors.agent,
               ),
-              const SizedBox(height: NotSpacing.md),
-              Row(
-                children: [
-                  Icon(
-                    LucideIcons.shieldCheck,
-                    size: NotIconSize.md,
-                    color: notColors.agent,
-                  ),
-                  const SizedBox(width: NotSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      AppStrings.welcomePreviewAgentTaskLabel,
-                      style: textTheme.titleMedium,
-                    ),
-                  ),
-                ],
+              const SizedBox(width: NotSpacing.sm),
+              Expanded(
+                child: Text(
+                  AppStrings.welcomePreviewAgentTaskLabel,
+                  style: textTheme.titleSmall,
+                ),
               ),
-              const SizedBox(height: NotSpacing.sm),
               const NotBadge(
                 label: AppStrings.statusDoing,
-                icon: LucideIcons.clock,
                 variant: NotBadgeVariant.doing,
               ),
             ],
@@ -575,7 +610,7 @@ class _AgentPreviewStage extends StatelessWidget {
             vertical: NotSpacing.sm,
           ),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
+            color: notColors.agentSoft.withValues(alpha: 0.55),
             borderRadius: BorderRadius.circular(NotRadius.xl2),
           ),
           child: Row(
@@ -583,7 +618,7 @@ class _AgentPreviewStage extends StatelessWidget {
               Icon(
                 LucideIcons.link2,
                 size: NotIconSize.sm,
-                color: notColors.agent,
+                color: notColors.agentSoftForeground,
               ),
               const SizedBox(width: NotSpacing.sm),
               Expanded(
@@ -591,7 +626,9 @@ class _AgentPreviewStage extends StatelessWidget {
                   AppStrings.agentActionLinkTaskNote,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelMedium,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: notColors.agentSoftForeground,
+                  ),
                 ),
               ),
             ],
