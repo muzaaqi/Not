@@ -13,6 +13,8 @@ import 'package:not_mobile/core/widgets/not_bottom_sheet.dart';
 import 'package:not_mobile/core/widgets/not_button.dart';
 import 'package:not_mobile/features/auth/data/auth_models.dart';
 import 'package:not_mobile/features/auth/providers/auth_controller.dart';
+import 'package:not_mobile/features/projects/data/project_model.dart';
+import 'package:not_mobile/features/projects/providers/projects_providers.dart';
 import 'package:not_mobile/features/settings/data/api_key_model.dart';
 import 'package:not_mobile/features/settings/data/api_keys_repository.dart';
 import 'package:not_mobile/features/settings/providers/settings_providers.dart';
@@ -66,6 +68,8 @@ void main() {
           overrides: [
             authControllerProvider.overrideWith(() => authController),
             apiKeysRepositoryProvider.overrideWithValue(apiKeysRepo),
+            projectsStreamProvider(includeArchived: false)
+                .overrideWith((ref) => Stream.value(const <Project>[])),
           ],
         );
     if (existingContainer == null) {
@@ -229,7 +233,13 @@ void main() {
       final repo = _MockApiKeysRepository();
       final keys = [existingKey];
       when(() => repo.listKeys()).thenAnswer((_) async => List.of(keys));
-      when(() => repo.createKey(name: 'Cursor MCP')).thenAnswer((_) async {
+      when(
+        () => repo.createKey(
+          name: 'Cursor MCP',
+          scope: ApiKeyScope.readOnly,
+          projectIds: null,
+        ),
+      ).thenAnswer((_) async {
         final createdSummary = ApiKeySummary(
           id: 'key_2',
           name: 'Cursor MCP',

@@ -7,18 +7,16 @@ class ApiKeysRepository {
   ApiKeysRepository({required this.dio});
 
   static const String apiKeyPrefix = 'not_';
-  static const int _secondsPerDay = 60 * 60 * 24;
 
   final Dio dio;
 
   Future<List<ApiKeySummary>> listKeys() async {
     try {
-      final response = await dio.get<Object?>('/api/auth/api-key/list');
+      final response = await dio.get<Object?>('/agent-keys');
       final data = response.data;
       final rawItems = switch (data) {
-        final Map<Object?, Object?> map when map['apiKeys'] is List<Object?> =>
-          map['apiKeys']! as List<Object?>,
-        final List<Object?> list => list,
+        final Map<Object?, Object?> map when map['items'] is List<Object?> =>
+          map['items']! as List<Object?>,
         _ => const <Object?>[],
       };
 
@@ -39,6 +37,8 @@ class ApiKeysRepository {
 
   Future<CreatedApiKey> createKey({
     required String name,
+    ApiKeyScope scope = ApiKeyScope.readOnly,
+    List<String>? projectIds,
     int expiresInDays = 90,
   }) async {
     final trimmedName = name.trim();
@@ -49,13 +49,18 @@ class ApiKeysRepository {
       throw RangeError.range(expiresInDays, 1, 365, 'expiresInDays');
     }
 
+    final normalizedProjectIds = (projectIds != null && projectIds.isNotEmpty)
+        ? projectIds
+        : null;
+
     try {
       final response = await dio.post<Map<Object?, Object?>>(
-        '/api/auth/api-key/create',
+        '/agent-keys',
         data: {
           'name': trimmedName,
-          'prefix': apiKeyPrefix,
-          'expiresIn': expiresInDays * _secondsPerDay,
+          'scope': scope.wireValue,
+          'project_ids': ?normalizedProjectIds,
+          'expires_in_days': expiresInDays,
         },
       );
       final data = response.data;
@@ -66,7 +71,11 @@ class ApiKeysRepository {
       if (rawKey is! String || rawKey.trim().isEmpty) {
         throw const UnknownApiError('Missing API key in server response.');
       }
-      final summary = _tryParseSummary(data);
+      final rawApiKey = data['api_key'];
+      if (rawApiKey is! Map<Object?, Object?>) {
+        throw const UnknownApiError('Missing API key metadata in response.');
+      }
+      final summary = _tryParseSummary(rawApiKey);
       if (summary == null) {
         throw const UnknownApiError('Missing API key ID in server response.');
       }
@@ -82,10 +91,7 @@ class ApiKeysRepository {
       throw ArgumentError.value(keyId, 'keyId', 'API key ID cannot be empty');
     }
     try {
-      await dio.post<Object?>(
-        '/api/auth/api-key/delete',
-        data: {'keyId': trimmedId},
-      );
+      await dio.delete<Object?>('/agent-keys/$trimmedId');
     } on DioException catch (error) {
       throw ApiError.fromDioException(error);
     }
@@ -96,23 +102,39 @@ class ApiKeysRepository {
     if (id == null) {
       return null;
     }
-    final rawStart = _readString(map['start']);
-    final rawPrefix = _readString(map['prefix']) ?? apiKeyPrefix;
-    final start = rawStart ?? rawPrefix;
+    final start = _readString(map['start']) ?? apiKeyPrefix;
     final name = _readString(map['name']) ?? start;
+    final scope = ApiKeyScope.fromWire(_readString(map['scope']));
+    final projectIds = _readStringList(map['project_ids']);
     final enabled = map['enabled'] is bool ? map['enabled']! as bool : true;
     final createdAt =
-        _parseDateTime(map['createdAt']) ?? DateTime.now().toUtc();
-    final expiresAt = _parseDateTime(map['expiresAt']);
+        _parseDateTime(map['created_at']) ?? DateTime.now().toUtc();
+    final expiresAt = _parseDateTime(map['expires_at']);
 
     return ApiKeySummary(
       id: id,
       name: name,
       start: start,
+      scope: scope,
+      projectIds: projectIds,
       createdAt: createdAt,
       expiresAt: expiresAt,
       enabled: enabled,
     );
+  }
+
+  List<String>? _readStringList(Object? raw) {
+    if (raw is! List<Object?>) {
+      return null;
+    }
+    final values = <String>[];
+    for (final entry in raw) {
+      final parsed = _readString(entry);
+      if (parsed != null) {
+        values.add(parsed);
+      }
+    }
+    return values.isEmpty ? null : values;
   }
 
   String? _readString(Object? raw) {
