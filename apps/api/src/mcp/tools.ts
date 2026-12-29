@@ -149,8 +149,8 @@ export function registerReadTools(
 		},
 		({ project_id }) =>
 			runTool(actor, PERMISSIONS.projectStateRead, async () => {
-				assertActorProjectScope(actor, project_id)
 				const project = await services.getProject(db, actor.userId, project_id)
+				assertActorProjectScope(actor, project.id)
 				const board = await services.getBoardSnapshot(db, actor.userId, project_id, {
 					inProgressLimit: MAX_STATE_IN_PROGRESS,
 					nextTasksLimit: MAX_STATE_NEXT_TASKS,
@@ -203,7 +203,8 @@ export function registerReadTools(
 		},
 		({ project_id, status, parent_id, include_subtasks, limit, cursor }) =>
 			runTool(actor, PERMISSIONS.tasksRead, async () => {
-				assertActorProjectScope(actor, project_id)
+				const project = await services.getProject(db, actor.userId, project_id)
+				assertActorProjectScope(actor, project.id)
 				const page = await services.listTasks(db, actor.userId, project_id, {
 					status,
 					parentId: parent_id,

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db/client'
 import {
@@ -8,7 +8,7 @@ import {
 	tasks,
 } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
-import { ConflictError, HttpError } from '../../utils/errors'
+import { ConflictError, HttpError, MAX_PG_INT } from '../../utils/errors'
 import {
 	decodeCursor,
 	encodeCursor,
@@ -72,9 +72,11 @@ function readStringField(snapshot: Record<string, unknown> | null, key: string):
 	return typeof value === 'string' ? value : undefined
 }
 
-function readNumberField(snapshot: Record<string, unknown> | null, key: string): number | undefined {
+function readPositionField(snapshot: Record<string, unknown> | null, key: string): number | undefined {
 	const value = snapshot?.[key]
-	return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+	return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_PG_INT
+		? value
+		: undefined
 }
 
 export const AgentActivityService = {
@@ -178,10 +180,43 @@ export const AgentActivityService = {
 
 			switch (entry.action) {
 				case 'create_task': {
-					await transaction
+					const subtaskRows = await transaction
+						.select({ id: tasks.id })
+						.from(tasks)
+						.where(
+							and(
+								eq(tasks.parentId, entry.entityId),
+								eq(tasks.projectId, entry.projectId),
+								isNull(tasks.deletedAt),
+							),
+						)
+					const taskIdsToDelete = [entry.entityId, ...subtaskRows.map((row) => row.id)]
+					const [deletedTask] = await transaction
 						.update(tasks)
 						.set({ deletedAt: now, updatedAt: now, version: sql`${tasks.version} + 1` })
-						.where(and(eq(tasks.id, entry.entityId), isNull(tasks.deletedAt)))
+						.where(
+							and(
+								eq(tasks.id, entry.entityId),
+								eq(tasks.projectId, entry.projectId),
+								isNull(tasks.deletedAt),
+							),
+						)
+						.returning({ id: tasks.id })
+					if (!deletedTask) {
+						throw new ConflictError('Task is no longer available in this project to revert')
+					}
+					if (subtaskRows.length > 0) {
+						await transaction
+							.update(tasks)
+							.set({ deletedAt: now, updatedAt: now, version: sql`${tasks.version} + 1` })
+							.where(
+								and(
+									inArray(tasks.id, subtaskRows.map((row) => row.id)),
+									eq(tasks.projectId, entry.projectId),
+									isNull(tasks.deletedAt),
+								),
+							)
+					}
 					await transaction
 						.update(taskNoteLinks)
 						.set({
@@ -189,7 +224,13 @@ export const AgentActivityService = {
 							updatedAt: now,
 							version: sql`${taskNoteLinks.version} + 1`,
 						})
-						.where(and(eq(taskNoteLinks.taskId, entry.entityId), isNull(taskNoteLinks.deletedAt)))
+						.where(
+							and(
+								inArray(taskNoteLinks.taskId, taskIdsToDelete),
+								eq(taskNoteLinks.projectId, entry.projectId),
+								isNull(taskNoteLinks.deletedAt),
+							),
+						)
 					break
 				}
 				case 'update_task': {
@@ -198,7 +239,7 @@ export const AgentActivityService = {
 					const title = readStringField(before, 'title')
 					const description = readStringField(before, 'description')
 					const status = readStringField(before, 'status')
-					const position = readNumberField(before, 'position')
+					const position = readPositionField(before, 'position')
 					const patch: Omit<Partial<typeof tasks.$inferInsert>, 'version'> & {
 						version: ReturnType<typeof sql>
 					} = {
@@ -209,17 +250,37 @@ export const AgentActivityService = {
 					if (description !== undefined) patch.description = description
 					if (status === 'todo' || status === 'doing' || status === 'done') patch.status = status
 					if (position !== undefined) patch.position = position
-					await transaction
+					const [updatedTask] = await transaction
 						.update(tasks)
 						.set(patch)
-						.where(and(eq(tasks.id, entry.entityId), isNull(tasks.deletedAt)))
+						.where(
+							and(
+								eq(tasks.id, entry.entityId),
+								eq(tasks.projectId, entry.projectId),
+								isNull(tasks.deletedAt),
+							),
+						)
+						.returning({ id: tasks.id })
+					if (!updatedTask) {
+						throw new ConflictError('Task is no longer available in this project to revert')
+					}
 					break
 				}
 				case 'create_note': {
-					await transaction
+					const [deletedNote] = await transaction
 						.update(notes)
 						.set({ deletedAt: now, updatedAt: now, version: sql`${notes.version} + 1` })
-						.where(and(eq(notes.id, entry.entityId), isNull(notes.deletedAt)))
+						.where(
+							and(
+								eq(notes.id, entry.entityId),
+								eq(notes.projectId, entry.projectId),
+								isNull(notes.deletedAt),
+							),
+						)
+						.returning({ id: notes.id })
+					if (!deletedNote) {
+						throw new ConflictError('Note is no longer available in this project to revert')
+					}
 					await transaction
 						.update(taskNoteLinks)
 						.set({
@@ -227,12 +288,21 @@ export const AgentActivityService = {
 							updatedAt: now,
 							version: sql`${taskNoteLinks.version} + 1`,
 						})
-						.where(and(eq(taskNoteLinks.noteId, entry.entityId), isNull(taskNoteLinks.deletedAt)))
+						.where(
+							and(
+								eq(taskNoteLinks.noteId, entry.entityId),
+								eq(taskNoteLinks.projectId, entry.projectId),
+								isNull(taskNoteLinks.deletedAt),
+							),
+						)
 					break
 				}
 				case 'append_to_note': {
 					const before = entry.beforeSnapshot
-					if (!before) throw new ConflictError('Missing snapshot for revert')
+					const prevBody = readStringField(before, 'body_markdown')
+					if (!before || prevBody === undefined) {
+						throw new ConflictError('Missing snapshot body_markdown for revert')
+					}
 					const [currentNote] = await transaction
 						.select({
 							id: notes.id,
@@ -247,15 +317,20 @@ export const AgentActivityService = {
 							version: notes.version,
 						})
 						.from(notes)
-						.where(and(eq(notes.id, entry.entityId), isNull(notes.deletedAt)))
+						.where(
+							and(
+								eq(notes.id, entry.entityId),
+								eq(notes.projectId, entry.projectId),
+								isNull(notes.deletedAt),
+							),
+						)
 						.limit(1)
 						.for('update')
 					if (!currentNote) {
-						throw new ConflictError('Note is no longer available to revert')
+						throw new ConflictError('Note is no longer available in this project to revert')
 					}
 					await insertNoteRevision(transaction, currentNote, actor, now)
 					const prevTitle = readStringField(before, 'title') ?? currentNote.title
-					const prevBody = readStringField(before, 'body_markdown') ?? currentNote.bodyMarkdown
 					await transaction
 						.update(notes)
 						.set({
@@ -264,18 +339,34 @@ export const AgentActivityService = {
 							updatedAt: now,
 							version: sql`${notes.version} + 1`,
 						})
-						.where(and(eq(notes.id, entry.entityId), isNull(notes.deletedAt)))
+						.where(
+							and(
+								eq(notes.id, entry.entityId),
+								eq(notes.projectId, entry.projectId),
+								isNull(notes.deletedAt),
+							),
+						)
 					break
 				}
 				case 'link_task_note': {
-					await transaction
+					const [deletedLink] = await transaction
 						.update(taskNoteLinks)
 						.set({
 							deletedAt: now,
 							updatedAt: now,
 							version: sql`${taskNoteLinks.version} + 1`,
 						})
-						.where(and(eq(taskNoteLinks.id, entry.entityId), isNull(taskNoteLinks.deletedAt)))
+						.where(
+							and(
+								eq(taskNoteLinks.id, entry.entityId),
+								eq(taskNoteLinks.projectId, entry.projectId),
+								isNull(taskNoteLinks.deletedAt),
+							),
+						)
+						.returning({ id: taskNoteLinks.id })
+					if (!deletedLink) {
+						throw new ConflictError('Link is no longer available in this project to revert')
+					}
 					break
 				}
 			}

@@ -112,26 +112,37 @@ function normalizePermissions(rawPermissions: Record<string, string[]> | null | 
 }
 
 export function parseAllowedProjectIds(rawMetadata: unknown): string[] | null {
+	if (rawMetadata === null || rawMetadata === undefined) {
+		return null
+	}
 	let parsed: unknown = rawMetadata
 	if (typeof parsed === 'string') {
 		try {
 			parsed = JSON.parse(parsed)
 		} catch {
-			return null
+			return []
 		}
 	}
-	if (typeof parsed !== 'object' || parsed === null || !('project_ids' in parsed)) {
+	if (parsed === null || typeof parsed !== 'object') {
+		return []
+	}
+	if (!('project_ids' in parsed)) {
 		return null
 	}
 	const rawIds = (parsed as { project_ids?: unknown }).project_ids
-	if (!Array.isArray(rawIds)) return null
+	if (!Array.isArray(rawIds)) {
+		return []
+	}
 	const uniqueIds = new Set<string>()
 	for (const candidate of rawIds) {
-		if (typeof candidate === 'string' && UUID_PATTERN.test(candidate.trim())) {
-			uniqueIds.add(candidate.trim())
+		if (typeof candidate === 'string') {
+			const normalized = candidate.trim().toLowerCase()
+			if (UUID_PATTERN.test(normalized)) {
+				uniqueIds.add(normalized)
+			}
 		}
 	}
-	return uniqueIds.size > 0 ? Array.from(uniqueIds) : null
+	return Array.from(uniqueIds)
 }
 
 export function hasAnyPermission(actor: ActorContext): boolean {
@@ -161,8 +172,8 @@ export function assertHumanActor(actor: ActorContext): void {
 
 export function assertActorProjectScope(actor: ActorContext, projectId: string): void {
 	if (actor.kind === 'human') return
-	if (!actor.allowedProjectIds || actor.allowedProjectIds.length === 0) return
-	if (!actor.allowedProjectIds.includes(projectId)) {
+	if (actor.allowedProjectIds === null || actor.allowedProjectIds === undefined) return
+	if (!actor.allowedProjectIds.includes(projectId.toLowerCase())) {
 		throw new ForbiddenError('API key is not scoped to this project')
 	}
 }

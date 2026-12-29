@@ -59,9 +59,9 @@ export async function assertProjectMember(
 	const membership = rows[0]
 	if (!membership) throw new ProjectNotFoundError()
 	if (
-		options.allowedProjectIds &&
-		options.allowedProjectIds.length > 0 &&
-		!options.allowedProjectIds.includes(projectId)
+		options.allowedProjectIds !== null &&
+		options.allowedProjectIds !== undefined &&
+		!options.allowedProjectIds.includes(projectId.toLowerCase())
 	) {
 		throw new ForbiddenError('API key is not scoped to this project')
 	}

@@ -138,8 +138,12 @@ export const ProjectsService = {
 			isNull(projectMembers.deletedAt),
 			isNull(projects.deletedAt),
 		]
-		if (options.allowedProjectIds && options.allowedProjectIds.length > 0) {
-			conditions.push(inArray(projects.id, options.allowedProjectIds))
+		if (options.allowedProjectIds !== null && options.allowedProjectIds !== undefined) {
+			conditions.push(
+				options.allowedProjectIds.length > 0
+					? inArray(projects.id, options.allowedProjectIds)
+					: sql`false`,
+			)
 		}
 		if (!options.includeArchived) {
 			conditions.push(isNull(projects.archivedAt))

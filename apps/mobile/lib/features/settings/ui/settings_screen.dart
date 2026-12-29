@@ -512,7 +512,7 @@ class SettingsScreen extends ConsumerWidget {
             padding: EdgeInsets.zero,
             child: _SettingsActionRow(
               label: AppStrings.agentActivityTitle,
-              value: AppStrings.agentActivityRevert,
+              value: '',
               onTap: () {
                 GoRouter.maybeOf(context)?.push(AppRoutes.agentActivity);
               },

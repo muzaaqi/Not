@@ -142,7 +142,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => NotesService.update(db, actor.userId, params.noteId, body),
+					(db, actor) => NotesService.update(db, actor.userId, params.noteId, body, actor),
 					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)

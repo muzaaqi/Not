@@ -282,6 +282,11 @@ abstract final class AppStrings {
   static const String agentActivityRevertConfirmBody =
       'This restores the previous state or removes the created item.';
   static const String agentActivityRevertSuccess = 'Change reverted';
+  static const String agentActionCreateTask = 'Created task';
+  static const String agentActionUpdateTask = 'Updated task';
+  static const String agentActionCreateNote = 'Created note';
+  static const String agentActionAppendNote = 'Appended to note';
+  static const String agentActionLinkTaskNote = 'Linked task and note';
 
   static const List<String> allValues = [
     appName,
@@ -526,5 +531,10 @@ abstract final class AppStrings {
     agentActivityRevertConfirmTitle,
     agentActivityRevertConfirmBody,
     agentActivityRevertSuccess,
+    agentActionCreateTask,
+    agentActionUpdateTask,
+    agentActionCreateNote,
+    agentActionAppendNote,
+    agentActionLinkTaskNote,
   ];
 }

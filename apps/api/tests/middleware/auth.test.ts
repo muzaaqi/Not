@@ -230,6 +230,56 @@ describe('resolveActor with Bearer not_ API keys', () => {
 		)
 		expect(actor?.allowedProjectIds).toEqual([projectIdA, projectIdB])
 	})
+
+	it('fails closed (empty allowedProjectIds) on corrupt or invalid project_ids metadata and lowercases UUIDs', async () => {
+		const upperId = '11111111-1111-4111-8111-111111111111'.toUpperCase()
+		const actorUpper = await resolveActor(
+			dummyDb,
+			new Headers({ authorization: 'Bearer not_upper' }),
+			dummyAuthConfig,
+			[],
+			{
+				verifyApiKey: async () => ({
+					valid: true,
+					error: null,
+					key: {
+						id: 'key-u',
+						referenceId: 'user-1',
+						name: 'upper',
+						permissions: { projects: ['read'] },
+						metadata: { project_ids: [upperId] },
+					},
+				}),
+				getSession: async () => null,
+			},
+		)
+		expect(actorUpper?.allowedProjectIds).toEqual([upperId.toLowerCase()])
+
+		const actorCorrupt = await resolveActor(
+			dummyDb,
+			new Headers({ authorization: 'Bearer not_corrupt' }),
+			dummyAuthConfig,
+			[],
+			{
+				verifyApiKey: async () => ({
+					valid: true,
+					error: null,
+					key: {
+						id: 'key-c',
+						referenceId: 'user-1',
+						name: 'corrupt',
+						permissions: { projects: ['read'] },
+						metadata: '{not-valid-json',
+					},
+				}),
+				getSession: async () => null,
+			},
+		)
+		expect(actorCorrupt?.allowedProjectIds).toEqual([])
+		expect(() =>
+			assertActorProjectScope(actorCorrupt!, upperId.toLowerCase()),
+		).toThrow(ForbiddenError)
+	})
 })
 
 describe('assertActorProjectScope and assertHumanActor', () => {

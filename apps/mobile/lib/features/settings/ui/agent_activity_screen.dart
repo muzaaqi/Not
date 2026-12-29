@@ -12,11 +12,11 @@ import '../providers/settings_providers.dart';
 
 String _formatActionLabel(String action) {
   return switch (action) {
-    'create_task' => 'Created task',
-    'update_task' => 'Updated task',
-    'create_note' => 'Created note',
-    'append_to_note' => 'Appended to note',
-    'link_task_note' => 'Linked task and note',
+    'create_task' => AppStrings.agentActionCreateTask,
+    'update_task' => AppStrings.agentActionUpdateTask,
+    'create_note' => AppStrings.agentActionCreateNote,
+    'append_to_note' => AppStrings.agentActionAppendNote,
+    'link_task_note' => AppStrings.agentActionLinkTaskNote,
     _ => action.replaceAll('_', ' '),
   };
 }
@@ -33,14 +33,21 @@ String? _extractSummaryTitle(AgentActivityItem item) {
   return null;
 }
 
-class AgentActivityScreen extends ConsumerWidget {
+class AgentActivityScreen extends ConsumerStatefulWidget {
   const AgentActivityScreen({super.key});
 
-  Future<void> _confirmRevert(
-    BuildContext context,
-    WidgetRef ref,
-    AgentActivityItem item,
-  ) async {
+  @override
+  ConsumerState<AgentActivityScreen> createState() =>
+      _AgentActivityScreenState();
+}
+
+class _AgentActivityScreenState extends ConsumerState<AgentActivityScreen> {
+  final Set<String> _revertingIds = <String>{};
+
+  Future<void> _confirmRevert(AgentActivityItem item) async {
+    if (_revertingIds.contains(item.id)) {
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       useRootNavigator: true,
@@ -66,10 +73,11 @@ class AgentActivityScreen extends ConsumerWidget {
         );
       },
     );
-    if (confirmed != true || !context.mounted) {
+    if (confirmed != true || !mounted) {
       return;
     }
 
+    setState(() => _revertingIds.add(item.id));
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       await ref.read(agentActivityControllerProvider.notifier).revert(item.id);
@@ -105,11 +113,15 @@ class AgentActivityScreen extends ConsumerWidget {
             ),
           );
       }
+    } finally {
+      if (mounted) {
+        setState(() => _revertingIds.remove(item.id));
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final activityAsync = ref.watch(agentActivityProvider);
 
     return Scaffold(
@@ -129,40 +141,46 @@ class AgentActivityScreen extends ConsumerWidget {
           onAction: () => ref.invalidate(agentActivityProvider),
         ),
         data: (items) {
-          if (items.isEmpty) {
-            return const NotEmptyState(
-              icon: LucideIcons.history,
-              mediaVariant: NotEmptyMediaVariant.icon,
-              title: AppStrings.emptyAgentActivityTitle,
-              description: AppStrings.emptyAgentActivityBody,
-            );
-          }
-
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(agentActivityProvider);
               await ref.read(agentActivityProvider.future);
             },
-            child: ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                NotSpacing.lg,
-                NotSpacing.md,
-                NotSpacing.lg,
-                NotSpacing.xxl + MediaQuery.paddingOf(context).bottom,
-              ),
-              itemCount: items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: NotSpacing.md),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return _AgentActivityCard(
-                  item: item,
-                  onRevert: item.isReverted
-                      ? null
-                      : () => _confirmRevert(context, ref, item),
-                );
-              },
-            ),
+            child: items.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const [
+                      SizedBox(height: NotSpacing.xxxl),
+                      NotEmptyState(
+                        icon: LucideIcons.history,
+                        mediaVariant: NotEmptyMediaVariant.icon,
+                        title: AppStrings.emptyAgentActivityTitle,
+                        description: AppStrings.emptyAgentActivityBody,
+                      ),
+                    ],
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      NotSpacing.lg,
+                      NotSpacing.md,
+                      NotSpacing.lg,
+                      NotSpacing.xxl + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: NotSpacing.md),
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      return _AgentActivityCard(
+                        item: item,
+                        isReverting: _revertingIds.contains(item.id),
+                        onRevert: item.isReverted
+                            ? null
+                            : () => _confirmRevert(item),
+                      );
+                    },
+                  ),
           );
         },
       ),
@@ -171,9 +189,14 @@ class AgentActivityScreen extends ConsumerWidget {
 }
 
 class _AgentActivityCard extends StatelessWidget {
-  const _AgentActivityCard({required this.item, this.onRevert});
+  const _AgentActivityCard({
+    required this.item,
+    required this.isReverting,
+    this.onRevert,
+  });
 
   final AgentActivityItem item;
+  final bool isReverting;
   final VoidCallback? onRevert;
 
   @override
@@ -238,7 +261,8 @@ class _AgentActivityCard extends StatelessWidget {
                   icon: LucideIcons.rotateCcw,
                   variant: NotButtonVariant.outline,
                   size: NotButtonSize.sm,
-                  onPressed: onRevert,
+                  isLoading: isReverting,
+                  onPressed: isReverting ? null : onRevert,
                 ),
             ],
           ),

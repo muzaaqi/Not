@@ -113,7 +113,9 @@ export const AgentKeysService = {
 		trustedOrigins: string[],
 	): Promise<CreateAgentKeyResponse> => {
 		const uniqueProjectIds =
-			body.project_ids && body.project_ids.length > 0 ? Array.from(new Set(body.project_ids)) : null
+			body.project_ids && body.project_ids.length > 0
+				? Array.from(new Set(body.project_ids.map((id) => id.toLowerCase())))
+				: null
 
 		if (uniqueProjectIds) {
 			for (const projectId of uniqueProjectIds) {

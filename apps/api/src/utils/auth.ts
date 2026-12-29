@@ -56,6 +56,7 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 			apiKey({
 				defaultPrefix: API_KEY_PREFIX,
 				requireName: true,
+				maximumNameLength: 120,
 				enableMetadata: true,
 				rateLimit: {
 					enabled: true,
@@ -80,6 +81,14 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 				if (context.path === '/api-key/update' && context.body?.expiresIn === null) {
 					throw new APIError('BAD_REQUEST', {
 						message: 'API key expiration cannot be removed',
+					})
+				}
+				if (
+					(context.path === '/api-key/create' || context.path === '/api-key/update') &&
+					context.body?.metadata !== undefined
+				) {
+					throw new APIError('BAD_REQUEST', {
+						message: 'API key metadata cannot be modified directly',
 					})
 				}
 				if (

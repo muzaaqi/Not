@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../db/client'
 import { mcpIdempotencyKeys } from '../db/schema'
@@ -13,11 +13,16 @@ import {
 import { AgentActivityService } from '../modules/agent-activity/service'
 import { LinksService } from '../modules/links/service'
 import { MAX_NOTE_BODY_CHARS } from '../modules/notes/model'
-import { NotesService } from '../modules/notes/service'
+import { buildAppendedMarkdown, NotesService } from '../modules/notes/service'
 import { ProjectsService } from '../modules/projects/service'
 import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
-import { ConflictError, HttpError, MAX_EXPECTED_VERSION } from '../utils/errors'
+import {
+	ConflictError,
+	HttpError,
+	MAX_EXPECTED_VERSION,
+	MAX_PG_INT,
+} from '../utils/errors'
 
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000
 const IdempotencyKeySchema = z.string().trim().min(1).max(128).optional()
@@ -38,7 +43,7 @@ const UpdateTaskInputSchema = z.object({
 	title: z.string().trim().min(1).max(200).optional(),
 	description: z.string().max(10_000).optional(),
 	status: TaskStatusSchema.optional(),
-	position: z.number().int().min(0).optional(),
+	position: z.number().int().min(0).max(MAX_PG_INT).optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
 })
@@ -127,6 +132,7 @@ const defaultMcpWriteServices: McpWriteServices = {
 		return row ?? null
 	},
 	saveIdempotency: async (db, params) => {
+		const now = new Date()
 		await db
 			.insert(mcpIdempotencyKeys)
 			.values({
@@ -136,9 +142,24 @@ const defaultMcpWriteServices: McpWriteServices = {
 				idempotencyKey: params.idempotencyKey,
 				requestHash: params.requestHash,
 				responseJson: params.responseJson,
-				expiresAt: new Date(Date.now() + IDEMPOTENCY_TTL_MS),
+				createdAt: now,
+				expiresAt: new Date(now.getTime() + IDEMPOTENCY_TTL_MS),
 			})
-			.onConflictDoNothing()
+			.onConflictDoUpdate({
+				target: [
+					mcpIdempotencyKeys.userId,
+					mcpIdempotencyKeys.apiKeyId,
+					mcpIdempotencyKeys.toolName,
+					mcpIdempotencyKeys.idempotencyKey,
+				],
+				set: {
+					requestHash: params.requestHash,
+					responseJson: params.responseJson,
+					createdAt: now,
+					expiresAt: new Date(now.getTime() + IDEMPOTENCY_TTL_MS),
+				},
+				setWhere: sql`${mcpIdempotencyKeys.expiresAt} <= ${now}`,
+			})
 	},
 }
 
@@ -149,7 +170,7 @@ function stableStringify(value: unknown): string {
 	if (value !== null && typeof value === 'object') {
 		const entries = Object.entries(value as Record<string, unknown>)
 			.filter(([, entryValue]) => entryValue !== undefined)
-			.sort(([left], [right]) => left.localeCompare(right))
+			.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
 		return `{${entries.map(([key, entryValue]) => `${JSON.stringify(key)}:${stableStringify(entryValue)}`).join(',')}}`
 	}
 	return JSON.stringify(value)
@@ -269,8 +290,9 @@ export function registerWriteTools(
 			inputSchema: CreateTaskInputSchema,
 		},
 		(args) =>
-			runWriteTool(actor, PERMISSIONS.tasksWrite, () => {
-				assertActorProjectScope(actor, args.project_id)
+			runWriteTool(actor, PERMISSIONS.tasksWrite, async () => {
+				const project = await services.getProject(db, actor.userId, args.project_id)
+				assertActorProjectScope(actor, project.id)
 				return executeIdempotentWrite({
 					db,
 					actor,
@@ -286,9 +308,17 @@ export function registerWriteTools(
 					dryRun: args.dry_run,
 					services,
 					validateDryRun: async () => {
-						const project = await services.getProject(db, actor.userId, args.project_id)
 						if (project.archived_at !== null) {
 							throw new ConflictError('Archived project is read-only; unarchive it first')
+						}
+						if (args.parent_id) {
+							const parent = await services.getTask(db, actor.userId, args.parent_id)
+							if (parent.project_id !== args.project_id) {
+								throw new ConflictError('Parent task must belong to the same project')
+							}
+							if (parent.parent_id !== null) {
+								throw new ConflictError('Subtasks cannot have nested subtasks')
+							}
 						}
 						return {
 							action: 'create_task',
@@ -431,8 +461,9 @@ export function registerWriteTools(
 			inputSchema: CreateNoteInputSchema,
 		},
 		(args) =>
-			runWriteTool(actor, PERMISSIONS.notesWrite, () => {
-				assertActorProjectScope(actor, args.project_id)
+			runWriteTool(actor, PERMISSIONS.notesWrite, async () => {
+				const project = await services.getProject(db, actor.userId, args.project_id)
+				assertActorProjectScope(actor, project.id)
 				return executeIdempotentWrite({
 					db,
 					actor,
@@ -447,7 +478,6 @@ export function registerWriteTools(
 					dryRun: args.dry_run,
 					services,
 					validateDryRun: async () => {
-						const project = await services.getProject(db, actor.userId, args.project_id)
 						if (project.archived_at !== null) {
 							throw new ConflictError('Archived project is read-only; unarchive it first')
 						}
@@ -519,6 +549,7 @@ export function registerWriteTools(
 						if (existing.version !== args.expected_version) {
 							throw new ConflictError('Version conflict')
 						}
+						buildAppendedMarkdown(existing.body_markdown, args.content, args.separator)
 						return {
 							action: 'append_to_note',
 							note_id: existing.id,
