@@ -7,6 +7,7 @@ import '../../features/auth/data/auth_models.dart';
 import '../../features/auth/providers/auth_controller.dart';
 import '../../features/auth/ui/splash_screen.dart';
 import '../../features/auth/ui/welcome_sign_in_screen.dart';
+import '../../features/home/ui/home_screen.dart';
 import '../../features/notes/ui/create_note_sheet.dart';
 import '../../features/notes/ui/note_editor_screen.dart';
 import '../../features/notes/ui/notes_screen.dart';
@@ -14,7 +15,6 @@ import '../../features/projects/data/project_model.dart';
 import '../../features/projects/providers/projects_providers.dart';
 import '../../features/projects/ui/project_form_sheet.dart';
 import '../../features/projects/ui/projects_screen.dart';
-import '../../features/search/ui/global_search_screen.dart';
 import '../../features/settings/ui/agent_activity_screen.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../features/settings/ui/trash_screen.dart';
@@ -61,7 +61,7 @@ GoRouter appRouter(Ref ref) {
       final isAuthenticated = authState.value is AuthenticatedState;
       if (isAuthenticated) {
         if (location == AppRoutes.splash || location == AppRoutes.welcome) {
-          return AppRoutes.projects;
+          return AppRoutes.home;
         }
         return null;
       }
@@ -105,10 +105,10 @@ GoRouter appRouter(Ref ref) {
               final projectId = state.pathParameters['projectId'];
               final location = state.matchedLocation;
               final isProjectsRoot =
-                  navigationShell.currentIndex == 0 &&
+                  navigationShell.currentIndex == 1 &&
                   location == AppRoutes.projects;
-              final isActiveTab = navigationShell.currentIndex == 1;
-              final isNotesTab = navigationShell.currentIndex == 2;
+              final isActiveTab = navigationShell.currentIndex == 2;
+              final isNotesTab = navigationShell.currentIndex == 3;
               final currentSection = shellRef.watch(
                 activeProjectSectionProvider,
               );
@@ -187,6 +187,17 @@ GoRouter appRouter(Ref ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: AppRoutes.home,
+                builder: (context, state) => HomeScreen(
+                  onSwitchTab: (index) =>
+                      StatefulNavigationShell.of(context).goBranch(index),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: AppRoutes.projects,
                 builder: (context, state) => const ProjectsScreen(),
                 routes: [
@@ -215,14 +226,6 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRoutes.notes,
                 builder: (context, state) => const NotesScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.search,
-                builder: (context, state) => const GlobalSearchScreen(),
               ),
             ],
           ),

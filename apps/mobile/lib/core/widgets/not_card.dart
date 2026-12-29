@@ -10,6 +10,9 @@ class NotCard extends StatelessWidget {
     required this.child,
     this.size = NotCardSize.md,
     this.padding,
+    this.color,
+    this.borderColor,
+    this.showShadow = true,
     this.onTap,
     this.onLongPress,
     this.semanticLabel,
@@ -18,6 +21,9 @@ class NotCard extends StatelessWidget {
   final Widget child;
   final NotCardSize size;
   final EdgeInsetsGeometry? padding;
+  final Color? color;
+  final Color? borderColor;
+  final bool showShadow;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final String? semanticLabel;
@@ -36,15 +42,15 @@ class NotCard extends StatelessWidget {
     final material = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        boxShadow: NotShadows.card(scheme),
+        boxShadow: showShadow ? NotShadows.card(scheme) : null,
       ),
       child: Material(
-        color: scheme.surfaceContainerLow,
+        color: color ?? scheme.surfaceContainerLow,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: borderRadius,
           side: BorderSide(
-            color: NotBorder.ringColor(scheme),
+            color: borderColor ?? NotBorder.ringColor(scheme),
             width: NotBorder.width,
           ),
         ),
