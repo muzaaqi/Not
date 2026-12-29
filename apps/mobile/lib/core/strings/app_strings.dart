@@ -335,6 +335,43 @@ abstract final class AppStrings {
   static const String statsActiveLabel = 'Active';
   static const String statsProjectsLabel = 'Projects';
   static const String statsNotesLabel = 'Notes';
+  static const String addSubtasksAction = 'Add subtasks';
+  static const String copyAsMarkdown = 'Copy as Markdown';
+  static const String shareAsText = 'Share as text';
+  static const String taskCopiedMarkdown = 'Copied as Markdown';
+  static const String quickSwitcherTitle = 'Quick switcher';
+  static const String quickSwitcherHint = 'Jump to a project, task, or note...';
+  static const String recentlyOpenedTitle = 'Recently opened';
+  static const String quickSwitcherEmpty = 'No matching items found.';
+  static const String selectTasks = 'Select';
+  static const String selectAll = 'Select all';
+  static const String selectedSuffix = 'selected';
+  static const String bulkMove = 'Move';
+  static const String bulkStatus = 'Status';
+  static const String bulkDeleteConfirmTitle = 'Delete selected tasks?';
+  static const String bulkDeleteConfirmBody =
+      'Selected tasks move to Trash and can be restored later.';
+  static const String bulkDeletedToast = 'Tasks moved to Trash';
+  static const String collapseDone = 'Collapse done';
+  static const String expandDone = 'Show done';
+  static const String archiveAllDone = 'Archive all done';
+  static const String archiveAllDoneConfirmTitle = 'Archive all done tasks?';
+  static const String archiveAllDoneConfirmBody =
+      'Completed tasks in this project move to Trash and can be restored later.';
+  static const String archivedDoneToast = 'Completed tasks archived';
+  static const String saveAndAddAnother = 'Save and add another';
+  static const String noteOutlineTitle = 'Outline';
+  static const String noteOutlineEmpty = 'Add headings to see an outline.';
+  static const String noteTemplateLabel = 'Template';
+  static const String noteTemplateBlank = 'Blank';
+  static const String noteTemplateLecture = 'Lecture notes';
+  static const String noteTemplateDecision = 'Technical decision';
+  static const String noteTemplateMeeting = 'Meeting notes';
+  static const String shortcutMatchedPrefix = 'Project:';
+  static const String insertImage = 'Insert image';
+  static const String uploadingImage = 'Uploading image...';
+  static const String imageUploadFailed = 'Could not upload image.';
+  static const String imageTooLarge = 'Image must be 5 MB or smaller.';
 
   static const List<String> allValues = [
     appName,
@@ -624,5 +661,40 @@ abstract final class AppStrings {
     statsActiveLabel,
     statsProjectsLabel,
     statsNotesLabel,
+    addSubtasksAction,
+    copyAsMarkdown,
+    shareAsText,
+    taskCopiedMarkdown,
+    quickSwitcherTitle,
+    quickSwitcherHint,
+    recentlyOpenedTitle,
+    quickSwitcherEmpty,
+    selectTasks,
+    selectAll,
+    selectedSuffix,
+    bulkMove,
+    bulkStatus,
+    bulkDeleteConfirmTitle,
+    bulkDeleteConfirmBody,
+    bulkDeletedToast,
+    collapseDone,
+    expandDone,
+    archiveAllDone,
+    archiveAllDoneConfirmTitle,
+    archiveAllDoneConfirmBody,
+    archivedDoneToast,
+    saveAndAddAnother,
+    noteOutlineTitle,
+    noteOutlineEmpty,
+    noteTemplateLabel,
+    noteTemplateBlank,
+    noteTemplateLecture,
+    noteTemplateDecision,
+    noteTemplateMeeting,
+    shortcutMatchedPrefix,
+    insertImage,
+    uploadingImage,
+    imageUploadFailed,
+    imageTooLarge,
   ];
 }

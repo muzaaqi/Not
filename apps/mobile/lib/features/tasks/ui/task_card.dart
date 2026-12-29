@@ -20,6 +20,8 @@ class TaskCard extends StatelessWidget {
     this.doneSubtasks = 0,
     this.linkedNotesCount = 0,
     this.isReadOnly = false,
+    this.isSelectionMode = false,
+    this.isSelected = false,
   });
 
   final Task task;
@@ -32,6 +34,8 @@ class TaskCard extends StatelessWidget {
   final int doneSubtasks;
   final int linkedNotesCount;
   final bool isReadOnly;
+  final bool isSelectionMode;
+  final bool isSelected;
 
   String _statusLabel(TaskStatus status) {
     return switch (status) {
@@ -57,6 +61,7 @@ class TaskCard extends StatelessWidget {
 
     final card = NotCard(
       size: NotCardSize.sm,
+      borderColor: isSelected ? scheme.primary : null,
       onTap: onTap,
       onLongPress: onLongPress,
       child: Row(
@@ -64,7 +69,14 @@ class TaskCard extends StatelessWidget {
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
-          if (dragHandle != null) ...[
+          if (isSelectionMode) ...[
+            Icon(
+              isSelected ? LucideIcons.circleCheck : LucideIcons.circle,
+              size: NotIconSize.lg,
+              color: isSelected ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: NotSpacing.sm),
+          ] else if (dragHandle != null) ...[
             dragHandle!,
             const SizedBox(width: NotSpacing.xs),
           ],
@@ -125,7 +137,7 @@ class TaskCard extends StatelessWidget {
               ],
             ),
           ),
-          if (canRegress || canAdvance) ...[
+          if (!isSelectionMode && (canRegress || canAdvance)) ...[
             const SizedBox(width: NotSpacing.xs),
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -157,7 +169,7 @@ class TaskCard extends StatelessWidget {
       ),
     );
 
-    if (!canAdvance && !canRegress) {
+    if (isSelectionMode || (!canAdvance && !canRegress)) {
       return card;
     }
 

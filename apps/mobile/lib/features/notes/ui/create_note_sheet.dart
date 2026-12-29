@@ -10,6 +10,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../data/note_model.dart';
+import '../data/note_templates.dart';
 import '../providers/notes_providers.dart';
 
 Future<NoteDetail?> showCreateNoteSheet(
@@ -50,6 +51,7 @@ class _CreateNoteSheetBody extends ConsumerStatefulWidget {
 class _CreateNoteSheetBodyState extends ConsumerState<_CreateNoteSheetBody> {
   final TextEditingController _titleController = TextEditingController();
   String? _selectedProjectId;
+  NoteTemplateKind _template = NoteTemplateKind.blank;
   String? _errorText;
   bool _isSubmitting = false;
 
@@ -97,7 +99,11 @@ class _CreateNoteSheetBodyState extends ConsumerState<_CreateNoteSheetBody> {
     try {
       final created = await ref
           .read(notesControllerProvider.notifier)
-          .createNote(projectId: targetProjectId, title: trimmed);
+          .createNote(
+            projectId: targetProjectId,
+            title: trimmed,
+            bodyMarkdown: buildNoteTemplateMarkdown(_template),
+          );
       if (!mounted) {
         return;
       }
@@ -151,6 +157,36 @@ class _CreateNoteSheetBodyState extends ConsumerState<_CreateNoteSheetBody> {
             }
           },
           onSubmitted: (_) => _submit(selectedProjectId),
+        ),
+        const SizedBox(height: NotSpacing.lg),
+        Text(AppStrings.noteTemplateLabel, style: textTheme.labelLarge),
+        const SizedBox(height: NotSpacing.sm),
+        NotFilterBar<NoteTemplateKind>(
+          variant: NotFilterVariant.outline,
+          selected: _template,
+          onSelected: (template) => setState(() => _template = template),
+          options: const [
+            NotFilterOption<NoteTemplateKind>(
+              value: NoteTemplateKind.blank,
+              label: AppStrings.noteTemplateBlank,
+              icon: LucideIcons.file,
+            ),
+            NotFilterOption<NoteTemplateKind>(
+              value: NoteTemplateKind.lecture,
+              label: AppStrings.noteTemplateLecture,
+              icon: LucideIcons.graduationCap,
+            ),
+            NotFilterOption<NoteTemplateKind>(
+              value: NoteTemplateKind.technicalDecision,
+              label: AppStrings.noteTemplateDecision,
+              icon: LucideIcons.gitBranch,
+            ),
+            NotFilterOption<NoteTemplateKind>(
+              value: NoteTemplateKind.meeting,
+              label: AppStrings.noteTemplateMeeting,
+              icon: LucideIcons.users,
+            ),
+          ],
         ),
         if (widget.initialProjectId == null && projects.isNotEmpty) ...[
           const SizedBox(height: NotSpacing.lg),

@@ -179,6 +179,24 @@ void main() {
     },
   );
 
+  testWidgets('includes matching local projects in global search results', (
+    tester,
+  ) async {
+    final searchRepository = _MockSearchRepository();
+    when(() => searchRepository.search(query: 'not app', type: 'all'))
+        .thenAnswer((_) async => const []);
+
+    await tester.pumpWidget(wrap(searchRepository: searchRepository));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'not app');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Not App'), findsWidgets);
+    expect(find.text(AppStrings.projectLabel), findsOneWidget);
+  });
+
   testWidgets(
     'renders cleanly at 360x800 with 1.3x text scale in light and dark',
     (tester) async {

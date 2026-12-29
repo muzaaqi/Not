@@ -14,6 +14,8 @@ import '../../notes/data/note_model.dart';
 import '../../notes/providers/notes_providers.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
+import '../../home/data/recent_items_store.dart';
+import '../data/bullet_list_parser.dart';
 import '../data/task_model.dart';
 import '../providers/tasks_providers.dart';
 import 'task_actions_sheet.dart';
@@ -58,11 +60,13 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _subtaskController = TextEditingController();
+  final FocusNode _subtaskFocusNode = FocusNode();
 
   TasksController? _tasksController;
   Timer? _debounceTimer;
   String _lastSavedTitle = '';
   String _lastSavedDescription = '';
+  List<String> _pendingBulletSubtasks = const <String>[];
   bool _initialized = false;
   bool _effectiveReadOnly = false;
   bool _hasPendingChanges = false;
@@ -78,6 +82,7 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
     _flushPendingSaveOnDispose();
     _titleController.dispose();
     _descriptionController.dispose();
+    _subtaskFocusNode.dispose();
     _subtaskController.dispose();
     super.dispose();
   }
@@ -123,6 +128,17 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
     _lastSavedTitle = task.title.trim();
     _lastSavedDescription = task.description.trim();
     _initialized = true;
+    unawaited(
+      RecentItemsStore().record(
+        RecentItem(
+          type: RecentEntityType.task,
+          id: task.id,
+          projectId: task.projectId,
+          title: task.title,
+          openedAt: DateTime.now().toUtc(),
+        ),
+      ),
+    );
   }
 
   void _scheduleAutoSave() {
@@ -258,7 +274,46 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
       }
       if (_subtaskController.text.trim() == trimmed) {
         _subtaskController.clear();
+        _pendingBulletSubtasks = const <String>[];
       }
+      _subtaskFocusNode.requestFocus();
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _saveError = _mapError(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isAddingSubtask = false);
+      }
+    }
+  }
+
+  Future<void> _addPendingBulletSubtasks(
+    Task parentTask, {
+    required bool isReadOnly,
+  }) async {
+    if (isReadOnly || _isAddingSubtask || _pendingBulletSubtasks.isEmpty) {
+      return;
+    }
+    final batch = List<String>.from(_pendingBulletSubtasks);
+    setState(() => _isAddingSubtask = true);
+    try {
+      final controller = ref.read(tasksControllerProvider.notifier);
+      for (final title in batch) {
+        await controller.createTask(
+          projectId: widget.projectId,
+          parentId: parentTask.id,
+          title: title,
+        );
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _pendingBulletSubtasks = const <String>[];
+        _subtaskController.clear();
+      });
+      _subtaskFocusNode.requestFocus();
     } on Object catch (error) {
       if (mounted) {
         setState(() => _saveError = _mapError(error));
@@ -658,9 +713,17 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
                   child: NotInput(
                     label: AppStrings.addSubtask,
                     controller: _subtaskController,
+                    focusNode: _subtaskFocusNode,
                     hintText: AppStrings.addSubtaskHint,
+                    maxLines: 1,
                     enabled: !effectiveReadOnly && !_isAddingSubtask,
                     textInputAction: TextInputAction.done,
+                    onChanged: (value) {
+                      final parsed = parseBulletedSubtasks(value);
+                      if (parsed.length != _pendingBulletSubtasks.length) {
+                        setState(() => _pendingBulletSubtasks = parsed);
+                      }
+                    },
                     onSubmitted: (_) =>
                         _addSubtask(currentTask, isReadOnly: effectiveReadOnly),
                   ),
@@ -686,6 +749,25 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
                 ),
               ],
             ),
+            if (_pendingBulletSubtasks.isNotEmpty) ...[
+              const SizedBox(height: NotSpacing.xs),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: NotButton(
+                  size: NotButtonSize.sm,
+                  variant: NotButtonVariant.secondary,
+                  icon: LucideIcons.listPlus,
+                  label:
+                      '${AppStrings.addSubtasksAction} (${_pendingBulletSubtasks.length})',
+                  onPressed: _isAddingSubtask
+                      ? null
+                      : () => _addPendingBulletSubtasks(
+                          currentTask,
+                          isReadOnly: effectiveReadOnly,
+                        ),
+                ),
+              ),
+            ],
           ],
         ],
         const SizedBox(height: NotSpacing.xl),

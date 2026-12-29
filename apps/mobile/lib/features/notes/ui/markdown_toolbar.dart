@@ -12,11 +12,13 @@ class MarkdownToolbar extends StatelessWidget {
     required this.controller,
     this.onChanged,
     this.onPickWikiLink,
+    this.onPickImage,
   });
 
   final TextEditingController controller;
   final VoidCallback? onChanged;
   final VoidCallback? onPickWikiLink;
+  final VoidCallback? onPickImage;
 
   void _apply(TextEditingValue Function(TextEditingValue) transform) {
     controller.value = transform(controller.value);
@@ -158,6 +160,13 @@ class MarkdownToolbar extends StatelessWidget {
                   semanticLabel: AppStrings.toolbarLink,
                   onPressed: () => _apply(MarkdownTextFormatter.insertLink),
                 ),
+                if (onPickImage != null)
+                  NotButton(
+                    variant: NotButtonVariant.icon,
+                    icon: LucideIcons.imagePlus,
+                    semanticLabel: AppStrings.insertImage,
+                    onPressed: onPickImage,
+                  ),
                 NotButton(
                   variant: NotButtonVariant.icon,
                   icon: LucideIcons.code,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,11 +12,14 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../home/data/recent_items_store.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../../tasks/data/task_model.dart';
 import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
+import '../data/markdown_outline_parser.dart';
+import '../data/note_attachments_repository.dart';
 import '../data/note_model.dart';
 import '../providers/notes_providers.dart';
 import 'live_markdown_editing_controller.dart';
@@ -24,7 +28,9 @@ import 'markdown_toolbar.dart';
 import 'not_markdown_view.dart';
 import 'note_actions_sheet.dart';
 import 'note_mode_pill.dart';
+import 'note_outline_sheet.dart';
 import 'note_revisions_sheet.dart';
+import 'wiki_link_autocomplete.dart';
 
 enum NoteEditorMode { read, edit, source }
 
@@ -49,6 +55,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final TextEditingController _titleController = TextEditingController();
   final LiveMarkdownEditingController _bodyController =
       LiveMarkdownEditingController();
+  final ScrollController _readScrollController = ScrollController();
+  WikiLinkTrigger? _wikiLinkTrigger;
   late String _activeNoteId = widget.noteId;
   late NoteEditorMode _mode = widget.initialMode;
   StreamSubscription<({String entityType, String oldId, String newId})>?
@@ -96,9 +104,89 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _remapSubscription?.cancel();
     _saveTimer?.cancel();
     _flushPendingSave();
+    _readScrollController.dispose();
     _titleController.dispose();
     _bodyController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndInsertImage(String noteId) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 80,
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    final bytes = await picked.readAsBytes();
+    if (bytes.lengthInBytes > maxNoteImageSizeBytes) {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(AppStrings.imageTooLarge),
+            ),
+          );
+      }
+      return;
+    }
+    final lowerName = picked.name.toLowerCase();
+    final contentType = lowerName.endsWith('.png')
+        ? 'image/png'
+        : (lowerName.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+
+    if (messenger != null && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(AppStrings.uploadingImage),
+          ),
+        );
+    }
+
+    try {
+      final uploaded = await ref
+          .read(noteAttachmentsRepositoryProvider)
+          .uploadNoteImage(
+            noteId: noteId,
+            bytes: bytes,
+            contentType: contentType,
+          );
+      if (!mounted) {
+        return;
+      }
+      final value = _bodyController.value;
+      final insertText = '\n![image](${uploaded.url})\n';
+      final cursor = value.selection.isValid
+          ? value.selection.baseOffset.clamp(0, value.text.length)
+          : value.text.length;
+      final nextText = value.text.replaceRange(cursor, cursor, insertText);
+      _bodyController.value = TextEditingValue(
+        text: nextText,
+        selection: TextSelection.collapsed(offset: cursor + insertText.length),
+      );
+      _scheduleSave();
+      messenger?.hideCurrentSnackBar();
+    } on Object {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(AppStrings.imageUploadFailed),
+            ),
+          );
+      }
+    }
   }
 
   void _syncControllersIfNeeded(NoteDetail note) {
@@ -111,6 +199,17 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       _lastSeenBodyLoaded = note.isBodyLoaded;
       _lastSeenVersion = note.version;
       _lastSeenUpdatedAt = note.updatedAt;
+      unawaited(
+        RecentItemsStore().record(
+          RecentItem(
+            type: RecentEntityType.note,
+            id: note.id,
+            projectId: note.projectId,
+            title: note.title.isEmpty ? AppStrings.untitledNote : note.title,
+            openedAt: DateTime.now().toUtc(),
+          ),
+        ),
+      );
       return;
     }
     if (!note.isBodyLoaded) {
@@ -582,6 +681,44 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     },
                   ),
                 ),
+                if (effectiveMode == NoteEditorMode.read &&
+                    parseMarkdownHeadings(_bodyController.text).isNotEmpty)
+                  NotButton(
+                    variant: NotButtonVariant.icon,
+                    icon: LucideIcons.listTree,
+                    semanticLabel: AppStrings.noteOutlineTitle,
+                    onPressed: () async {
+                      final disableAnimations = MediaQuery.disableAnimationsOf(
+                        context,
+                      );
+                      final headings = parseMarkdownHeadings(
+                        _bodyController.text,
+                      );
+                      final selected = await showNoteOutlineSheet(
+                        context,
+                        headings: headings,
+                      );
+                      if (selected == null ||
+                          !mounted ||
+                          !_readScrollController.hasClients) {
+                        return;
+                      }
+                      final targetOffset =
+                          _readScrollController.position.maxScrollExtent *
+                          selected.relativeOffset;
+                      if (disableAnimations) {
+                        _readScrollController.jumpTo(targetOffset);
+                      } else {
+                        unawaited(
+                          _readScrollController.animateTo(
+                            targetOffset,
+                            duration: NotDuration.normal,
+                            curve: NotCurves.standard,
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 NotButton(
                   variant: NotButtonVariant.icon,
                   icon: LucideIcons.history,
@@ -645,6 +782,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 Expanded(
                   child: switch (effectiveMode) {
                     NoteEditorMode.read => SingleChildScrollView(
+                      controller: _readScrollController,
                       padding: EdgeInsets.fromLTRB(
                         NotSpacing.lg,
                         NotSpacing.xs,
@@ -705,6 +843,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                   ),
                                 );
                             },
+                            imageLoader: (url) => ref
+                                .read(noteAttachmentsRepositoryProvider)
+                                .fetchAttachmentBytes(url),
                           ),
                           const SizedBox(height: NotSpacing.xl),
                           _buildLinkedTasksSection(
@@ -740,7 +881,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                     maxLines: null,
                                     minLines: null,
                                     textAlignVertical: TextAlignVertical.top,
-                                    onChanged: (_) => _scheduleSave(),
+                                    onChanged: (_) {
+                                      setState(
+                                        () => _wikiLinkTrigger =
+                                            detectWikiLinkTrigger(
+                                              _bodyController.value,
+                                            ),
+                                      );
+                                      _scheduleSave();
+                                    },
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
                                       hintText: AppStrings.noteBodyHint,
@@ -751,12 +900,95 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                             ),
                           ),
                         ),
+                        if (!isReadOnly && _wikiLinkTrigger != null)
+                          Builder(
+                            builder: (context) {
+                              final trigger = _wikiLinkTrigger!;
+                              final query = trigger.query.trim().toLowerCase();
+                              final suggestions = projectNotes
+                                  .where(
+                                    (candidate) =>
+                                        candidate.id != note.id &&
+                                        (query.isEmpty ||
+                                            candidate.title
+                                                .toLowerCase()
+                                                .contains(query)),
+                                  )
+                                  .take(5)
+                                  .toList();
+                              if (suggestions.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: NotSpacing.sm,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerLow,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(NotRadius.xl2),
+                                  ),
+                                  border: Border.all(
+                                    color: scheme.outlineVariant.withValues(
+                                      alpha: 0.8,
+                                    ),
+                                  ),
+                                  boxShadow: NotShadows.floating(scheme),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                constraints: const BoxConstraints(
+                                  maxHeight: 180,
+                                ),
+                                child: ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: suggestions.length,
+                                  separatorBuilder: (_, _) => Divider(
+                                    height: 1,
+                                    indent: NotSpacing.md,
+                                    endIndent: NotSpacing.md,
+                                    color: scheme.outlineVariant.withValues(
+                                      alpha: 0.6,
+                                    ),
+                                  ),
+                                  itemBuilder: (context, index) {
+                                    final item = suggestions[index];
+                                    return ListTile(
+                                      minTileHeight: NotSizes.minTouchTarget,
+                                      dense: true,
+                                      leading: Icon(
+                                        LucideIcons.link2,
+                                        size: NotIconSize.xs,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                      title: Text(
+                                        item.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      onTap: () {
+                                        _bodyController.value =
+                                            applyWikiLinkCompletion(
+                                              _bodyController.value,
+                                              trigger,
+                                              item.title,
+                                            );
+                                        setState(() => _wikiLinkTrigger = null);
+                                        _scheduleSave();
+                                      },
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                          ),
                         if (!isReadOnly)
                           MarkdownToolbar(
                             controller: _bodyController,
                             onChanged: _scheduleSave,
                             onPickWikiLink: () =>
                                 _showWikiLinkPicker(projectNotes),
+                            onPickImage: () =>
+                                unawaited(_pickAndInsertImage(note.id)),
                           ),
                       ],
                     ),

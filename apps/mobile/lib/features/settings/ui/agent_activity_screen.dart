@@ -208,64 +208,78 @@ class _AgentActivityCard extends StatelessWidget {
       item.createdAt.toLocal(),
     );
 
+    final notColors = context.notColors;
+    final keyLabel = item.apiKeyLabel?.trim();
+
     return NotCard(
       size: NotCardSize.sm,
-      child: Column(
+      color: scheme.surfaceContainer,
+      borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+      showShadow: false,
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: NotSpacing.xs,
-            runSpacing: NotSpacing.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              NotBadge(
-                label: item.apiKeyLabel ?? AppStrings.agentLabel,
-                icon: LucideIcons.bot,
-                variant: NotBadgeVariant.agent,
-              ),
-              if (item.isReverted)
-                const NotBadge(
-                  label: AppStrings.agentActivityReverted,
-                  icon: LucideIcons.rotateCcw,
-                  variant: NotBadgeVariant.outline,
-                ),
-            ],
+          Icon(
+            LucideIcons.bot,
+            size: NotIconSize.md,
+            color: item.isReverted ? scheme.onSurfaceVariant : notColors.agent,
           ),
-          const SizedBox(height: NotSpacing.sm),
-          Text(_formatActionLabel(item.action), style: textTheme.titleSmall),
-          if (summaryTitle != null) ...[
-            const SizedBox(height: NotSpacing.xxs),
-            Text(
-              summaryTitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+          const SizedBox(width: NotSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _formatActionLabel(item.action),
+                  style: textTheme.titleSmall,
+                ),
+                if (summaryTitle != null) ...[
+                  const SizedBox(height: NotSpacing.xxs),
+                  Text(
+                    summaryTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: NotSpacing.xs),
+                Wrap(
+                  spacing: NotSpacing.xs,
+                  runSpacing: NotSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      keyLabel != null && keyLabel.isNotEmpty
+                          ? '$keyLabel · $formattedTime'
+                          : formattedTime,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (item.isReverted)
+                      const NotBadge(
+                        label: AppStrings.agentActivityReverted,
+                        icon: LucideIcons.rotateCcw,
+                        variant: NotBadgeVariant.outline,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (onRevert != null) ...[
+            const SizedBox(width: NotSpacing.sm),
+            NotButton(
+              label: AppStrings.agentActivityRevert,
+              icon: LucideIcons.rotateCcw,
+              variant: NotButtonVariant.outline,
+              size: NotButtonSize.sm,
+              isLoading: isReverting,
+              onPressed: isReverting ? null : onRevert,
             ),
           ],
-          const SizedBox(height: NotSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  formattedTime,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              if (onRevert != null)
-                NotButton(
-                  label: AppStrings.agentActivityRevert,
-                  icon: LucideIcons.rotateCcw,
-                  variant: NotButtonVariant.outline,
-                  size: NotButtonSize.sm,
-                  isLoading: isReverting,
-                  onPressed: isReverting ? null : onRevert,
-                ),
-            ],
-          ),
         ],
       ),
     );

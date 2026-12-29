@@ -6,6 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../projects/data/project_model.dart';
+import '../../projects/providers/projects_providers.dart';
+import '../data/bullet_list_parser.dart';
+import '../data/project_shortcut_parser.dart';
 import '../data/task_model.dart';
 import '../providers/board_ui_providers.dart';
 import '../providers/tasks_providers.dart';
@@ -48,9 +52,13 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _subtaskController = TextEditingController();
+  final FocusNode _titleFocusNode = FocusNode();
 
   late TaskStatus _status;
+  late String _targetProjectId;
   List<String> _subtasks = <String>[];
+  List<String> _pendingBulletSubtasks = const <String>[];
+  String? _matchedShortcutToken;
   bool _restoredDraft = false;
   bool _isSubmitting = false;
   String? _titleError;
@@ -59,6 +67,7 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
   @override
   void initState() {
     super.initState();
+    _targetProjectId = widget.projectId;
     final existingDraft = ref.read(addTaskDraftsProvider)[widget.projectId];
     if (existingDraft != null && existingDraft.hasContent) {
       _titleController.text = existingDraft.title;
@@ -73,6 +82,7 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
 
   @override
   void dispose() {
+    _titleFocusNode.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
     _subtaskController.dispose();
@@ -101,6 +111,20 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
     HapticFeedback.selectionClick();
     setState(() {
       _subtasks = [..._subtasks, trimmed];
+      _pendingBulletSubtasks = const <String>[];
+      _subtaskController.clear();
+    });
+    _syncDraft();
+  }
+
+  void _addPendingBulletSubtasks() {
+    if (_pendingBulletSubtasks.isEmpty) {
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() {
+      _subtasks = [..._subtasks, ..._pendingBulletSubtasks];
+      _pendingBulletSubtasks = const <String>[];
       _subtaskController.clear();
     });
     _syncDraft();
@@ -118,11 +142,17 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
     Navigator.of(context).pop();
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({bool addAnother = false}) async {
     if (_isSubmitting) {
       return;
     }
-    final trimmedTitle = _titleController.text.trim();
+    final activeProjects =
+        ref.read(projectsStreamProvider(includeArchived: false)).value ??
+        const <Project>[];
+    final rawTitle = _titleController.text.trim();
+    final shortcut = parseProjectShortcut(rawTitle, activeProjects);
+    final trimmedTitle = shortcut?.cleanedTitle ?? rawTitle;
+    final targetProjectId = shortcut?.project.id ?? _targetProjectId;
     if (trimmedTitle.isEmpty) {
       setState(() => _titleError = AppStrings.taskTitleRequired);
       return;
@@ -137,20 +167,41 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
     try {
       final controller = ref.read(tasksControllerProvider.notifier);
       final created = await controller.createTask(
-        projectId: widget.projectId,
+        projectId: targetProjectId,
         title: trimmedTitle,
         description: _descriptionController.text.trim(),
         status: _status,
       );
       for (final subtaskTitle in _subtasks) {
         await controller.createTask(
-          projectId: widget.projectId,
+          projectId: targetProjectId,
           parentId: created.id,
           title: subtaskTitle,
         );
       }
       ref.read(addTaskDraftsProvider.notifier).clearDraft(widget.projectId);
       if (!mounted) {
+        return;
+      }
+      if (addAnother) {
+        setState(() {
+          _titleController.clear();
+          _descriptionController.clear();
+          _subtaskController.clear();
+          _subtasks = <String>[];
+          _pendingBulletSubtasks = const <String>[];
+          _matchedShortcutToken = null;
+          _restoredDraft = false;
+          _isSubmitting = false;
+        });
+        _titleFocusNode.requestFocus();
+        if (widget.hostMessenger != null && widget.hostMessenger!.mounted) {
+          widget.hostMessenger!
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text(AppStrings.taskCreated)),
+            );
+        }
         return;
       }
       Navigator.of(context).pop(created);
@@ -179,6 +230,19 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
+
+    final activeProjects =
+        ref.watch(projectsStreamProvider(includeArchived: false)).value ??
+        const <Project>[];
+    String? matchedProjectName;
+    if (_matchedShortcutToken != null) {
+      for (final project in activeProjects) {
+        if (project.id == _targetProjectId) {
+          matchedProjectName = project.name;
+          break;
+        }
+      }
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -220,17 +284,39 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
         NotInput(
           label: AppStrings.taskTitleLabel,
           controller: _titleController,
+          focusNode: _titleFocusNode,
           hintText: AppStrings.taskTitleHint,
           errorText: _titleError,
           autofocus: true,
           textInputAction: TextInputAction.next,
-          onChanged: (_) {
-            if (_titleError != null) {
-              setState(() => _titleError = null);
-            }
+          onChanged: (value) {
+            final shortcut = parseProjectShortcut(value, activeProjects);
+            setState(() {
+              if (_titleError != null) {
+                _titleError = null;
+              }
+              if (shortcut != null) {
+                _matchedShortcutToken = shortcut.matchedToken;
+                _targetProjectId = shortcut.project.id;
+              } else {
+                _matchedShortcutToken = null;
+                _targetProjectId = widget.projectId;
+              }
+            });
             _syncDraft();
           },
         ),
+        if (matchedProjectName != null) ...[
+          const SizedBox(height: NotSpacing.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: NotBadge(
+              label: '${AppStrings.shortcutMatchedPrefix} $matchedProjectName',
+              icon: LucideIcons.hash,
+              variant: NotBadgeVariant.primarySoft,
+            ),
+          ),
+        ],
         const SizedBox(height: NotSpacing.md),
         NotInput(
           label: AppStrings.descriptionLabel,
@@ -291,7 +377,14 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
                 label: AppStrings.addSubtask,
                 controller: _subtaskController,
                 hintText: AppStrings.addSubtaskHint,
+                maxLines: 1,
                 textInputAction: TextInputAction.done,
+                onChanged: (value) {
+                  final parsed = parseBulletedSubtasks(value);
+                  if (parsed.length != _pendingBulletSubtasks.length) {
+                    setState(() => _pendingBulletSubtasks = parsed);
+                  }
+                },
                 onSubmitted: (_) => _addDraftSubtask(),
               ),
             ),
@@ -310,6 +403,20 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
             ),
           ],
         ),
+        if (_pendingBulletSubtasks.isNotEmpty) ...[
+          const SizedBox(height: NotSpacing.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: NotButton(
+              size: NotButtonSize.sm,
+              variant: NotButtonVariant.secondary,
+              icon: LucideIcons.listPlus,
+              label:
+                  '${AppStrings.addSubtasksAction} (${_pendingBulletSubtasks.length})',
+              onPressed: _addPendingBulletSubtasks,
+            ),
+          ),
+        ],
         const SizedBox(height: NotSpacing.xl),
         Row(
           children: [
@@ -337,22 +444,34 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
           ),
         ],
         const SizedBox(height: NotSpacing.xl),
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            NotButton(
-              label: AppStrings.cancel,
-              variant: NotButtonVariant.outline,
-              onPressed: _isSubmitting ? null : _cancel,
+            Row(
+              children: [
+                NotButton(
+                  label: AppStrings.cancel,
+                  variant: NotButtonVariant.outline,
+                  onPressed: _isSubmitting ? null : _cancel,
+                ),
+                const SizedBox(width: NotSpacing.sm),
+                Expanded(
+                  child: NotButton(
+                    label: AppStrings.addTask,
+                    icon: LucideIcons.plus,
+                    expand: true,
+                    isLoading: _isSubmitting,
+                    onPressed: _submit,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: NotSpacing.sm),
-            Expanded(
-              child: NotButton(
-                label: AppStrings.addTask,
-                icon: LucideIcons.plus,
-                expand: true,
-                isLoading: _isSubmitting,
-                onPressed: _submit,
-              ),
+            const SizedBox(height: NotSpacing.xs),
+            NotButton(
+              label: AppStrings.saveAndAddAnother,
+              variant: NotButtonVariant.ghost,
+              expand: true,
+              onPressed: _isSubmitting ? null : () => _submit(addAnother: true),
             ),
           ],
         ),

@@ -19,6 +19,18 @@ export class ConflictError extends HttpError {
 	}
 }
 
+export class BadRequestError extends HttpError {
+	constructor(message = 'Bad request') {
+		super(400, message, 'BadRequestError')
+	}
+}
+
+export class PayloadTooLargeError extends HttpError {
+	constructor(message = 'Payload too large') {
+		super(413, message, 'PayloadTooLargeError')
+	}
+}
+
 export class UnprocessableError extends HttpError {
 	constructor(message = 'Validation failed') {
 		super(422, message, 'UnprocessableError')

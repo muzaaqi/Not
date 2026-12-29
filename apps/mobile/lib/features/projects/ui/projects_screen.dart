@@ -73,6 +73,12 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
         ref.watch(projectTaskCountsProvider).value ??
         const <String, ProjectTaskCounts>{};
     final swipeConfig = ref.watch(projectSwipeActionsProvider);
+    final activeProjectCount = projectsAsync.hasError
+        ? 0
+        : (projectsAsync.value
+                  ?.where((project) => project.archivedAt == null)
+                  .length ??
+              0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,7 +87,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
           padding: const EdgeInsets.fromLTRB(
             NotSpacing.lg,
             NotSpacing.md,
-            NotSpacing.sm,
+            NotSpacing.lg,
             NotSpacing.sm,
           ),
           child: ConstrainedBox(
@@ -100,6 +106,14 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                     style: context.textTheme.headlineMedium,
                   ),
                 ),
+                if (activeProjectCount > 0) ...[
+                  const SizedBox(width: NotSpacing.sm),
+                  NotBadge(
+                    icon: LucideIcons.folderKanban,
+                    label: '$activeProjectCount',
+                    variant: NotBadgeVariant.neutral,
+                  ),
+                ],
               ],
             ),
           ),

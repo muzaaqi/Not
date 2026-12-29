@@ -19,6 +19,7 @@ class NotButton extends StatelessWidget {
     super.key,
     this.label,
     this.icon,
+    this.leading,
     this.variant = NotButtonVariant.primary,
     this.size = NotButtonSize.md,
     this.onPressed,
@@ -39,6 +40,7 @@ class NotButton extends StatelessWidget {
 
   final String? label;
   final IconData? icon;
+  final Widget? leading;
   final NotButtonVariant variant;
   final NotButtonSize size;
   final VoidCallback? onPressed;
@@ -221,11 +223,15 @@ class NotButton extends StatelessWidget {
             style: textStyle,
           );
 
-    if (icon == null) {
+    final iconWidget =
+        leading ??
+        (icon == null
+            ? null
+            : Icon(icon, size: NotIconSize.md, color: foreground));
+    if (iconWidget == null) {
       return textWidget ?? const SizedBox.shrink();
     }
 
-    final iconWidget = Icon(icon, size: NotIconSize.md, color: foreground);
     if (textWidget == null) {
       return iconWidget;
     }

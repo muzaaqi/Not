@@ -416,7 +416,7 @@ class SettingsScreen extends ConsumerWidget {
                 NotButton(
                   label: AppStrings.signOut,
                   icon: LucideIcons.logOut,
-                  variant: NotButtonVariant.destructive,
+                  variant: NotButtonVariant.outline,
                   expand: true,
                   onPressed: () => _confirmSignOut(context, ref),
                 ),
@@ -454,6 +454,9 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: NotSpacing.sm),
           NotCard(
             size: NotCardSize.sm,
+            color: scheme.surfaceContainer,
+            borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+            showShadow: false,
             padding: EdgeInsets.zero,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -476,7 +479,12 @@ class SettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(
+                  height: 1,
+                  indent: NotSpacing.lg,
+                  endIndent: NotSpacing.lg,
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
+                ),
                 _SettingsActionRow(
                   label: AppStrings.settingsProjectSwipeLeft,
                   value: _projectSwipeLabel(projectSwipe.swipeLeft),
@@ -495,7 +503,12 @@ class SettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(
+                  height: 1,
+                  indent: NotSpacing.lg,
+                  endIndent: NotSpacing.lg,
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
+                ),
                 _SettingsActionRow(
                   label: AppStrings.settingsNoteSwipeRight,
                   value: _noteSwipeLabel(noteSwipe.swipeRight),
@@ -514,7 +527,12 @@ class SettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(
+                  height: 1,
+                  indent: NotSpacing.lg,
+                  endIndent: NotSpacing.lg,
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
+                ),
                 _SettingsActionRow(
                   label: AppStrings.settingsNoteSwipeLeft,
                   value: _noteSwipeLabel(noteSwipe.swipeLeft),
@@ -544,73 +562,97 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: NotSpacing.sm),
           NotCard(
             size: NotCardSize.sm,
+            color: scheme.surfaceContainer,
+            borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+            showShadow: false,
+            padding: EdgeInsets.zero,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                apiKeysAsync.when(
-                  loading: () => const Padding(
-                    padding: EdgeInsets.symmetric(vertical: NotSpacing.lg),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                  error: (error, _) => _ApiKeysStateBlock(
-                    icon: error is NetworkError
-                        ? LucideIcons.wifiOff
-                        : LucideIcons.circleAlert,
-                    title: AppStrings.errorLoadApiKeys,
-                    description: error is ApiError
-                        ? error.message
-                        : AppStrings.errorUnknown,
-                    actionLabel: AppStrings.retry,
-                    onAction: () => ref.invalidate(apiKeysProvider),
-                  ),
-                  data: (keys) {
-                    if (keys.isEmpty) {
-                      return const _ApiKeysStateBlock(
-                        icon: LucideIcons.keyRound,
-                        title: AppStrings.emptyApiKeysTitle,
-                        description: AppStrings.emptyApiKeysBody,
-                      );
-                    }
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (
-                          var index = 0;
-                          index < keys.length;
-                          index += 1
-                        ) ...[
-                          if (index > 0) const Divider(height: NotSpacing.lg),
-                          _ApiKeyRow(
-                            apiKey: keys[index],
-                            onRevoke: () =>
-                                _confirmRevokeKey(context, ref, keys[index]),
+                Padding(
+                  padding: const EdgeInsets.all(NotSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      apiKeysAsync.when(
+                        loading: () => const Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: NotSpacing.lg,
                           ),
-                        ],
-                      ],
-                    );
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                        error: (error, _) => _ApiKeysStateBlock(
+                          icon: error is NetworkError
+                              ? LucideIcons.wifiOff
+                              : LucideIcons.circleAlert,
+                          title: AppStrings.errorLoadApiKeys,
+                          description: error is ApiError
+                              ? error.message
+                              : AppStrings.errorUnknown,
+                          actionLabel: AppStrings.retry,
+                          onAction: () => ref.invalidate(apiKeysProvider),
+                        ),
+                        data: (keys) {
+                          if (keys.isEmpty) {
+                            return const _ApiKeysStateBlock(
+                              icon: LucideIcons.keyRound,
+                              title: AppStrings.emptyApiKeysTitle,
+                              description: AppStrings.emptyApiKeysBody,
+                            );
+                          }
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (
+                                var index = 0;
+                                index < keys.length;
+                                index += 1
+                              ) ...[
+                                if (index > 0)
+                                  Divider(
+                                    height: NotSpacing.lg,
+                                    color: scheme.outlineVariant.withValues(
+                                      alpha: 0.6,
+                                    ),
+                                  ),
+                                _ApiKeyRow(
+                                  apiKey: keys[index],
+                                  onRevoke: () => _confirmRevokeKey(
+                                    context,
+                                    ref,
+                                    keys[index],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: NotSpacing.md),
+                      NotButton(
+                        label: AppStrings.createApiKey,
+                        icon: LucideIcons.plus,
+                        variant: NotButtonVariant.secondary,
+                        expand: true,
+                        onPressed: () => _showCreateApiKeyFlow(context, ref),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  indent: NotSpacing.lg,
+                  endIndent: NotSpacing.lg,
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
+                ),
+                _SettingsActionRow(
+                  label: AppStrings.agentActivityTitle,
+                  value: '',
+                  onTap: () {
+                    GoRouter.maybeOf(context)?.push(AppRoutes.agentActivity);
                   },
                 ),
-                const SizedBox(height: NotSpacing.md),
-                NotButton(
-                  label: AppStrings.createApiKey,
-                  icon: LucideIcons.plus,
-                  variant: NotButtonVariant.secondary,
-                  expand: true,
-                  onPressed: () => _showCreateApiKeyFlow(context, ref),
-                ),
               ],
-            ),
-          ),
-          const SizedBox(height: NotSpacing.md),
-          NotCard(
-            size: NotCardSize.sm,
-            padding: EdgeInsets.zero,
-            child: _SettingsActionRow(
-              label: AppStrings.agentActivityTitle,
-              value: '',
-              onTap: () {
-                GoRouter.maybeOf(context)?.push(AppRoutes.agentActivity);
-              },
             ),
           ),
           const SizedBox(height: NotSpacing.xl),
@@ -618,6 +660,9 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: NotSpacing.sm),
           NotCard(
             size: NotCardSize.sm,
+            color: scheme.surfaceContainer,
+            borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+            showShadow: false,
             padding: EdgeInsets.zero,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -629,13 +674,23 @@ class SettingsScreen extends ConsumerWidget {
                     GoRouter.maybeOf(context)?.push(AppRoutes.trash);
                   },
                 ),
-                const Divider(height: 1),
+                Divider(
+                  height: 1,
+                  indent: NotSpacing.lg,
+                  endIndent: NotSpacing.lg,
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
+                ),
                 _SettingsActionRow(
                   label: AppStrings.exportDataTitle,
                   value: '',
                   onTap: () => _exportData(context, ref),
                 ),
-                const Divider(height: 1),
+                Divider(
+                  height: 1,
+                  indent: NotSpacing.lg,
+                  endIndent: NotSpacing.lg,
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
+                ),
                 _SettingsActionRow(
                   label: AppStrings.deleteAccountTitle,
                   value: '',
