@@ -25,7 +25,6 @@ import '../../tasks/data/task_model.dart';
 import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
 import '../providers/home_search_providers.dart';
-import 'quick_switcher_sheet.dart';
 
 String _formatActivityAction(AgentActivityAction action) {
   return switch (action) {
@@ -149,14 +148,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 NotButton(
                   variant: NotButtonVariant.icon,
-                  icon: LucideIcons.compass,
-                  semanticLabel: AppStrings.quickSwitcherTitle,
-                  onPressed: () {
-                    unawaited(showQuickSwitcherSheet(context));
-                  },
-                ),
-                NotButton(
-                  variant: NotButtonVariant.icon,
                   icon: LucideIcons.settings,
                   semanticLabel: AppStrings.settingsTitle,
                   onPressed: () {
@@ -215,6 +206,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: _buildSearchResults(
               context,
               searchAsync: searchAsync,
+              projects: projects,
               scheme: scheme,
               textTheme: textTheme,
             ),
@@ -433,31 +425,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildSearchResults(
     BuildContext context, {
     required AsyncValue<List<SearchResultItem>> searchAsync,
+    required List<Project> projects,
     required ColorScheme scheme,
     required TextTheme textTheme,
   }) {
+    final normalizedQuery = _query.trim().toLowerCase();
+    final matchedProjects = _filter == HomeSearchFilter.all
+        ? projects
+              .where(
+                (project) =>
+                    project.name.toLowerCase().contains(normalizedQuery),
+              )
+              .toList()
+        : const <Project>[];
+
     return searchAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => NotEmptyState(
-        icon: error is NetworkError
-            ? LucideIcons.wifiOff
-            : LucideIcons.circleAlert,
-        mediaVariant: NotEmptyMediaVariant.icon,
-        title: AppStrings.errorLoadSearch,
-        description: error is ApiError
-            ? error.message
-            : AppStrings.errorLoadSearch,
-        actionLabel: AppStrings.retry,
-        onAction: () {
-          unawaited(
-            ref
-                .read(homeSearchControllerProvider.notifier)
-                .search(query: _query, filter: _filter),
-          );
-        },
-      ),
+      loading: () => matchedProjects.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : _buildProjectAndResultList(
+              context,
+              matchedProjects: matchedProjects,
+              results: const <SearchResultItem>[],
+              scheme: scheme,
+              textTheme: textTheme,
+            ),
+      error: (error, _) => matchedProjects.isNotEmpty
+          ? _buildProjectAndResultList(
+              context,
+              matchedProjects: matchedProjects,
+              results: const <SearchResultItem>[],
+              scheme: scheme,
+              textTheme: textTheme,
+            )
+          : NotEmptyState(
+              icon: error is NetworkError
+                  ? LucideIcons.wifiOff
+                  : LucideIcons.circleAlert,
+              mediaVariant: NotEmptyMediaVariant.icon,
+              title: AppStrings.errorLoadSearch,
+              description: error is ApiError
+                  ? error.message
+                  : AppStrings.errorLoadSearch,
+              actionLabel: AppStrings.retry,
+              onAction: () {
+                unawaited(
+                  ref
+                      .read(homeSearchControllerProvider.notifier)
+                      .search(query: _query, filter: _filter),
+                );
+              },
+            ),
       data: (results) {
-        if (results.isEmpty) {
+        if (matchedProjects.isEmpty && results.isEmpty) {
           return const NotEmptyState(
             icon: LucideIcons.searchX,
             mediaVariant: NotEmptyMediaVariant.icon,
@@ -465,84 +484,142 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             description: AppStrings.noSearchResultsBody,
           );
         }
-        return ListView.separated(
-          padding: EdgeInsets.fromLTRB(
-            NotSpacing.lg,
-            NotSpacing.xs,
-            NotSpacing.lg,
-            AppShell.bottomClearance + MediaQuery.paddingOf(context).bottom,
-          ),
-          itemCount: results.length,
-          separatorBuilder: (_, _) => const SizedBox(height: NotSpacing.sm),
-          itemBuilder: (context, index) {
-            final item = results[index];
-            final isTask = item.entityType == SearchEntityType.task;
-            final preview = isTask
-                ? item.preview.trim()
-                : stripMarkdownPreview(item.preview);
-            return NotCard(
-              size: NotCardSize.sm,
-              onTap: () {
-                final router = GoRouter.maybeOf(context);
-                if (isTask) {
-                  router?.push(AppRoutes.projectBoard(item.projectId));
-                } else {
-                  router?.push(AppRoutes.noteDetail(item.id));
-                }
-              },
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        return _buildProjectAndResultList(
+          context,
+          matchedProjects: matchedProjects,
+          results: results,
+          scheme: scheme,
+          textTheme: textTheme,
+        );
+      },
+    );
+  }
+
+  Widget _buildProjectAndResultList(
+    BuildContext context, {
+    required List<Project> matchedProjects,
+    required List<SearchResultItem> results,
+    required ColorScheme scheme,
+    required TextTheme textTheme,
+  }) {
+    final totalCount = matchedProjects.length + results.length;
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(
+        NotSpacing.lg,
+        NotSpacing.xs,
+        NotSpacing.lg,
+        AppShell.bottomClearance + MediaQuery.paddingOf(context).bottom,
+      ),
+      itemCount: totalCount,
+      separatorBuilder: (_, _) => const SizedBox(height: NotSpacing.sm),
+      itemBuilder: (context, index) {
+        if (index < matchedProjects.length) {
+          final project = matchedProjects[index];
+          return NotCard(
+            size: NotCardSize.sm,
+            onTap: () {
+              GoRouter.maybeOf(context)
+                  ?.push(AppRoutes.projectBoard(project.id));
+            },
+            child: Row(
+              children: [
+                Icon(
+                  project.isInbox
+                      ? LucideIcons.inbox
+                      : LucideIcons.folderKanban,
+                  size: NotIconSize.md,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: NotSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      NotBadge(
+                        label: AppStrings.projectLabel,
+                        variant: NotBadgeVariant.primarySoft,
+                      ),
+                      const SizedBox(height: NotSpacing.xs),
+                      Text(project.name, style: textTheme.titleSmall),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: NotSpacing.xs),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: NotIconSize.sm,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          );
+        }
+        final item = results[index - matchedProjects.length];
+        final isTask = item.entityType == SearchEntityType.task;
+        final preview = isTask
+            ? item.preview.trim()
+            : stripMarkdownPreview(item.preview);
+        return NotCard(
+          size: NotCardSize.sm,
+          onTap: () {
+            final router = GoRouter.maybeOf(context);
+            if (isTask) {
+              router?.push(AppRoutes.projectBoard(item.projectId));
+            } else {
+              router?.push(AppRoutes.noteDetail(item.id));
+            }
+          },
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: NotSpacing.xs,
+                      runSpacing: NotSpacing.xs,
                       children: [
-                        Wrap(
-                          spacing: NotSpacing.xs,
-                          runSpacing: NotSpacing.xs,
-                          children: [
-                            NotBadge(
-                              label: isTask
-                                  ? AppStrings.quickCaptureTypeTask
-                                  : AppStrings.quickCaptureTypeNote,
-                              icon: isTask
-                                  ? LucideIcons.listTodo
-                                  : LucideIcons.notebookText,
-                              variant: NotBadgeVariant.outline,
-                            ),
-                            if (item.projectName.isNotEmpty)
-                              NotBadge(
-                                label: item.projectName,
-                                icon: LucideIcons.folder,
-                                variant: NotBadgeVariant.neutral,
-                              ),
-                          ],
+                        NotBadge(
+                          label: isTask
+                              ? AppStrings.quickCaptureTypeTask
+                              : AppStrings.quickCaptureTypeNote,
+                          icon: isTask
+                              ? LucideIcons.listTodo
+                              : LucideIcons.notebookText,
+                          variant: NotBadgeVariant.outline,
                         ),
-                        const SizedBox(height: NotSpacing.sm),
-                        Text(item.title, style: textTheme.titleSmall),
-                        if (preview.isNotEmpty) ...[
-                          const SizedBox(height: NotSpacing.xxs),
-                          Text(
-                            preview,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                        if (item.projectName.isNotEmpty)
+                          NotBadge(
+                            label: item.projectName,
+                            icon: LucideIcons.folder,
+                            variant: NotBadgeVariant.neutral,
                           ),
-                        ],
                       ],
                     ),
-                  ),
-                  const SizedBox(width: NotSpacing.xs),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: NotIconSize.sm,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
+                    const SizedBox(height: NotSpacing.sm),
+                    Text(item.title, style: textTheme.titleSmall),
+                    if (preview.isNotEmpty) ...[
+                      const SizedBox(height: NotSpacing.xxs),
+                      Text(
+                        preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            );
-          },
+              const SizedBox(width: NotSpacing.xs),
+              Icon(
+                LucideIcons.chevronRight,
+                size: NotIconSize.sm,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         );
       },
     );
