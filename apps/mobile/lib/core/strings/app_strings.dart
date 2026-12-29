@@ -368,6 +368,10 @@ abstract final class AppStrings {
   static const String noteTemplateDecision = 'Technical decision';
   static const String noteTemplateMeeting = 'Meeting notes';
   static const String shortcutMatchedPrefix = 'Project:';
+  static const String insertImage = 'Insert image';
+  static const String uploadingImage = 'Uploading image...';
+  static const String imageUploadFailed = 'Could not upload image.';
+  static const String imageTooLarge = 'Image must be 5 MB or smaller.';
 
   static const List<String> allValues = [
     appName,
@@ -688,5 +692,9 @@ abstract final class AppStrings {
     noteTemplateDecision,
     noteTemplateMeeting,
     shortcutMatchedPrefix,
+    insertImage,
+    uploadingImage,
+    imageUploadFailed,
+    imageTooLarge,
   ];
 }

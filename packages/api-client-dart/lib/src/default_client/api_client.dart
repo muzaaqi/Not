@@ -109,6 +109,9 @@ import 'models/post_agent_keys_response201.dart'
     show PostAgentKeysResponse201;
 import 'models/post_links_request.dart' as models show PostLinksRequest;
 import 'models/post_links_response201.dart' as models show PostLinksResponse201;
+import 'models/post_notes_by_note_id_images_response201.dart'
+    as models
+    show PostNotesByNoteIdImagesResponse201;
 import 'models/post_notes_by_note_id_move_request.dart'
     as models
     show PostNotesByNoteIdMoveRequest;
@@ -1243,6 +1246,61 @@ class ApiClient {
     return models
         .PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200.fromJson(
       response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.PostNotesByNoteIdImagesResponse201> postNotesByNoteIdImages({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String noteId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(noteId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 201),
+    );
+    final response = await _transport.request<dynamic>(
+      "/notes/" + Uri.encodeComponent(noteId) + "/images",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.PostNotesByNoteIdImagesResponse201.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<void> getAttachmentsByProjectIdByAttachmentId({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String projectId,
+    required String attachmentId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(projectId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(attachmentId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    await _transport.request<dynamic>(
+      "/attachments/" +
+          Uri.encodeComponent(projectId) +
+          "/" +
+          Uri.encodeComponent(attachmentId),
+      options: _options,
+      cancelToken: cancelToken,
     );
   }
 

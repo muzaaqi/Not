@@ -8,6 +8,7 @@ import { type AuthProviderOptions, UnauthorizedError, withAuthenticatedStreaming
 import { accountModule } from './modules/account'
 import { agentActivityModule } from './modules/agent-activity'
 import { agentKeysModule } from './modules/agent-keys'
+import { attachmentsModule } from './modules/attachments'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
@@ -17,11 +18,21 @@ import { tasksModule } from './modules/tasks'
 import { trashModule } from './modules/trash'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
-import { ConflictError, ForbiddenError, TooManyRequestsError, UnprocessableError } from './utils/errors'
+import {
+	BadRequestError,
+	ConflictError,
+	ForbiddenError,
+	PayloadTooLargeError,
+	TooManyRequestsError,
+	UnprocessableError,
+} from './utils/errors'
 import { toOpenApiSchema } from './utils/openapi-schema'
 import { applySecurityHeaders, withSecurityHeaders } from './utils/security-headers'
+import { type AttachmentStorage, MemoryAttachmentStorage } from './utils/storage'
 
-export type CreateAppOptions = AuthProviderOptions
+export type CreateAppOptions = AuthProviderOptions & {
+	attachmentStorage?: AttachmentStorage
+}
 
 const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
 const MCP_OPENAPI_EXCLUDE_PATTERN = /^\/mcp(\/|$)/
@@ -35,6 +46,7 @@ function resolveErrorStatus(error: unknown): number | undefined {
 
 export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {}) {
 	const getAllowedOrigins = (): string[] => options.getCorsOrigins?.() ?? options.corsOrigins ?? []
+	const attachmentStorage = options.attachmentStorage ?? new MemoryAttachmentStorage()
 
 	return new Elysia()
 		.onRequest(({ set }) => {
@@ -57,6 +69,14 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			const errorName = error instanceof Error ? error.name : undefined
 			const errorStatus = resolveErrorStatus(error)
 
+			if (errorStatus === 400 || errorName === 'BadRequestError') {
+				set.status = 400
+				return { error: error instanceof BadRequestError ? error.message : 'Bad request' }
+			}
+			if (errorStatus === 413 || errorName === 'PayloadTooLargeError') {
+				set.status = 413
+				return { error: error instanceof PayloadTooLargeError ? error.message : 'Payload too large' }
+			}
 			if (errorStatus === 401 || errorName === 'UnauthorizedError') {
 				set.status = 401
 				return { error: 'Unauthorized' }
@@ -133,6 +153,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		.use(projectsModule(acquireDb, options))
 		.use(tasksModule(acquireDb, options))
 		.use(notesModule(acquireDb, options))
+		.use(attachmentsModule(acquireDb, attachmentStorage, options))
 		.use(linksModule(acquireDb, options))
 }
 

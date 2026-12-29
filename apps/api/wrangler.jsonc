@@ -25,5 +25,11 @@
 			"custom_domain": true
 		}
 	],
+	"r2_buckets": [
+		{
+			"binding": "ATTACHMENTS",
+			"bucket_name": "not-attachments"
+		}
+	],
 	"observability": { "enabled": true }
 }

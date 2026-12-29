@@ -2,12 +2,39 @@ import { createApp } from './app'
 import { perRequestProvider } from './db/client'
 import { parseCorsOrigins, readAuthConfig } from './utils/env'
 import { SECURITY_HEADERS } from './utils/security-headers'
+import { type AttachmentStorage, R2AttachmentStorage, type R2BucketLike } from './utils/storage'
 
 let cachedCorsOrigins: string[] = []
+let cachedR2Bucket: R2BucketLike | null = null
+
+const workerAttachmentStorage: AttachmentStorage = {
+	put: async (key, bytes, contentType) => {
+		const bucket = cachedR2Bucket
+		if (!bucket) {
+			throw new Error('R2 ATTACHMENTS binding is not configured')
+		}
+		await new R2AttachmentStorage(bucket).put(key, bytes, contentType)
+	},
+	get: async (key) => {
+		const bucket = cachedR2Bucket
+		if (!bucket) {
+			throw new Error('R2 ATTACHMENTS binding is not configured')
+		}
+		return new R2AttachmentStorage(bucket).get(key)
+	},
+	delete: async (key) => {
+		const bucket = cachedR2Bucket
+		if (!bucket) {
+			throw new Error('R2 ATTACHMENTS binding is not configured')
+		}
+		await new R2AttachmentStorage(bucket).delete(key)
+	},
+}
 
 async function loadWorkerCorsOrigins(): Promise<string[]> {
 	const { env } = await import('cloudflare:workers')
 	cachedCorsOrigins = parseCorsOrigins(env.API_CORS_ORIGINS, { allowDefaultLocalhost: false })
+	cachedR2Bucket = (env as unknown as { ATTACHMENTS?: R2BucketLike }).ATTACHMENTS ?? null
 	return cachedCorsOrigins
 }
 
@@ -17,6 +44,7 @@ export const app = createApp(
 		return env.HYPERDRIVE.connectionString
 	}),
 	{
+		attachmentStorage: workerAttachmentStorage,
 		getCorsOrigins: () => cachedCorsOrigins,
 		getAuthConfig: async () => {
 			const { env } = await import('cloudflare:workers')

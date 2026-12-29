@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +19,7 @@ import '../../tasks/data/task_model.dart';
 import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
 import '../data/markdown_outline_parser.dart';
+import '../data/note_attachments_repository.dart';
 import '../data/note_model.dart';
 import '../providers/notes_providers.dart';
 import 'live_markdown_editing_controller.dart';
@@ -106,6 +108,80 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _titleController.dispose();
     _bodyController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndInsertImage(String noteId) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery);
+    if (picked == null || !mounted) {
+      return;
+    }
+    final bytes = await picked.readAsBytes();
+    if (bytes.lengthInBytes > maxNoteImageSizeBytes) {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(AppStrings.imageTooLarge),
+            ),
+          );
+      }
+      return;
+    }
+    final lowerName = picked.name.toLowerCase();
+    final contentType = lowerName.endsWith('.png')
+        ? 'image/png'
+        : (lowerName.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+
+    if (messenger != null && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(AppStrings.uploadingImage),
+          ),
+        );
+    }
+
+    try {
+      final uploaded = await ref
+          .read(noteAttachmentsRepositoryProvider)
+          .uploadNoteImage(
+            noteId: noteId,
+            bytes: bytes,
+            contentType: contentType,
+          );
+      if (!mounted) {
+        return;
+      }
+      final value = _bodyController.value;
+      final insertText = '\n![image](${uploaded.url})\n';
+      final cursor = value.selection.isValid
+          ? value.selection.baseOffset.clamp(0, value.text.length)
+          : value.text.length;
+      final nextText = value.text.replaceRange(cursor, cursor, insertText);
+      _bodyController.value = TextEditingValue(
+        text: nextText,
+        selection: TextSelection.collapsed(offset: cursor + insertText.length),
+      );
+      _scheduleSave();
+      messenger?.hideCurrentSnackBar();
+    } on Object {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(AppStrings.imageUploadFailed),
+            ),
+          );
+      }
+    }
   }
 
   void _syncControllersIfNeeded(NoteDetail note) {
@@ -762,6 +838,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                   ),
                                 );
                             },
+                            imageLoader: (url) => ref
+                                .read(noteAttachmentsRepositoryProvider)
+                                .fetchAttachmentBytes(url),
                           ),
                           const SizedBox(height: NotSpacing.xl),
                           _buildLinkedTasksSection(
@@ -903,6 +982,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                             onChanged: _scheduleSave,
                             onPickWikiLink: () =>
                                 _showWikiLinkPicker(projectNotes),
+                            onPickImage: () =>
+                                unawaited(_pickAndInsertImage(note.id)),
                           ),
                       ],
                     ),

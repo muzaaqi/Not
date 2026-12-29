@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
@@ -124,11 +126,13 @@ class NotMarkdownView extends StatelessWidget {
     required this.markdown,
     this.onWikiLinkTap,
     this.onExternalLinkTap,
+    this.imageLoader,
   });
 
   final String markdown;
   final ValueChanged<String>? onWikiLinkTap;
   final ValueChanged<String>? onExternalLinkTap;
+  final Future<Uint8List?> Function(String url)? imageLoader;
 
   md.ExtensionSet _extensionSet() {
     final blockSyntaxes = md.ExtensionSet.gitHubFlavored.blockSyntaxes.toList();
@@ -226,6 +230,14 @@ class NotMarkdownView extends StatelessWidget {
         final label = (alt != null && alt.trim().isNotEmpty)
             ? alt.trim()
             : uri.toString();
+        final url = uri.toString();
+        if (imageLoader != null && url.startsWith('/attachments/')) {
+          return _AuthenticatedAttachmentImage(
+            url: url,
+            altLabel: label,
+            loader: imageLoader!,
+          );
+        }
         return Text(
           '[$label]',
           style: context.textTheme.bodySmall?.copyWith(
@@ -236,6 +248,85 @@ class NotMarkdownView extends StatelessWidget {
       builders: <String, MarkdownElementBuilder>{
         'pre': _MermaidCodeBlockBuilder(),
         'wikilink': _WikiLinkBuilder(onWikiLinkTap: onWikiLinkTap),
+      },
+    );
+  }
+}
+
+class _AuthenticatedAttachmentImage extends StatefulWidget {
+  const _AuthenticatedAttachmentImage({
+    required this.url,
+    required this.altLabel,
+    required this.loader,
+  });
+
+  final String url;
+  final String altLabel;
+  final Future<Uint8List?> Function(String url) loader;
+
+  @override
+  State<_AuthenticatedAttachmentImage> createState() =>
+      _AuthenticatedAttachmentImageState();
+}
+
+class _AuthenticatedAttachmentImageState
+    extends State<_AuthenticatedAttachmentImage> {
+  late Future<Uint8List?> _future = widget.loader(widget.url);
+
+  @override
+  void didUpdateWidget(covariant _AuthenticatedAttachmentImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url || oldWidget.loader != widget.loader) {
+      _future = widget.loader(widget.url);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    return FutureBuilder<Uint8List?>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return Container(
+            height: 160,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(NotRadius.lg),
+            ),
+            child: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) {
+          return Container(
+            padding: const EdgeInsets.all(NotSpacing.md),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(NotRadius.lg),
+            ),
+            child: Text(
+              '[${widget.altLabel}]',
+              style: context.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          );
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(NotRadius.lg),
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            semanticLabel: widget.altLabel,
+            errorBuilder: (_, _, _) => Text(
+              '[${widget.altLabel}]',
+              style: context.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
       },
     );
   }
