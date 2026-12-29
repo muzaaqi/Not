@@ -21,10 +21,12 @@ import {
 	type AppendNoteBody,
 	type CreateNoteBody,
 	type DeletedNote,
+	type ListNoteRevisionsResponse,
 	MAX_NOTE_BODY_CHARS,
 	type MoveNoteBody,
 	NOTE_BODY_PREVIEW_LENGTH,
 	type Note,
+	type NoteRevision,
 	type NoteSummary,
 	type PaginatedNoteSummaries,
 	type UpdateNoteBody,
@@ -604,5 +606,138 @@ export const NotesService = {
 				version: sql`${notes.version} + 1`,
 			})
 			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+	},
+
+	getProjectContextNote: async (db: Db, userId: string, projectId: string): Promise<Note | null> => {
+		await assertProjectMember(db, userId, projectId)
+		const [row] = await db
+			.select(noteSelect)
+			.from(notes)
+			.where(
+				and(
+					eq(notes.projectId, projectId),
+					isNull(notes.deletedAt),
+					sql`${notes.pinnedAt} IS NOT NULL`,
+				),
+			)
+			.orderBy(desc(notes.pinnedAt), desc(notes.updatedAt), desc(notes.id))
+			.limit(1)
+		return row ? toNote(row) : null
+	},
+
+	listRevisions: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		limit = 30,
+	): Promise<ListNoteRevisionsResponse> => {
+		await requireMemberNote(db, userId, noteId)
+		const rows = await db
+			.select({
+				id: noteRevisions.id,
+				noteId: noteRevisions.noteId,
+				revisionNumber: noteRevisions.revisionNumber,
+				title: noteRevisions.title,
+				bodyPreview: sql<string>`left(${noteRevisions.bodyMarkdown}, ${NOTE_BODY_PREVIEW_LENGTH})`,
+				createdBy: noteRevisions.createdBy,
+				createdByLabel: noteRevisions.createdByLabel,
+				createdAt: noteRevisions.createdAt,
+			})
+			.from(noteRevisions)
+			.where(eq(noteRevisions.noteId, noteId))
+			.orderBy(desc(noteRevisions.revisionNumber))
+			.limit(Math.min(Math.max(limit, 1), 100))
+
+		return {
+			items: rows.map((row) => ({
+				id: row.id,
+				note_id: row.noteId,
+				revision_number: row.revisionNumber,
+				title: row.title,
+				body_preview: row.bodyPreview,
+				created_by: row.createdBy,
+				created_by_label: row.createdByLabel,
+				created_at: row.createdAt.toISOString(),
+			})),
+		}
+	},
+
+	getRevisionById: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		revisionId: string,
+	): Promise<NoteRevision> => {
+		await requireMemberNote(db, userId, noteId)
+		const [row] = await db
+			.select()
+			.from(noteRevisions)
+			.where(and(eq(noteRevisions.id, revisionId), eq(noteRevisions.noteId, noteId)))
+			.limit(1)
+		if (!row) throw new NoteNotFoundError('Note revision not found')
+		return {
+			id: row.id,
+			note_id: row.noteId,
+			revision_number: row.revisionNumber,
+			title: row.title,
+			body_markdown: row.bodyMarkdown,
+			created_by: row.createdBy,
+			created_by_label: row.createdByLabel,
+			created_at: row.createdAt.toISOString(),
+		}
+	},
+
+	restoreRevision: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		revisionId: string,
+		expectedVersion: number,
+		actor: ActorContext,
+	): Promise<Note> => {
+		const initial = await requireMemberNote(db, userId, noteId)
+		const now = new Date()
+		return db.transaction(async (transaction) => {
+			await assertProjectMember(transaction, userId, initial.projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+				allowedProjectIds: actor.allowedProjectIds,
+			})
+			const currentNote = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
+			if (currentNote.projectId !== initial.projectId) {
+				throw new ConflictError('Note was moved concurrently')
+			}
+			if (currentNote.version !== expectedVersion) {
+				throw new ConflictError('Version conflict')
+			}
+			const [revision] = await transaction
+				.select()
+				.from(noteRevisions)
+				.where(and(eq(noteRevisions.id, revisionId), eq(noteRevisions.noteId, noteId)))
+				.limit(1)
+			if (!revision) {
+				throw new NoteNotFoundError('Note revision not found')
+			}
+			await insertNoteRevision(transaction, currentNote, actor, now)
+			const [updated] = await transaction
+				.update(notes)
+				.set({
+					title: revision.title,
+					bodyMarkdown: revision.bodyMarkdown,
+					updatedAt: now,
+					version: sql`${notes.version} + 1`,
+				})
+				.where(
+					and(
+						eq(notes.id, noteId),
+						eq(notes.projectId, currentNote.projectId),
+						isNull(notes.deletedAt),
+						eq(notes.version, expectedVersion),
+					),
+				)
+				.returning(noteSelect)
+			if (!updated) throw new ConflictError('Version conflict')
+			return toNote(updated)
+		})
 	},
 }
