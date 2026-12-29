@@ -11,7 +11,7 @@ class PostNotesByNoteIdMoveRequest2 {
       throw ArgumentError('Unexpected JSON property.');
     }
     return PostNotesByNoteIdMoveRequest2(
-      expectedVersion: json["expected_version"] as int,
+      expectedVersion: _readJsonInteger(json["expected_version"]),
       targetProjectId: json["target_project_id"] as String,
     );
   }
@@ -26,4 +26,14 @@ class PostNotesByNoteIdMoveRequest2 {
     "expected_version": this.expectedVersion,
     "target_project_id": this.targetProjectId,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

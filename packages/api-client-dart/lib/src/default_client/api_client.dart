@@ -4,6 +4,10 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import 'models/delete_account_request.dart' as models show DeleteAccountRequest;
+import 'models/delete_account_response200.dart'
+    as models
+    show DeleteAccountResponse200;
 import 'models/delete_agent_keys_by_key_id_response200.dart'
     as models
     show DeleteAgentKeysByKeyIdResponse200;
@@ -29,6 +33,12 @@ import 'models/get_health_response200.dart' as models show GetHealthResponse200;
 import 'models/get_notes_by_note_id_response200.dart'
     as models
     show GetNotesByNoteIdResponse200;
+import 'models/get_notes_by_note_id_revisions_by_revision_id_response200.dart'
+    as models
+    show GetNotesByNoteIdRevisionsByRevisionIdResponse200;
+import 'models/get_notes_by_note_id_revisions_response200.dart'
+    as models
+    show GetNotesByNoteIdRevisionsResponse200;
 import 'models/get_notes_by_note_id_tasks_response200.dart'
     as models
     show GetNotesByNoteIdTasksResponse200;
@@ -57,6 +67,8 @@ import 'models/get_projects_include_archived.dart'
 import 'models/get_projects_response200.dart'
     as models
     show GetProjectsResponse200;
+import 'models/get_search_response200.dart' as models show GetSearchResponse200;
+import 'models/get_search_type.dart' as models show GetSearchType;
 import 'models/get_tasks_active_response200.dart'
     as models
     show GetTasksActiveResponse200;
@@ -66,6 +78,8 @@ import 'models/get_tasks_by_task_id_notes_response200.dart'
 import 'models/get_tasks_by_task_id_response200.dart'
     as models
     show GetTasksByTaskIdResponse200;
+import 'models/get_trash_response200.dart' as models show GetTrashResponse200;
+import 'models/get_trash_type.dart' as models show GetTrashType;
 import 'models/patch_notes_by_note_id_request.dart'
     as models
     show PatchNotesByNoteIdRequest;
@@ -101,6 +115,12 @@ import 'models/post_notes_by_note_id_move_request.dart'
 import 'models/post_notes_by_note_id_move_response200.dart'
     as models
     show PostNotesByNoteIdMoveResponse200;
+import 'models/post_notes_by_note_id_revisions_by_revision_id_restore_request.dart'
+    as models
+    show PostNotesByNoteIdRevisionsByRevisionIdRestoreRequest;
+import 'models/post_notes_by_note_id_revisions_by_revision_id_restore_response200.dart'
+    as models
+    show PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200;
 import 'models/post_projects_by_project_id_notes_request.dart'
     as models
     show PostProjectsByProjectIdNotesRequest;
@@ -138,6 +158,12 @@ import 'models/post_tasks_by_task_id_notes_request.dart'
 import 'models/post_tasks_by_task_id_notes_response201.dart'
     as models
     show PostTasksByTaskIdNotesResponse201;
+import 'models/post_trash_by_entity_type_by_entity_id_restore_entity_type.dart'
+    as models
+    show PostTrashByEntityTypeByEntityIdRestoreEntityType;
+import 'models/post_trash_by_entity_type_by_entity_id_restore_response200.dart'
+    as models
+    show PostTrashByEntityTypeByEntityIdRestoreResponse200;
 
 class ApiClient {
   ApiClient(this._transport);
@@ -162,6 +188,150 @@ class ApiClient {
       cancelToken: cancelToken,
     );
     return models.GetHealthResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<void> getAccountExport({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    await _transport.request<dynamic>(
+      "/account/export",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<models.DeleteAccountResponse200> deleteAccount({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required models.DeleteAccountRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/account",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.DeleteAccountResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.GetSearchResponse200> getSearch({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String q,
+    required models.GetSearchType type,
+    String? projectId,
+    required int limit,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/search",
+      options: _options,
+      queryParameters: <String, Object?>{
+        "q": q,
+        "type": type.toJson(),
+        if (projectId != null) "project_id": projectId,
+        "limit": limit,
+      },
+      cancelToken: cancelToken,
+    );
+    return models.GetSearchResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.GetTrashResponse200> getTrash({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required models.GetTrashType type,
+    required int limit,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/trash",
+      options: _options,
+      queryParameters: <String, Object?>{"type": type.toJson(), "limit": limit},
+      cancelToken: cancelToken,
+    );
+    return models.GetTrashResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.PostTrashByEntityTypeByEntityIdRestoreResponse200>
+  postTrashByEntityTypeByEntityIdRestore({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required models.PostTrashByEntityTypeByEntityIdRestoreEntityType entityType,
+    required String entityId,
+  }) async {
+    if (const {
+      '',
+      '.',
+      '..',
+    }.contains(Uri.encodeComponent((entityType.toJson()).toString()))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(entityId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/trash/" +
+          Uri.encodeComponent((entityType.toJson()).toString()) +
+          "/" +
+          Uri.encodeComponent(entityId) +
+          "/restore",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.PostTrashByEntityTypeByEntityIdRestoreResponse200.fromJson(
       response.data as Map<String, Object?>,
     );
   }
@@ -961,6 +1131,111 @@ class ApiClient {
       cancelToken: cancelToken,
     );
     return models.PostNotesByNoteIdMoveResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.GetNotesByNoteIdRevisionsResponse200>
+  getNotesByNoteIdRevisions({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String noteId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(noteId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/notes/" + Uri.encodeComponent(noteId) + "/revisions",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.GetNotesByNoteIdRevisionsResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.GetNotesByNoteIdRevisionsByRevisionIdResponse200>
+  getNotesByNoteIdRevisionsByRevisionId({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String noteId,
+    required String revisionId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(noteId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(revisionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/notes/" +
+          Uri.encodeComponent(noteId) +
+          "/revisions/" +
+          Uri.encodeComponent(revisionId),
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.GetNotesByNoteIdRevisionsByRevisionIdResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200>
+  postNotesByNoteIdRevisionsByRevisionIdRestore({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String noteId,
+    required String revisionId,
+    required models.PostNotesByNoteIdRevisionsByRevisionIdRestoreRequest body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(noteId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(revisionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/notes/" +
+          Uri.encodeComponent(noteId) +
+          "/revisions/" +
+          Uri.encodeComponent(revisionId) +
+          "/restore",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models
+        .PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200.fromJson(
       response.data as Map<String, Object?>,
     );
   }

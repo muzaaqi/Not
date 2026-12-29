@@ -16,7 +16,7 @@ class DeleteProjectsByProjectIdResponse200 {
     return DeleteProjectsByProjectIdResponse200(
       id: json["id"] as String,
       deletedAt: DateTime.parse(json["deleted_at"] as String).toUtc(),
-      version: json["version"] as int,
+      version: _readJsonInteger(json["version"]),
     );
   }
 
@@ -33,4 +33,14 @@ class DeleteProjectsByProjectIdResponse200 {
     "deleted_at": this.deletedAt.toUtc().toIso8601String(),
     "version": this.version,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

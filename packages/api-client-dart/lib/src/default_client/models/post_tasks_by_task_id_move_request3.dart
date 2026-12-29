@@ -15,12 +15,14 @@ class PostTasksByTaskIdMoveRequest3 {
       throw ArgumentError('Unexpected JSON property.');
     }
     return PostTasksByTaskIdMoveRequest3(
-      expectedVersion: json["expected_version"] as int,
+      expectedVersion: _readJsonInteger(json["expected_version"]),
       targetProjectId: json["target_project_id"] as String,
       status: json.containsKey("status")
           ? PostTasksByTaskIdMoveRequest3Status.fromJson(json["status"])
           : null,
-      position: json.containsKey("position") ? json["position"] as int : null,
+      position: json.containsKey("position")
+          ? _readJsonInteger(json["position"])
+          : null,
     );
   }
 
@@ -45,4 +47,14 @@ class PostTasksByTaskIdMoveRequest3 {
     if (this.status != null) "status": this.status?.toJson(),
     if (this.position != null) "position": this.position,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

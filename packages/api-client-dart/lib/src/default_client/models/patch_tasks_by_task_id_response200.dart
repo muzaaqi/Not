@@ -36,14 +36,14 @@ class PatchTasksByTaskIdResponse200 {
       title: json["title"] as String,
       status: PatchTasksByTaskIdResponse200Status.fromJson(json["status"]),
       description: json["description"] as String,
-      position: json["position"] as int,
+      position: _readJsonInteger(json["position"]),
       createdBy: PatchTasksByTaskIdResponse200CreatedBy.fromJson(
         json["created_by"],
       ),
       createdByLabel: json["created_by_label"] as String?,
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
       updatedAt: DateTime.parse(json["updated_at"] as String).toUtc(),
-      version: json["version"] as int,
+      version: _readJsonInteger(json["version"]),
     );
   }
 
@@ -100,4 +100,14 @@ class PatchTasksByTaskIdResponse200 {
     "updated_at": this.updatedAt.toUtc().toIso8601String(),
     "version": this.version,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

@@ -16,7 +16,7 @@ class PatchTasksByTaskIdRequest {
       throw ArgumentError('Unexpected JSON property.');
     }
     return PatchTasksByTaskIdRequest(
-      expectedVersion: json["expected_version"] as int,
+      expectedVersion: _readJsonInteger(json["expected_version"]),
       title: json.containsKey("title") ? json["title"] as String : null,
       description: json.containsKey("description")
           ? json["description"] as String
@@ -24,7 +24,9 @@ class PatchTasksByTaskIdRequest {
       status: json.containsKey("status")
           ? PatchTasksByTaskIdRequestStatus.fromJson(json["status"])
           : null,
-      position: json.containsKey("position") ? json["position"] as int : null,
+      position: json.containsKey("position")
+          ? _readJsonInteger(json["position"])
+          : null,
     );
   }
 
@@ -53,4 +55,14 @@ class PatchTasksByTaskIdRequest {
     if (this.status != null) "status": this.status?.toJson(),
     if (this.position != null) "position": this.position,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }
