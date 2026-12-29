@@ -416,7 +416,7 @@ class SettingsScreen extends ConsumerWidget {
                 NotButton(
                   label: AppStrings.signOut,
                   icon: LucideIcons.logOut,
-                  variant: NotButtonVariant.destructive,
+                  variant: NotButtonVariant.outline,
                   expand: true,
                   onPressed: () => _confirmSignOut(context, ref),
                 ),
