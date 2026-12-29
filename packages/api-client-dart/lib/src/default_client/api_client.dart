@@ -19,6 +19,9 @@ import 'models/delete_projects_by_project_id_response200.dart'
 import 'models/delete_tasks_by_task_id_response200.dart'
     as models
     show DeleteTasksByTaskIdResponse200;
+import 'models/get_agent_activity_response200.dart'
+    as models
+    show GetAgentActivityResponse200;
 import 'models/get_agent_keys_response200.dart'
     as models
     show GetAgentKeysResponse200;
@@ -81,6 +84,9 @@ import 'models/patch_tasks_by_task_id_request.dart'
 import 'models/patch_tasks_by_task_id_response200.dart'
     as models
     show PatchTasksByTaskIdResponse200;
+import 'models/post_agent_activity_by_activity_id_revert_response200.dart'
+    as models
+    show PostAgentActivityByActivityIdRevertResponse200;
 import 'models/post_agent_keys_request.dart'
     as models
     show PostAgentKeysRequest;
@@ -234,6 +240,63 @@ class ApiClient {
       cancelToken: cancelToken,
     );
     return models.DeleteAgentKeysByKeyIdResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.GetAgentActivityResponse200> getAgentActivity({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    String? projectId,
+    int? limit,
+    String? cursor,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/agent-activity",
+      options: _options,
+      queryParameters: <String, Object?>{
+        if (projectId != null) "project_id": projectId,
+        if (limit != null) "limit": limit,
+        if (cursor != null) "cursor": cursor,
+      },
+      cancelToken: cancelToken,
+    );
+    return models.GetAgentActivityResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.PostAgentActivityByActivityIdRevertResponse200>
+  postAgentActivityByActivityIdRevert({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String activityId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(activityId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/agent-activity/" + Uri.encodeComponent(activityId) + "/revert",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.PostAgentActivityByActivityIdRevertResponse200.fromJson(
       response.data as Map<String, Object?>,
     );
   }
