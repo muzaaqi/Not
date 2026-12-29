@@ -72,7 +72,7 @@ void main() {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(AppStrings.selectTasks));
+    await tester.tap(find.bySemanticsLabel(AppStrings.selectTasks));
     await tester.pumpAndSettle();
 
     expect(find.text('1 ${AppStrings.selectedSuffix}'), findsOneWidget);
@@ -104,7 +104,7 @@ void main() {
     await tester.pumpWidget(wrap(overrideProject: archived));
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.selectTasks), findsNothing);
+    expect(find.bySemanticsLabel(AppStrings.selectTasks), findsNothing);
     await tester.tap(find.text('${AppStrings.statusDone} (1)'));
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.archiveAllDone), findsNothing);

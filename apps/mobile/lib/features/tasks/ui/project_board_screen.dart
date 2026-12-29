@@ -584,6 +584,31 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (!isReadOnly && _section == ProjectSection.board)
+            NotButton(
+              variant: NotButtonVariant.icon,
+              icon: _isSelectionMode ? LucideIcons.x : LucideIcons.squareCheck,
+              semanticLabel: _isSelectionMode
+                  ? AppStrings.cancel
+                  : AppStrings.selectTasks,
+              onPressed: () {
+                if (_isSelectionMode) {
+                  _clearSelection();
+                  return;
+                }
+                final allTasks = tasksAsync.value ?? const <Task>[];
+                final firstVisible = allTasks
+                    .where(
+                      (task) =>
+                          task.parentId == null &&
+                          task.status == _selectedStatus,
+                    )
+                    .firstOrNull;
+                if (firstVisible != null) {
+                  _enterSelection(firstVisible.id);
+                }
+              },
+            ),
           NotButton(
             variant: NotButtonVariant.icon,
             icon: LucideIcons.ellipsisVertical,
@@ -903,30 +928,6 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                                           _archiveAllDone(doneTasks),
                                     ),
                                 ],
-                              ),
-                            ),
-                          if (!isReadOnly &&
-                              !_isSelectionMode &&
-                              activeColumn.isNotEmpty &&
-                              !(_selectedStatus == TaskStatus.done &&
-                                  _doneCollapsed))
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                NotSpacing.lg,
-                                0,
-                                NotSpacing.lg,
-                                NotSpacing.xs,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: NotButton(
-                                  size: NotButtonSize.sm,
-                                  variant: NotButtonVariant.ghost,
-                                  icon: LucideIcons.squareCheck,
-                                  label: AppStrings.selectTasks,
-                                  onPressed: () =>
-                                      _enterSelection(activeColumn.first.id),
-                                ),
                               ),
                             ),
                           Expanded(
