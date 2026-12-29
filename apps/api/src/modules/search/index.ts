@@ -1,14 +1,25 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
 import {
+	type ActorContext,
 	type AuthProviderOptions,
 	assertActorPermissions,
 	PERMISSIONS,
+	type PermissionRequirement,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
 import { ForbiddenError } from '../../utils/errors'
 import { ErrorResponseSchema, SearchQuerySchema, SearchResponseSchema } from './model'
 import { SearchService } from './service'
+
+function canActorAccess(actor: ActorContext, requirements: PermissionRequirement[]): boolean {
+	try {
+		assertActorPermissions(actor, requirements)
+		return true
+	} catch {
+		return false
+	}
+}
 
 export const searchModule = (acquireDb: DbProvider, authOptions: AuthProviderOptions = {}) =>
 	new Elysia({ prefix: '/search' }).get(
@@ -30,33 +41,24 @@ export const searchModule = (acquireDb: DbProvider, authOptions: AuthProviderOpt
 				request.headers,
 				authOptions,
 				(db, actor) => {
-					let canReadTasks = true
-					let canReadNotes = true
-					if (actor.kind === 'agent') {
-						try {
-							assertActorPermissions(actor, PERMISSIONS.tasksRead)
-						} catch {
-							canReadTasks = false
-						}
-						try {
-							assertActorPermissions(actor, PERMISSIONS.notesRead)
-						} catch {
-							canReadNotes = false
-						}
-						if (query.type === 'tasks' && !canReadTasks) {
-							throw new ForbiddenError()
-						}
-						if (query.type === 'notes' && !canReadNotes) {
-							throw new ForbiddenError()
-						}
-						if (!canReadTasks && !canReadNotes) {
-							throw new ForbiddenError()
-						}
+					const canReadTasks = actor.kind !== 'agent' || canActorAccess(actor, PERMISSIONS.tasksRead)
+					const canReadNotes = actor.kind !== 'agent' || canActorAccess(actor, PERMISSIONS.notesRead)
+					const canReadProjects = actor.kind !== 'agent' || canActorAccess(actor, PERMISSIONS.projectsRead)
+
+					if (query.type === 'tasks' && !canReadTasks) {
+						throw new ForbiddenError()
+					}
+					if (query.type === 'notes' && !canReadNotes) {
+						throw new ForbiddenError()
+					}
+					if (!canReadTasks && !canReadNotes) {
+						throw new ForbiddenError()
 					}
 					return SearchService.search(db, actor.userId, query, {
 						allowedProjectIds: actor.allowedProjectIds,
 						includeTasks: canReadTasks,
 						includeNotes: canReadNotes,
+						includeProjectMetadata: canReadProjects,
 					})
 				},
 				{ requireAnyPermission: true },

@@ -1141,6 +1141,8 @@ class ApiClient {
     CancelToken? cancelToken,
     Options? options,
     required String noteId,
+    int? limit,
+    String? cursor,
   }) async {
     if (const {'', '.', '..'}.contains(Uri.encodeComponent(noteId))) {
       throw ArgumentError('Invalid path segment.');
@@ -1155,6 +1157,10 @@ class ApiClient {
     final response = await _transport.request<dynamic>(
       "/notes/" + Uri.encodeComponent(noteId) + "/revisions",
       options: _options,
+      queryParameters: <String, Object?>{
+        if (limit != null) "limit": limit,
+        if (cursor != null) "cursor": cursor,
+      },
       cancelToken: cancelToken,
     );
     return models.GetNotesByNoteIdRevisionsResponse200.fromJson(

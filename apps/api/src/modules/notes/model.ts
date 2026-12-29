@@ -110,9 +110,11 @@ export const NoteRevisionSchema = z.object({
 	created_at: z.iso.datetime(),
 })
 
-export const ListNoteRevisionsResponseSchema = z.object({
-	items: z.array(NoteRevisionSummarySchema),
-})
+export const ListNoteRevisionsQuerySchema = PaginationQuerySchema
+
+export const PaginatedNoteRevisionsSchema = paginatedResponseSchema(NoteRevisionSummarySchema)
+
+export const ListNoteRevisionsResponseSchema = PaginatedNoteRevisionsSchema
 
 export const NoteRevisionParamsSchema = z.object({
 	noteId: z.uuid(),
@@ -136,5 +138,7 @@ export type DeleteNoteQuery = z.infer<typeof DeleteNoteQuerySchema>
 export type DeletedNote = z.infer<typeof DeletedNoteSchema>
 export type NoteRevisionSummary = z.infer<typeof NoteRevisionSummarySchema>
 export type NoteRevision = z.infer<typeof NoteRevisionSchema>
+export type ListNoteRevisionsQuery = z.infer<typeof ListNoteRevisionsQuerySchema>
 export type ListNoteRevisionsResponse = z.infer<typeof ListNoteRevisionsResponseSchema>
+export type PaginatedNoteRevisions = z.infer<typeof PaginatedNoteRevisionsSchema>
 export type RestoreNoteRevisionBody = z.infer<typeof RestoreNoteRevisionBodySchema>

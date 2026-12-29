@@ -12,9 +12,9 @@ class _MockTrashRepository extends Mock implements TrashRepository {}
 
 void main() {
   testWidgets('lists deleted items and restores on tap', (tester) async {
-    final repo = _MockTrashRepository();
+    final repository = _MockTrashRepository();
     var restored = false;
-    when(() => repo.list()).thenAnswer(
+    when(() => repository.list()).thenAnswer(
       (_) async => restored
           ? const []
           : [
@@ -29,13 +29,13 @@ void main() {
               ),
             ],
     );
-    when(() => repo.restore(TrashEntityType.note, 'note-1'))
+    when(() => repository.restore(TrashEntityType.note, 'note-1'))
         .thenAnswer((_) async {
           restored = true;
         });
 
     final container = ProviderContainer(
-      overrides: [trashRepositoryProvider.overrideWithValue(repo)],
+      overrides: [trashRepositoryProvider.overrideWithValue(repository)],
     );
     addTearDown(container.dispose);
 
@@ -50,8 +50,14 @@ void main() {
     expect(find.text('Archived draft'), findsOneWidget);
     await tester.tap(find.text(AppStrings.trashRestore));
     await tester.pumpAndSettle();
+    final dialogRestore = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(AppStrings.trashRestore),
+    );
+    await tester.tap(dialogRestore);
+    await tester.pumpAndSettle();
 
-    verify(() => repo.restore(TrashEntityType.note, 'note-1')).called(1);
+    verify(() => repository.restore(TrashEntityType.note, 'note-1')).called(1);
     expect(find.text(AppStrings.emptyTrashTitle), findsOneWidget);
   });
 }

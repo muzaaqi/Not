@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -179,6 +181,19 @@ class AuthRepository {
     await tokenStorage.clearToken();
     await tokenStorage.clearCachedUserJson();
     await database.clearAllUserData();
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final entries = directory.listSync();
+      for (final entry in entries) {
+        if (entry is File &&
+            entry.uri.pathSegments.last.startsWith('not-export-') &&
+            entry.uri.pathSegments.last.endsWith('.zip')) {
+          await entry.delete();
+        }
+      }
+    } on Object {
+      return;
+    }
   }
 
   Future<void> _persistCachedUser(AuthUser user) {

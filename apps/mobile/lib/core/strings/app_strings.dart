@@ -314,6 +314,11 @@ abstract final class AppStrings {
   static const String settingsDataSection = 'Data and privacy';
   static const String exportDataTitle = 'Export data (.zip)';
   static const String exportDataSuccess = 'Export saved';
+  static const String exportEmptyArchiveError =
+      'Export returned an empty archive.';
+  static const String trashRestoreConfirmTitle = 'Restore item?';
+  static const String trashRestoreConfirmBody =
+      'This item will move back to its project.';
   static const String deleteAccountTitle = 'Delete account';
   static const String deleteAccountConfirmTitle = 'Delete account permanently?';
   static const String deleteAccountConfirmBody =
@@ -591,6 +596,9 @@ abstract final class AppStrings {
     settingsDataSection,
     exportDataTitle,
     exportDataSuccess,
+    exportEmptyArchiveError,
+    trashRestoreConfirmTitle,
+    trashRestoreConfirmBody,
     deleteAccountTitle,
     deleteAccountConfirmTitle,
     deleteAccountConfirmBody,

@@ -3,7 +3,7 @@ import { createApp } from '../../src/app'
 import type { Db, DbProvider } from '../../src/db/client'
 import type { ActorContext } from '../../src/middleware/auth'
 import { ListTrashQuerySchema, TrashParamsSchema } from '../../src/modules/trash/model'
-import { TrashService } from '../../src/modules/trash/service'
+import { sortTrashItems, TrashService } from '../../src/modules/trash/service'
 
 const dummyAuthConfig = {
 	secret: 'test-secret-value-at-least-32-chars',
@@ -78,8 +78,35 @@ describe('Trash HTTP route authorization and validation', () => {
 		expect(invalidIdResponse.status).toBe(422)
 	})
 
-	it('exposes list and restore on TrashService', () => {
+	it('exposes list and restore on TrashService and sorts with deleted_at DESC then id DESC', () => {
 		expect(typeof TrashService.list).toBe('function')
 		expect(typeof TrashService.restore).toBe('function')
+		const sorted = sortTrashItems(
+			[
+				{
+					entity_type: 'task',
+					id: '11111111-1111-4111-8111-111111111111',
+					project_id: entityId,
+					project_name: 'General',
+					title: 'A',
+					deleted_at: '2026-12-29T10:00:00.000Z',
+					version: 1,
+				},
+				{
+					entity_type: 'note',
+					id: '22222222-2222-4222-8222-222222222222',
+					project_id: entityId,
+					project_name: 'General',
+					title: 'B',
+					deleted_at: '2026-12-29T10:00:00.000Z',
+					version: 1,
+				},
+			],
+			10,
+		)
+		expect(sorted.map((item) => item.id)).toEqual([
+			'22222222-2222-4222-8222-222222222222',
+			'11111111-1111-4111-8111-111111111111',
+		])
 	})
 })

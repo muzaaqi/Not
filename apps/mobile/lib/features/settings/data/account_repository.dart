@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/strings/app_strings.dart';
 
 class AccountRepository {
   AccountRepository({required this.dio});
@@ -17,7 +18,7 @@ class AccountRepository {
       );
       final bytes = response.data;
       if (bytes == null || bytes.isEmpty) {
-        throw const UnknownApiError('Export returned an empty archive.');
+        throw const UnknownApiError(AppStrings.exportEmptyArchiveError);
       }
       return Uint8List.fromList(bytes);
     } on DioException catch (error) {

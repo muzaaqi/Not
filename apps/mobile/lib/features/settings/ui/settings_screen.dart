@@ -155,8 +155,11 @@ class SettingsScreen extends ConsumerWidget {
       await ref
           .read(accountRepositoryProvider)
           .deleteAccount(AppStrings.deleteAccountConfirmPhrase);
-      await ref.read(appDatabaseProvider).clearAllUserData();
-      await ref.read(authControllerProvider.notifier).signOut();
+      try {
+        await ref.read(appDatabaseProvider).clearAllUserData();
+      } finally {
+        await ref.read(authControllerProvider.notifier).signOut();
+      }
     } on ApiError catch (error) {
       if (messenger != null && messenger.mounted) {
         messenger

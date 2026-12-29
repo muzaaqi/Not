@@ -16,6 +16,29 @@ export class TrashItemNotFoundError extends HttpError {
 	}
 }
 
+export function sortTrashItems(items: TrashItem[], limit: number): TrashItem[] {
+	return [...items]
+		.sort((left, right) => {
+			const timeDiff = right.deleted_at.localeCompare(left.deleted_at)
+			if (timeDiff !== 0) return timeDiff
+			return right.id.localeCompare(left.id)
+		})
+		.slice(0, limit)
+}
+
+function assertRestorableParentProject(
+	entityLabel: 'task' | 'note',
+	projectDeletedAt: Date | null,
+	projectArchivedAt: Date | null,
+): void {
+	if (projectDeletedAt !== null) {
+		throw new ConflictError(`Restore the parent project before restoring this ${entityLabel}`)
+	}
+	if (projectArchivedAt !== null) {
+		throw new ConflictError(`Unarchive the project before restoring this ${entityLabel}`)
+	}
+}
+
 export const TrashService = {
 	list: async (db: Db, userId: string, query: ListTrashQuery): Promise<ListTrashResponse> => {
 		const items: TrashItem[] = []
@@ -124,8 +147,7 @@ export const TrashService = {
 			}
 		}
 
-		items.sort((left, right) => right.deleted_at.localeCompare(left.deleted_at))
-		return { items: items.slice(0, query.limit) }
+		return { items: sortTrashItems(items, query.limit) }
 	},
 
 	restore: async (
@@ -200,17 +222,19 @@ export const TrashService = {
 					.from(tasks)
 					.innerJoin(projectMembers, eq(projectMembers.projectId, tasks.projectId))
 					.innerJoin(projects, eq(projects.id, tasks.projectId))
-					.where(and(eq(tasks.id, entityId), eq(projectMembers.userId, userId), isNotNull(tasks.deletedAt)))
+					.where(
+						and(
+							eq(tasks.id, entityId),
+							eq(projectMembers.userId, userId),
+							isNull(projectMembers.deletedAt),
+							isNotNull(tasks.deletedAt),
+						),
+					)
 					.limit(1)
-					.for('update', { of: tasks })
+					.for('update', { of: [tasks, projects, projectMembers] })
 
 				if (!existing) throw new TrashItemNotFoundError()
-				if (existing.projectDeletedAt !== null) {
-					throw new ConflictError('Restore the parent project before restoring this task')
-				}
-				if (existing.projectArchivedAt !== null) {
-					throw new ConflictError('Unarchive the project before restoring this task')
-				}
+				assertRestorableParentProject('task', existing.projectDeletedAt, existing.projectArchivedAt)
 				if (existing.parentId !== null) {
 					const [parentTask] = await transaction
 						.select({ id: tasks.id, deletedAt: tasks.deletedAt })
@@ -241,17 +265,19 @@ export const TrashService = {
 				.from(notes)
 				.innerJoin(projectMembers, eq(projectMembers.projectId, notes.projectId))
 				.innerJoin(projects, eq(projects.id, notes.projectId))
-				.where(and(eq(notes.id, entityId), eq(projectMembers.userId, userId), isNotNull(notes.deletedAt)))
+				.where(
+					and(
+						eq(notes.id, entityId),
+						eq(projectMembers.userId, userId),
+						isNull(projectMembers.deletedAt),
+						isNotNull(notes.deletedAt),
+					),
+				)
 				.limit(1)
-				.for('update', { of: notes })
+				.for('update', { of: [notes, projects, projectMembers] })
 
 			if (!existing) throw new TrashItemNotFoundError()
-			if (existing.projectDeletedAt !== null) {
-				throw new ConflictError('Restore the parent project before restoring this note')
-			}
-			if (existing.projectArchivedAt !== null) {
-				throw new ConflictError('Unarchive the project before restoring this note')
-			}
+			assertRestorableParentProject('note', existing.projectDeletedAt, existing.projectArchivedAt)
 
 			const [restored] = await transaction
 				.update(notes)

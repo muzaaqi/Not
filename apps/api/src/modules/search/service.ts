@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
+import type { PgColumn } from 'drizzle-orm/pg-core'
 import type { Db } from '../../db/client'
 import { notes, projectMembers, projects, tasks } from '../../db/schema'
 import { NOTE_BODY_PREVIEW_LENGTH } from '../notes/model'
@@ -30,6 +31,46 @@ export function mergeAndSortSearchResults(
 		.slice(0, limit)
 }
 
+function buildSearchConditions(params: {
+	userId: string
+	query: SearchQuery
+	escapedPattern: string
+	projectIdColumn: PgColumn
+	deletedAtColumn: PgColumn
+	titleColumn: PgColumn
+	bodyColumn: PgColumn
+	allowedProjectIds?: string[] | null
+}): SQL[] {
+	const conditions: SQL[] = [
+		eq(projectMembers.userId, params.userId),
+		isNull(params.deletedAtColumn),
+		isNull(projectMembers.deletedAt),
+		isNull(projects.deletedAt),
+	]
+	if (params.query.project_id !== undefined) {
+		conditions.push(eq(params.projectIdColumn, params.query.project_id))
+	} else {
+		conditions.push(isNull(projects.archivedAt))
+	}
+	const scopeCondition = buildAllowedProjectIdsCondition(params.projectIdColumn, params.allowedProjectIds)
+	if (scopeCondition) {
+		conditions.push(scopeCondition)
+	}
+	const predicates: SQL[] = [
+		sql`${params.titleColumn} ILIKE ${params.escapedPattern} ESCAPE '\\'`,
+		sql`${params.bodyColumn} ILIKE ${params.escapedPattern} ESCAPE '\\'`,
+	]
+	if (params.query.q.length >= 3) {
+		predicates.push(sql`${params.titleColumn} % ${params.query.q}`)
+		predicates.push(sql`${params.bodyColumn} % ${params.query.q}`)
+	}
+	const matchCondition = or(...predicates)
+	if (matchCondition) {
+		conditions.push(matchCondition)
+	}
+	return conditions
+}
+
 export const SearchService = {
 	search: async (
 		db: Db,
@@ -39,10 +80,12 @@ export const SearchService = {
 			allowedProjectIds?: string[] | null
 			includeTasks?: boolean
 			includeNotes?: boolean
+			includeProjectMetadata?: boolean
 		} = {},
 	): Promise<SearchResponse> => {
 		const includeTasks = (options.includeTasks ?? true) && (query.type === 'all' || query.type === 'tasks')
 		const includeNotes = (options.includeNotes ?? true) && (query.type === 'all' || query.type === 'notes')
+		const includeProjectMetadata = options.includeProjectMetadata ?? true
 
 		if (query.project_id !== undefined) {
 			await assertProjectMember(db, userId, query.project_id, {
@@ -55,31 +98,16 @@ export const SearchService = {
 		const noteItems: NoteSearchResult[] = []
 
 		if (includeTasks) {
-			const conditions: SQL[] = [
-				eq(projectMembers.userId, userId),
-				isNull(tasks.deletedAt),
-				isNull(projectMembers.deletedAt),
-				isNull(projects.deletedAt),
-			]
-			if (query.project_id !== undefined) {
-				conditions.push(eq(tasks.projectId, query.project_id))
-			} else {
-				conditions.push(isNull(projects.archivedAt))
-			}
-			const scopeCondition = buildAllowedProjectIdsCondition(tasks.projectId, options.allowedProjectIds)
-			if (scopeCondition) {
-				conditions.push(scopeCondition)
-			}
-			const matchCondition = or(
-				sql`${tasks.title} ILIKE ${escapedPattern} ESCAPE '\\'`,
-				sql`${tasks.description} ILIKE ${escapedPattern} ESCAPE '\\'`,
-				sql`similarity(${tasks.title}, ${query.q}) >= 0.2`,
-				sql`similarity(${tasks.description}, ${query.q}) >= 0.2`,
-			)
-			if (matchCondition) {
-				conditions.push(matchCondition)
-			}
-
+			const conditions = buildSearchConditions({
+				userId,
+				query,
+				escapedPattern,
+				projectIdColumn: tasks.projectId,
+				deletedAtColumn: tasks.deletedAt,
+				titleColumn: tasks.title,
+				bodyColumn: tasks.description,
+				allowedProjectIds: options.allowedProjectIds,
+			})
 			const rankExpression = sql<number>`greatest(similarity(${tasks.title}, ${query.q}) * 1.5, similarity(${tasks.description}, ${query.q}), CASE WHEN ${tasks.title} ILIKE ${escapedPattern} ESCAPE '\\' THEN 0.9 ELSE 0.4 END)::float8`
 			const rows = await db
 				.select({
@@ -105,8 +133,8 @@ export const SearchService = {
 					entity_type: 'task',
 					id: row.id,
 					project_id: row.projectId,
-					project_name: row.projectName,
-					project_icon: row.projectIcon,
+					project_name: includeProjectMetadata ? row.projectName : '',
+					project_icon: includeProjectMetadata ? row.projectIcon : null,
 					title: row.title,
 					description_preview: row.descriptionPreview,
 					status: row.status,
@@ -117,31 +145,16 @@ export const SearchService = {
 		}
 
 		if (includeNotes) {
-			const conditions: SQL[] = [
-				eq(projectMembers.userId, userId),
-				isNull(notes.deletedAt),
-				isNull(projectMembers.deletedAt),
-				isNull(projects.deletedAt),
-			]
-			if (query.project_id !== undefined) {
-				conditions.push(eq(notes.projectId, query.project_id))
-			} else {
-				conditions.push(isNull(projects.archivedAt))
-			}
-			const scopeCondition = buildAllowedProjectIdsCondition(notes.projectId, options.allowedProjectIds)
-			if (scopeCondition) {
-				conditions.push(scopeCondition)
-			}
-			const matchCondition = or(
-				sql`${notes.title} ILIKE ${escapedPattern} ESCAPE '\\'`,
-				sql`${notes.bodyMarkdown} ILIKE ${escapedPattern} ESCAPE '\\'`,
-				sql`similarity(${notes.title}, ${query.q}) >= 0.2`,
-				sql`similarity(${notes.bodyMarkdown}, ${query.q}) >= 0.2`,
-			)
-			if (matchCondition) {
-				conditions.push(matchCondition)
-			}
-
+			const conditions = buildSearchConditions({
+				userId,
+				query,
+				escapedPattern,
+				projectIdColumn: notes.projectId,
+				deletedAtColumn: notes.deletedAt,
+				titleColumn: notes.title,
+				bodyColumn: notes.bodyMarkdown,
+				allowedProjectIds: options.allowedProjectIds,
+			})
 			const rankExpression = sql<number>`greatest(similarity(${notes.title}, ${query.q}) * 1.5, similarity(${notes.bodyMarkdown}, ${query.q}), CASE WHEN ${notes.title} ILIKE ${escapedPattern} ESCAPE '\\' THEN 0.9 ELSE 0.4 END)::float8`
 			const rows = await db
 				.select({
@@ -167,8 +180,8 @@ export const SearchService = {
 					entity_type: 'note',
 					id: row.id,
 					project_id: row.projectId,
-					project_name: row.projectName,
-					project_icon: row.projectIcon,
+					project_name: includeProjectMetadata ? row.projectName : '',
+					project_icon: includeProjectMetadata ? row.projectIcon : null,
 					title: row.title,
 					body_preview: row.bodyPreview,
 					pinned_at: row.pinnedAt ? row.pinnedAt.toISOString() : null,

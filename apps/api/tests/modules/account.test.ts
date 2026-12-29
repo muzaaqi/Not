@@ -3,7 +3,11 @@ import { createApp } from '../../src/app'
 import type { Db, DbProvider } from '../../src/db/client'
 import type { ActorContext } from '../../src/middleware/auth'
 import { DeleteAccountBodySchema } from '../../src/modules/account/model'
-import { AccountService, enforceAccountRateLimit } from '../../src/modules/account/service'
+import {
+	AccountService,
+	buildAccountRateLimitKeys,
+	enforceAccountRateLimit,
+} from '../../src/modules/account/service'
 import { TooManyRequestsError } from '../../src/utils/errors'
 
 const dummyAuthConfig = {
@@ -115,7 +119,12 @@ describe('account HTTP routes authorization and validation', () => {
 		expect(response.status).toBe(422)
 	})
 
-	it('exposes exportZip and deleteAccount on AccountService', () => {
+	it('builds exact rate_limits deletion keys without wildcards', () => {
+		expect(buildAccountRateLimitKeys('user-1')).toEqual([
+			'account:export:user-1',
+			'account:delete:user-1',
+			'agent-keys:create:user-1',
+		])
 		expect(typeof AccountService.exportZip).toBe('function')
 		expect(typeof AccountService.deleteAccount).toBe('function')
 	})

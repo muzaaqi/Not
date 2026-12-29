@@ -13,6 +13,7 @@ import {
 	DeleteNoteQuerySchema,
 	ErrorResponseSchema,
 	ListGlobalNotesQuerySchema,
+	ListNoteRevisionsQuerySchema,
 	ListNoteRevisionsResponseSchema,
 	ListProjectNotesQuerySchema,
 	MoveNoteBodySchema,
@@ -241,6 +242,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 			'/notes/:noteId/revisions',
 			{
 				params: NoteParamsSchema,
+				query: ListNoteRevisionsQuerySchema,
 				response: {
 					200: ListNoteRevisionsResponseSchema,
 					401: ErrorResponseSchema,
@@ -250,7 +252,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					429: ErrorResponseSchema,
 				},
 			},
-			({ params, request }) =>
+			({ params, query, request }) =>
 				withAuthenticatedDb(
 					acquireDb,
 					request.headers,
@@ -258,7 +260,10 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
 						assertActorProjectScope(actor, note.projectId)
-						return NotesService.listRevisions(db, actor.userId, params.noteId)
+						return NotesService.listRevisions(db, actor.userId, params.noteId, {
+							cursor: query.cursor,
+							limit: query.limit,
+						})
 					},
 					{ permissions: PERMISSIONS.notesRead },
 				),

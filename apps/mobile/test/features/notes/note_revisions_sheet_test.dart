@@ -14,8 +14,8 @@ void main() {
   testWidgets('lists note revisions and restores selected version', (
     tester,
   ) async {
-    final repo = _MockNoteRevisionsRepository();
-    when(() => repo.list('note-1')).thenAnswer(
+    final repository = _MockNoteRevisionsRepository();
+    when(() => repository.list('note-1')).thenAnswer(
       (_) async => [
         NoteRevisionSummary(
           id: 'rev-1',
@@ -30,7 +30,7 @@ void main() {
       ],
     );
     when(
-      () => repo.restore(
+      () => repository.restore(
         noteId: 'note-1',
         revisionId: 'rev-1',
         expectedVersion: 5,
@@ -38,7 +38,9 @@ void main() {
     ).thenAnswer((_) async {});
 
     final container = ProviderContainer(
-      overrides: [noteRevisionsRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        noteRevisionsRepositoryProvider.overrideWithValue(repository),
+      ],
     );
     addTearDown(container.dispose);
 
@@ -71,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(
-      () => repo.restore(
+      () => repository.restore(
         noteId: 'note-1',
         revisionId: 'rev-1',
         expectedVersion: 5,

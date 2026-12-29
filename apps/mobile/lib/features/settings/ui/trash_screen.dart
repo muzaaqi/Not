@@ -22,6 +22,31 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
 
   Future<void> _restoreItem(TrashItem item) async {
     if (_restoringIds.contains(item.id)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NotRadius.xl4),
+          ),
+          title: const Text(AppStrings.trashRestoreConfirmTitle),
+          content: const Text(AppStrings.trashRestoreConfirmBody),
+          actions: [
+            NotButton(
+              label: AppStrings.cancel,
+              variant: NotButtonVariant.outline,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+            ),
+            NotButton(
+              label: AppStrings.trashRestore,
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _restoringIds.add(item.id));
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {

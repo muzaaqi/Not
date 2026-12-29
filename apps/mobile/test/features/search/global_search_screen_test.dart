@@ -13,8 +13,8 @@ void main() {
   testWidgets(
     'shows empty prompt initially and displays search hits after typing',
     (tester) async {
-      final repo = _MockSearchRepository();
-      when(() => repo.search(query: 'roadmap')).thenAnswer(
+      final repository = _MockSearchRepository();
+      when(() => repository.search(query: 'roadmap')).thenAnswer(
         (_) async => [
           SearchResultItem(
             entityType: SearchEntityType.task,
@@ -29,7 +29,7 @@ void main() {
       );
 
       final container = ProviderContainer(
-        overrides: [searchRepositoryProvider.overrideWithValue(repo)],
+        overrides: [searchRepositoryProvider.overrideWithValue(repository)],
       );
       addTearDown(container.dispose);
 

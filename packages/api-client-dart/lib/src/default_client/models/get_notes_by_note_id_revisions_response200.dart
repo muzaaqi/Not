@@ -3,13 +3,19 @@
 import 'get_notes_by_note_id_revisions_response200_items_item.dart';
 
 class GetNotesByNoteIdRevisionsResponse200 {
-  const GetNotesByNoteIdRevisionsResponse200({required this.items});
+  const GetNotesByNoteIdRevisionsResponse200({
+    required this.items,
+    required this.nextCursor,
+  });
 
   factory GetNotesByNoteIdRevisionsResponse200.fromJson(
     Map<String, Object?> json,
   ) {
     if (json.keys.any((key) => !_knownKeys.contains(key))) {
       throw ArgumentError('Unexpected JSON property.');
+    }
+    if (!json.containsKey("next_cursor")) {
+      throw ArgumentError("Missing required property: next_cursor");
     }
     return GetNotesByNoteIdRevisionsResponse200(
       items: (json["items"] as List<Object?>)
@@ -19,14 +25,18 @@ class GetNotesByNoteIdRevisionsResponse200 {
             ),
           )
           .toList(),
+      nextCursor: json["next_cursor"] as String?,
     );
   }
 
   final List<GetNotesByNoteIdRevisionsResponse200ItemsItem> items;
 
-  static const _knownKeys = <String>{"items"};
+  final String? nextCursor;
+
+  static const _knownKeys = <String>{"items", "next_cursor"};
 
   Map<String, Object?> toJson() => {
     "items": this.items.map((item) => item.toJson()).toList(),
+    "next_cursor": this.nextCursor,
   };
 }

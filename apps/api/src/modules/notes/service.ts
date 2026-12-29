@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, lt, type SQL, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import type { Db } from '../../db/client'
 import { noteRevisions, notes, projectMembers, projects } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
@@ -623,9 +624,15 @@ export const NotesService = {
 		db: Db,
 		userId: string,
 		noteId: string,
-		limit = 30,
+		options: { cursor?: string; limit?: number } = {},
 	): Promise<ListNoteRevisionsResponse> => {
 		await requireMemberNote(db, userId, noteId)
+		const limit = resolvePageLimit(options.limit)
+		const conditions: SQL[] = [eq(noteRevisions.noteId, noteId)]
+		if (options.cursor !== undefined) {
+			const decoded = decodeCursor(options.cursor, z.object({ revision_number: z.number().int().min(1) }))
+			conditions.push(lt(noteRevisions.revisionNumber, decoded.revision_number))
+		}
 		const rows = await db
 			.select({
 				id: noteRevisions.id,
@@ -638,12 +645,14 @@ export const NotesService = {
 				createdAt: noteRevisions.createdAt,
 			})
 			.from(noteRevisions)
-			.where(eq(noteRevisions.noteId, noteId))
+			.where(and(...conditions))
 			.orderBy(desc(noteRevisions.revisionNumber))
-			.limit(Math.min(Math.max(limit, 1), 100))
+			.limit(limit + 1)
 
-		return {
-			items: rows.map((row) => ({
+		return paginateRows(
+			rows,
+			limit,
+			(row) => ({
 				id: row.id,
 				note_id: row.noteId,
 				revision_number: row.revisionNumber,
@@ -652,8 +661,9 @@ export const NotesService = {
 				created_by: row.createdBy,
 				created_by_label: row.createdByLabel,
 				created_at: row.createdAt.toISOString(),
-			})),
-		}
+			}),
+			(lastRow) => encodeCursor({ revision_number: lastRow.revisionNumber }),
+		)
 	},
 
 	getRevisionById: async (

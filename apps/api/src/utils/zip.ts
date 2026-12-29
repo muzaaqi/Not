@@ -68,6 +68,9 @@ export type ZipEntryInput = {
 }
 
 export function buildZipArchive(entries: ZipEntryInput[]): Uint8Array {
+	if (entries.length > 0xffff) {
+		throw new Error(`ZIP archive exceeds maximum supported entry count (${0xffff})`)
+	}
 	const localParts: Uint8Array[] = []
 	const centralParts: Uint8Array[] = []
 	let offset = 0
