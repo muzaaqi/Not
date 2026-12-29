@@ -3,7 +3,13 @@ import type { Db } from '../../db/client'
 import { notes, projectMembers, projects, tasks } from '../../db/schema'
 import { NOTE_BODY_PREVIEW_LENGTH } from '../notes/model'
 import { assertProjectMember, buildAllowedProjectIdsCondition } from '../projects/access'
-import type { NoteSearchResult, SearchQuery, SearchResponse, SearchResultItem, TaskSearchResult } from './model'
+import type {
+	NoteSearchResult,
+	SearchQuery,
+	SearchResponse,
+	SearchResultItem,
+	TaskSearchResult,
+} from './model'
 
 export function escapeLikePattern(raw: string): string {
 	return raw.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')

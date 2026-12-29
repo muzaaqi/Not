@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import {
-	buildZipArchive,
-	crc32,
-	deduplicateZipPath,
-	sanitizeZipSegment,
-} from '../../src/utils/zip'
+import { buildZipArchive, crc32, deduplicateZipPath, sanitizeZipSegment } from '../../src/utils/zip'
 
 describe('zip utilities', () => {
 	it('computes standard IEEE 802.3 CRC-32', () => {

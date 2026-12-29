@@ -73,9 +73,7 @@ export const AccountService = {
 			})
 			.from(projects)
 			.innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
-			.where(
-				andEqualActiveMembership(userId),
-			)
+			.where(andEqualActiveMembership(userId))
 			.orderBy(asc(projects.createdAt), asc(projects.id))
 
 		const projectIds = memberProjects.map((project) => project.id)

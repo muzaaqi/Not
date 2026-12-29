@@ -7,29 +7,26 @@ import { AccountService } from './service'
 
 export const accountModule = (acquireDb: DbProvider, authOptions: AuthProviderOptions = {}) =>
 	new Elysia({ prefix: '/account' })
-		.get(
-			'/export',
-			async ({ request }) => {
-				const archive = await withAuthenticatedDb(
-					acquireDb,
-					request.headers,
-					authOptions,
-					(db, actor) => AccountService.exportZip(db, actor.userId),
-					{ requireHuman: true },
-				)
-				const headers = new Headers({
-					'content-type': 'application/zip',
-					'content-disposition': `attachment; filename="${archive.filename}"`,
-					'cache-control': 'no-store',
-				})
-				const headerRecord: Record<string, string | number> = {}
-				applySecurityHeaders(headerRecord)
-				for (const [key, value] of Object.entries(headerRecord)) {
-					headers.set(key, String(value))
-				}
-				return new Response(archive.bytes as BodyInit, { status: 200, headers })
-			},
-		)
+		.get('/export', async ({ request }) => {
+			const archive = await withAuthenticatedDb(
+				acquireDb,
+				request.headers,
+				authOptions,
+				(db, actor) => AccountService.exportZip(db, actor.userId),
+				{ requireHuman: true },
+			)
+			const headers = new Headers({
+				'content-type': 'application/zip',
+				'content-disposition': `attachment; filename="${archive.filename}"`,
+				'cache-control': 'no-store',
+			})
+			const headerRecord: Record<string, string | number> = {}
+			applySecurityHeaders(headerRecord)
+			for (const [key, value] of Object.entries(headerRecord)) {
+				headers.set(key, String(value))
+			}
+			return new Response(archive.bytes as BodyInit, { status: 200, headers })
+		})
 		.delete(
 			'',
 			{

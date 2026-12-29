@@ -66,9 +66,9 @@ describe('enforceAccountRateLimit', () => {
 		await enforceAccountRateLimit(fakeRateLimitDb, 'user-1', 'export', start)
 		await enforceAccountRateLimit(fakeRateLimitDb, 'user-1', 'export', start)
 
-		await expect(
-			enforceAccountRateLimit(fakeRateLimitDb, 'user-1', 'export', start),
-		).rejects.toBeInstanceOf(TooManyRequestsError)
+		await expect(enforceAccountRateLimit(fakeRateLimitDb, 'user-1', 'export', start)).rejects.toBeInstanceOf(
+			TooManyRequestsError,
+		)
 	})
 })
 

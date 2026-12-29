@@ -30,12 +30,7 @@ export const TrashService = {
 				})
 				.from(projects)
 				.innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
-				.where(
-					and(
-						eq(projectMembers.userId, userId),
-						isNotNull(projects.deletedAt),
-					),
-				)
+				.where(and(eq(projectMembers.userId, userId), isNotNull(projects.deletedAt)))
 				.orderBy(desc(projects.deletedAt), desc(projects.id))
 				.limit(query.limit)
 
@@ -151,11 +146,7 @@ export const TrashService = {
 					.from(projects)
 					.innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
 					.where(
-						and(
-							eq(projects.id, entityId),
-							eq(projectMembers.userId, userId),
-							isNotNull(projects.deletedAt),
-						),
+						and(eq(projects.id, entityId), eq(projectMembers.userId, userId), isNotNull(projects.deletedAt)),
 					)
 					.limit(1)
 					.for('update', { of: projects })
@@ -209,13 +200,7 @@ export const TrashService = {
 					.from(tasks)
 					.innerJoin(projectMembers, eq(projectMembers.projectId, tasks.projectId))
 					.innerJoin(projects, eq(projects.id, tasks.projectId))
-					.where(
-						and(
-							eq(tasks.id, entityId),
-							eq(projectMembers.userId, userId),
-							isNotNull(tasks.deletedAt),
-						),
-					)
+					.where(and(eq(tasks.id, entityId), eq(projectMembers.userId, userId), isNotNull(tasks.deletedAt)))
 					.limit(1)
 					.for('update', { of: tasks })
 
@@ -256,13 +241,7 @@ export const TrashService = {
 				.from(notes)
 				.innerJoin(projectMembers, eq(projectMembers.projectId, notes.projectId))
 				.innerJoin(projects, eq(projects.id, notes.projectId))
-				.where(
-					and(
-						eq(notes.id, entityId),
-						eq(projectMembers.userId, userId),
-						isNotNull(notes.deletedAt),
-					),
-				)
+				.where(and(eq(notes.id, entityId), eq(projectMembers.userId, userId), isNotNull(notes.deletedAt)))
 				.limit(1)
 				.for('update', { of: notes })
 

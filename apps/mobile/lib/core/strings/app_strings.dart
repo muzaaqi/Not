@@ -287,6 +287,39 @@ abstract final class AppStrings {
   static const String agentActionCreateNote = 'Created note';
   static const String agentActionAppendNote = 'Appended to note';
   static const String agentActionLinkTaskNote = 'Linked task and note';
+  static const String searchTitle = 'Search';
+  static const String searchGlobalHint = 'Search tasks and notes...';
+  static const String emptySearchTitle = 'Search your workspace';
+  static const String emptySearchBody =
+      'Find tasks and notes across all active projects.';
+  static const String noSearchResultsTitle = 'No matches found';
+  static const String noSearchResultsBody =
+      'Try a different keyword or filter.';
+  static const String errorLoadSearch = 'Could not search right now.';
+  static const String trashTitle = 'Trash';
+  static const String trashRestore = 'Restore';
+  static const String trashRestored = 'Item restored';
+  static const String emptyTrashTitle = 'Trash is empty';
+  static const String emptyTrashBody =
+      'Deleted projects, tasks, and notes appear here.';
+  static const String errorLoadTrash = 'Could not load Trash right now.';
+  static const String noteRevisionsTitle = 'Version history';
+  static const String noteRevisionRestore = 'Restore version';
+  static const String noteRevisionRestored = 'Version restored';
+  static const String emptyRevisionsTitle = 'No previous versions';
+  static const String emptyRevisionsBody =
+      'Edits and appends save snapshots automatically.';
+  static const String errorLoadRevisions =
+      'Could not load version history right now.';
+  static const String settingsDataSection = 'Data and privacy';
+  static const String exportDataTitle = 'Export data (.zip)';
+  static const String exportDataSuccess = 'Export saved';
+  static const String deleteAccountTitle = 'Delete account';
+  static const String deleteAccountConfirmTitle = 'Delete account permanently?';
+  static const String deleteAccountConfirmBody =
+      'This deletes all projects, tasks, notes, and API keys. Type DELETE MY ACCOUNT to confirm.';
+  static const String deleteAccountConfirmPhrase = 'DELETE MY ACCOUNT';
+  static const String deleteAccountHint = 'Type DELETE MY ACCOUNT';
 
   static const List<String> allValues = [
     appName,
@@ -536,5 +569,32 @@ abstract final class AppStrings {
     agentActionCreateNote,
     agentActionAppendNote,
     agentActionLinkTaskNote,
+    searchTitle,
+    searchGlobalHint,
+    emptySearchTitle,
+    emptySearchBody,
+    noSearchResultsTitle,
+    noSearchResultsBody,
+    errorLoadSearch,
+    trashTitle,
+    trashRestore,
+    trashRestored,
+    emptyTrashTitle,
+    emptyTrashBody,
+    errorLoadTrash,
+    noteRevisionsTitle,
+    noteRevisionRestore,
+    noteRevisionRestored,
+    emptyRevisionsTitle,
+    emptyRevisionsBody,
+    errorLoadRevisions,
+    settingsDataSection,
+    exportDataTitle,
+    exportDataSuccess,
+    deleteAccountTitle,
+    deleteAccountConfirmTitle,
+    deleteAccountConfirmBody,
+    deleteAccountConfirmPhrase,
+    deleteAccountHint,
   ];
 }

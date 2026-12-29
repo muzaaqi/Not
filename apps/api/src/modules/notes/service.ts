@@ -613,13 +613,7 @@ export const NotesService = {
 		const [row] = await db
 			.select(noteSelect)
 			.from(notes)
-			.where(
-				and(
-					eq(notes.projectId, projectId),
-					isNull(notes.deletedAt),
-					sql`${notes.pinnedAt} IS NOT NULL`,
-				),
-			)
+			.where(and(eq(notes.projectId, projectId), isNull(notes.deletedAt), sql`${notes.pinnedAt} IS NOT NULL`))
 			.orderBy(desc(notes.pinnedAt), desc(notes.updatedAt), desc(notes.id))
 			.limit(1)
 		return row ? toNote(row) : null

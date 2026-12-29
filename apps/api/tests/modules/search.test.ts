@@ -3,11 +3,7 @@ import { createApp } from '../../src/app'
 import type { Db, DbProvider } from '../../src/db/client'
 import type { ActorContext } from '../../src/middleware/auth'
 import { SearchQuerySchema } from '../../src/modules/search/model'
-import {
-	escapeLikePattern,
-	mergeAndSortSearchResults,
-	SearchService,
-} from '../../src/modules/search/service'
+import { escapeLikePattern, mergeAndSortSearchResults, SearchService } from '../../src/modules/search/service'
 
 const dummyAuthConfig = {
 	secret: 'test-secret-value-at-least-32-chars',

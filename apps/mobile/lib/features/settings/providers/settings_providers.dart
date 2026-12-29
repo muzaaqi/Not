@@ -1,10 +1,12 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_providers.dart';
+import '../data/account_repository.dart';
 import '../data/agent_activity_model.dart';
 import '../data/agent_activity_repository.dart';
 import '../data/api_key_model.dart';
 import '../data/api_keys_repository.dart';
+import '../data/trash_repository.dart';
 
 part 'settings_providers.g.dart';
 
@@ -71,4 +73,19 @@ class AgentActivityController extends _$AgentActivityController {
     ref.invalidate(agentActivityProvider);
     return updated;
   }
+}
+
+@Riverpod(keepAlive: true)
+TrashRepository trashRepository(Ref ref) {
+  return TrashRepository(dio: ref.watch(dioProvider));
+}
+
+@Riverpod(retry: _noRetry)
+Future<List<TrashItem>> trashItems(Ref ref) {
+  return ref.watch(trashRepositoryProvider).list();
+}
+
+@Riverpod(keepAlive: true)
+AccountRepository accountRepository(Ref ref) {
+  return AccountRepository(dio: ref.watch(dioProvider));
 }

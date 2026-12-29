@@ -106,6 +106,14 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 ),
                 NotButton(
                   variant: NotButtonVariant.icon,
+                  icon: LucideIcons.search,
+                  semanticLabel: AppStrings.searchTitle,
+                  onPressed: () {
+                    GoRouter.maybeOf(context)?.push(AppRoutes.search);
+                  },
+                ),
+                NotButton(
+                  variant: NotButtonVariant.icon,
                   icon: LucideIcons.settings,
                   semanticLabel: AppStrings.settingsTitle,
                   onPressed: _openSettings,
