@@ -30,6 +30,12 @@ export const tasks = snakeCase.table(
 		index('tasks_active_idx')
 			.on(table.projectId, table.updatedAt)
 			.where(sql`${table.status} = 'doing' AND ${table.deletedAt} IS NULL`),
+		index('tasks_title_trgm_idx')
+			.using('gin', sql`${table.title} gin_trgm_ops`)
+			.where(sql`${table.deletedAt} IS NULL`),
+		index('tasks_description_trgm_idx')
+			.using('gin', sql`${table.description} gin_trgm_ops`)
+			.where(sql`${table.deletedAt} IS NULL`),
 		check('tasks_no_self_parent', sql`${table.parentId} IS DISTINCT FROM ${table.id}`),
 		check('tasks_title_non_empty', sql`length(trim(${table.title})) > 0`),
 		check('tasks_position_non_negative', sql`${table.position} >= 0`),

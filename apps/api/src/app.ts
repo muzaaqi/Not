@@ -11,6 +11,7 @@ import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
+import { searchModule } from './modules/search'
 import { tasksModule } from './modules/tasks'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
@@ -122,6 +123,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			)
 		})
 		.use(publicModule())
+		.use(searchModule(acquireDb, options))
 		.use(agentKeysModule(acquireDb, options))
 		.use(agentActivityModule(acquireDb, options))
 		.use(projectsModule(acquireDb, options))
