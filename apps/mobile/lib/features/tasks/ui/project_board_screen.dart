@@ -727,63 +727,106 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                               ),
                               child: NotCard(
                                 size: NotCardSize.sm,
-                                color: notColors.primarySoft,
-                                borderColor: Colors.transparent,
+                                color: scheme.surfaceContainerLow,
+                                borderColor: scheme.primary.withValues(
+                                  alpha: 0.28,
+                                ),
                                 showShadow: false,
-                                child: Wrap(
-                                  spacing: NotSpacing.xs,
-                                  runSpacing: NotSpacing.xs,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                padding: const EdgeInsets.fromLTRB(
+                                  NotSpacing.sm,
+                                  NotSpacing.xs,
+                                  NotSpacing.sm,
+                                  NotSpacing.sm,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      '${_selectedTaskIds.length} ${AppStrings.selectedSuffix}',
-                                      style: textTheme.titleSmall?.copyWith(
-                                        color: notColors.primarySoftForeground,
-                                      ),
-                                    ),
-                                    NotButton(
-                                      size: NotButtonSize.sm,
-                                      variant: NotButtonVariant.ghost,
-                                      label: AppStrings.selectAll,
-                                      onPressed: () {
-                                        setState(() {
-                                          _selectedTaskIds.addAll(
-                                            activeColumn.map((task) => task.id),
-                                          );
-                                        });
-                                      },
-                                    ),
-                                    if (targetMoveProjects.isNotEmpty)
-                                      NotButton(
-                                        size: NotButtonSize.sm,
-                                        variant: NotButtonVariant.secondary,
-                                        icon: LucideIcons.folderInput,
-                                        label: AppStrings.bulkMove,
-                                        onPressed: () => _bulkMoveToProject(
-                                          targetMoveProjects,
+                                    Row(
+                                      children: [
+                                        NotButton(
+                                          size: NotButtonSize.sm,
+                                          variant: NotButtonVariant.icon,
+                                          icon: LucideIcons.x,
+                                          semanticLabel: AppStrings.cancel,
+                                          onPressed: _clearSelection,
                                         ),
+                                        Expanded(
+                                          child: Text(
+                                            '${_selectedTaskIds.length} ${AppStrings.selectedSuffix}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: textTheme.titleSmall,
+                                          ),
+                                        ),
+                                        NotButton(
+                                          size: NotButtonSize.sm,
+                                          variant: NotButtonVariant.ghost,
+                                          label: AppStrings.selectAll,
+                                          onPressed: () {
+                                            setState(() {
+                                              _selectedTaskIds.addAll(
+                                                activeColumn.map(
+                                                  (task) => task.id,
+                                                ),
+                                              );
+                                            });
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    Divider(
+                                      height: 1,
+                                      thickness: 1,
+                                      color: scheme.outlineVariant.withValues(
+                                        alpha: 0.6,
                                       ),
-                                    NotButton(
-                                      size: NotButtonSize.sm,
-                                      variant: NotButtonVariant.secondary,
-                                      icon: LucideIcons.circleCheck,
-                                      label: AppStrings.statusDone,
-                                      onPressed: () =>
-                                          _bulkChangeStatus(TaskStatus.done),
                                     ),
-                                    NotButton(
-                                      size: NotButtonSize.sm,
-                                      variant: NotButtonVariant.destructive,
-                                      icon: LucideIcons.trash2,
-                                      label: AppStrings.delete,
-                                      onPressed: _bulkDeleteSelected,
-                                    ),
-                                    NotButton(
-                                      size: NotButtonSize.sm,
-                                      variant: NotButtonVariant.icon,
-                                      icon: LucideIcons.x,
-                                      semanticLabel: AppStrings.cancel,
-                                      onPressed: _clearSelection,
+                                    const SizedBox(height: NotSpacing.sm),
+                                    Row(
+                                      children: [
+                                        if (targetMoveProjects.isNotEmpty) ...[
+                                          Expanded(
+                                            child: NotButton(
+                                              size: NotButtonSize.sm,
+                                              variant:
+                                                  NotButtonVariant.secondary,
+                                              icon: LucideIcons.folderInput,
+                                              label: AppStrings.bulkMove,
+                                              expand: true,
+                                              onPressed: () =>
+                                                  _bulkMoveToProject(
+                                                    targetMoveProjects,
+                                                  ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: NotSpacing.xs),
+                                        ],
+                                        Expanded(
+                                          child: NotButton(
+                                            size: NotButtonSize.sm,
+                                            variant: NotButtonVariant.secondary,
+                                            icon: LucideIcons.circleCheck,
+                                            label: AppStrings.statusDone,
+                                            expand: true,
+                                            onPressed: () => _bulkChangeStatus(
+                                              TaskStatus.done,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: NotSpacing.xs),
+                                        Expanded(
+                                          child: NotButton(
+                                            size: NotButtonSize.sm,
+                                            variant:
+                                                NotButtonVariant.destructive,
+                                            icon: LucideIcons.trash2,
+                                            label: AppStrings.delete,
+                                            expand: true,
+                                            onPressed: _bulkDeleteSelected,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
