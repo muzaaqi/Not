@@ -5,13 +5,25 @@
 	"compatibility_date": "2026-11-01",
 	"compatibility_flags": ["nodejs_compat"],
 	"build": { "command": "bun scripts/build-worker.ts" },
+	"vars": {
+		"NODE_ENV": "production",
+		"API_CORS_ORIGINS": "https://not.muzone.my.id",
+		"API_BETTER_AUTH_URL": "https://api.not.muzone.my.id"
+	},
 	"hyperdrive": [
 		{
 			"binding": "HYPERDRIVE",
 			// Create with: bunx wrangler hyperdrive create not-db --connection-string="postgres://..."
-			"id": "00000000000000000000000000000000",
+			"id": "d5703ec2f48c4c3aaf7f7344ac99a1c1",
 			// Used by `wrangler dev` only.
 			"localConnectionString": "postgres://postgres:postgres@localhost:5432/not_dev"
 		}
-	]
+	],
+	"routes": [
+		{
+			"pattern": "api.not.muzone.my.id",
+			"custom_domain": true
+		}
+	],
+	"observability": { "enabled": true }
 }

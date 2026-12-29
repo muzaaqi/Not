@@ -2,6 +2,15 @@ import { builtinModules } from 'node:module'
 import { aot } from 'elysia/plugin/aot/esbuild'
 import * as esbuild from 'esbuild'
 
+const zodRootImportPlugin: esbuild.Plugin = {
+	name: 'zod-root-import',
+	setup(build) {
+		build.onResolve({ filter: /^zod\/v4$/ }, (args) =>
+			build.resolve('zod', { kind: args.kind, resolveDir: args.resolveDir }),
+		)
+	},
+}
+
 await esbuild.build({
 	entryPoints: ['src/worker.ts'],
 	bundle: true,
@@ -12,6 +21,6 @@ await esbuild.build({
 	target: 'esnext',
 	// Node built-ins are provided by the nodejs_compat flag; wrangler resolves them.
 	external: ['node:*', 'cloudflare:*', ...builtinModules],
-	plugins: [aot('src/worker.ts', { target: 'workerd' })],
+	plugins: [zodRootImportPlugin, aot('src/worker.ts', { target: 'workerd' })],
 })
 console.log('Built dist/worker.js')
