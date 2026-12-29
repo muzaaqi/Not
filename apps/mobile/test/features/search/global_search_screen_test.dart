@@ -38,7 +38,7 @@ void main() {
           container: container,
           child: MaterialApp(
             theme: NotTheme.light(),
-            home: const GlobalSearchScreen(),
+            home: const Scaffold(body: GlobalSearchScreen()),
           ),
         ),
       );

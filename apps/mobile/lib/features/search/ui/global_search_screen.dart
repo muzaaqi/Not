@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/api/api_providers.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/router/app_shell.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
@@ -92,121 +93,144 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.searchTitle)),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              NotSpacing.lg,
-              NotSpacing.sm,
-              NotSpacing.lg,
-              NotSpacing.md,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            NotSpacing.lg,
+            NotSpacing.md,
+            NotSpacing.lg,
+            NotSpacing.sm,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: NotSizes.minTouchTarget,
             ),
-            child: NotSearchBar(
-              controller: _controller,
-              hintText: AppStrings.searchGlobalHint,
-              onChanged: _onQueryChanged,
+            child: Row(
+              children: [
+                const NotBrandMark(size: 28, withBackground: true),
+                const SizedBox(width: NotSpacing.sm),
+                Expanded(
+                  child: Text(
+                    AppStrings.searchTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.headlineMedium,
+                  ),
+                ),
+              ],
             ),
           ),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                ? NotEmptyState(
-                    icon: _error is NetworkError
-                        ? LucideIcons.wifiOff
-                        : LucideIcons.circleAlert,
-                    mediaVariant: NotEmptyMediaVariant.icon,
-                    title: AppStrings.errorLoadSearch,
-                    description: _error!.message,
-                    actionLabel: AppStrings.retry,
-                    onAction: () => _executeSearch(_query),
-                  )
-                : _query.isEmpty
-                ? const NotEmptyState(
-                    icon: LucideIcons.search,
-                    mediaVariant: NotEmptyMediaVariant.icon,
-                    title: AppStrings.emptySearchTitle,
-                    description: AppStrings.emptySearchBody,
-                  )
-                : _results.isEmpty
-                ? const NotEmptyState(
-                    icon: LucideIcons.searchX,
-                    mediaVariant: NotEmptyMediaVariant.icon,
-                    title: AppStrings.noSearchResultsTitle,
-                    description: AppStrings.noSearchResultsBody,
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(
-                      NotSpacing.lg,
-                      NotSpacing.xs,
-                      NotSpacing.lg,
-                      NotSpacing.xxl + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    itemCount: _results.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: NotSpacing.sm),
-                    itemBuilder: (context, index) {
-                      final item = _results[index];
-                      final isTask = item.entityType == SearchEntityType.task;
-                      return NotCard(
-                        size: NotCardSize.sm,
-                        onTap: () {
-                          final router = GoRouter.maybeOf(context);
-                          if (isTask) {
-                            router?.push(
-                              AppRoutes.projectBoard(item.projectId),
-                            );
-                          } else {
-                            router?.push(AppRoutes.noteDetail(item.id));
-                          }
-                        },
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: NotSpacing.xs,
-                              runSpacing: NotSpacing.xs,
-                              children: [
-                                NotBadge(
-                                  label: isTask
-                                      ? AppStrings.quickCaptureTypeTask
-                                      : AppStrings.quickCaptureTypeNote,
-                                  icon: isTask
-                                      ? LucideIcons.listTodo
-                                      : LucideIcons.notebookText,
-                                  variant: NotBadgeVariant.outline,
-                                ),
-                                NotBadge(
-                                  label: item.projectName,
-                                  icon: LucideIcons.folder,
-                                  variant: NotBadgeVariant.neutral,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: NotSpacing.sm),
-                            Text(item.title, style: textTheme.titleSmall),
-                            if (item.preview.trim().isNotEmpty) ...[
-                              const SizedBox(height: NotSpacing.xxs),
-                              Text(
-                                item.preview.trim(),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            NotSpacing.lg,
+            NotSpacing.xs,
+            NotSpacing.lg,
+            NotSpacing.md,
+          ),
+          child: NotSearchBar(
+            controller: _controller,
+            hintText: AppStrings.searchGlobalHint,
+            onChanged: _onQueryChanged,
+          ),
+        ),
+        Expanded(
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+              ? NotEmptyState(
+                  icon: _error is NetworkError
+                      ? LucideIcons.wifiOff
+                      : LucideIcons.circleAlert,
+                  mediaVariant: NotEmptyMediaVariant.icon,
+                  title: AppStrings.errorLoadSearch,
+                  description: _error!.message,
+                  actionLabel: AppStrings.retry,
+                  onAction: () => _executeSearch(_query),
+                )
+              : _query.isEmpty
+              ? const NotEmptyState(
+                  icon: LucideIcons.search,
+                  mediaVariant: NotEmptyMediaVariant.icon,
+                  title: AppStrings.emptySearchTitle,
+                  description: AppStrings.emptySearchBody,
+                )
+              : _results.isEmpty
+              ? const NotEmptyState(
+                  icon: LucideIcons.searchX,
+                  mediaVariant: NotEmptyMediaVariant.icon,
+                  title: AppStrings.noSearchResultsTitle,
+                  description: AppStrings.noSearchResultsBody,
+                )
+              : ListView.separated(
+                  padding: EdgeInsets.fromLTRB(
+                    NotSpacing.lg,
+                    NotSpacing.xs,
+                    NotSpacing.lg,
+                    AppShell.bottomClearance +
+                        MediaQuery.paddingOf(context).bottom,
+                  ),
+                  itemCount: _results.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: NotSpacing.sm),
+                  itemBuilder: (context, index) {
+                    final item = _results[index];
+                    final isTask = item.entityType == SearchEntityType.task;
+                    return NotCard(
+                      size: NotCardSize.sm,
+                      onTap: () {
+                        final router = GoRouter.maybeOf(context);
+                        if (isTask) {
+                          router?.push(AppRoutes.projectBoard(item.projectId));
+                        } else {
+                          router?.push(AppRoutes.noteDetail(item.id));
+                        }
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: NotSpacing.xs,
+                            runSpacing: NotSpacing.xs,
+                            children: [
+                              NotBadge(
+                                label: isTask
+                                    ? AppStrings.quickCaptureTypeTask
+                                    : AppStrings.quickCaptureTypeNote,
+                                icon: isTask
+                                    ? LucideIcons.listTodo
+                                    : LucideIcons.notebookText,
+                                variant: NotBadgeVariant.outline,
+                              ),
+                              NotBadge(
+                                label: item.projectName,
+                                icon: LucideIcons.folder,
+                                variant: NotBadgeVariant.neutral,
                               ),
                             ],
+                          ),
+                          const SizedBox(height: NotSpacing.sm),
+                          Text(item.title, style: textTheme.titleSmall),
+                          if (item.preview.trim().isNotEmpty) ...[
+                            const SizedBox(height: NotSpacing.xxs),
+                            Text(
+                              item.preview.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
                           ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

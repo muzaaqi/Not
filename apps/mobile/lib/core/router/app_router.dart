@@ -93,10 +93,6 @@ GoRouter appRouter(Ref ref) {
         builder: (context, state) => const TrashScreen(),
       ),
       GoRoute(
-        path: AppRoutes.search,
-        builder: (context, state) => const GlobalSearchScreen(),
-      ),
-      GoRoute(
         path: '${AppRoutes.notes}/:noteId',
         builder: (context, state) {
           return NoteEditorScreen(noteId: state.pathParameters['noteId']!);
@@ -219,6 +215,14 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRoutes.notes,
                 builder: (context, state) => const NotesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.search,
+                builder: (context, state) => const GlobalSearchScreen(),
               ),
             ],
           ),
