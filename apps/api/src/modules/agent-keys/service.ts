@@ -1,10 +1,10 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
-import { apikeys } from '../../db/schema'
+import { apikeys, rateLimits } from '../../db/schema'
 import { type ActorContext, parseAllowedProjectIds } from '../../middleware/auth'
 import { createAuth } from '../../utils/auth'
 import type { AuthConfig } from '../../utils/env'
-import { HttpError } from '../../utils/errors'
+import { HttpError, TooManyRequestsError } from '../../utils/errors'
 import { assertProjectMember } from '../projects/access'
 import type {
 	AgentKeyListResponse,
@@ -17,6 +17,8 @@ import type {
 
 const API_KEY_PREFIX = 'not_'
 const SECONDS_PER_DAY = 60 * 60 * 24
+const CREATE_KEY_RATE_LIMIT_WINDOW_MS = 60_000
+const CREATE_KEY_RATE_LIMIT_MAX = 5
 
 export class AgentKeyNotFoundError extends HttpError {
 	constructor(message = 'API key not found') {
@@ -39,8 +41,38 @@ export function buildPermissionsForScope(scope: AgentKeyScope): Record<string, s
 	}
 }
 
-export function parseStoredProjectIds(rawMetadata: unknown): string[] | null {
-	return parseAllowedProjectIds(rawMetadata)
+export async function enforceAgentKeyCreateRateLimit(
+	db: Db,
+	userId: string,
+	now: Date = new Date(),
+): Promise<void> {
+	const nowMs = now.getTime()
+	const key = `agent-keys:create:${userId}`
+	const [entry] = await db
+		.insert(rateLimits)
+		.values({
+			id: key,
+			key,
+			count: 1,
+			lastRequest: nowMs,
+		})
+		.onConflictDoUpdate({
+			target: rateLimits.key,
+			set: {
+				count: sql<number>`CASE WHEN ${nowMs} - ${rateLimits.lastRequest} >= ${CREATE_KEY_RATE_LIMIT_WINDOW_MS} THEN 1 ELSE ${rateLimits.count} + 1 END`,
+				lastRequest: sql<number>`CASE WHEN ${nowMs} - ${rateLimits.lastRequest} >= ${CREATE_KEY_RATE_LIMIT_WINDOW_MS} THEN ${nowMs} ELSE ${rateLimits.lastRequest} END`,
+			},
+		})
+		.returning({
+			count: rateLimits.count,
+			lastRequest: rateLimits.lastRequest,
+		})
+	if (entry && entry.count > CREATE_KEY_RATE_LIMIT_MAX) {
+		const elapsedMs = Math.max(0, nowMs - entry.lastRequest)
+		const remainingMs = Math.max(1_000, CREATE_KEY_RATE_LIMIT_WINDOW_MS - elapsedMs)
+		const retryAfterSeconds = Math.ceil(remainingMs / 1_000)
+		throw new TooManyRequestsError('Rate limit exceeded', retryAfterSeconds)
+	}
 }
 
 function parseScope(rawPermissions: unknown): AgentKeyScope {
@@ -77,7 +109,7 @@ export function toAgentKeySummary(row: RawApiKeyRecord): AgentKeySummary {
 		name: row.name?.trim() || start,
 		start,
 		scope: parseScope(row.permissions),
-		project_ids: parseStoredProjectIds(row.metadata),
+		project_ids: parseAllowedProjectIds(row.metadata),
 		enabled: row.enabled ?? true,
 		created_at: row.createdAt.toISOString(),
 		expires_at: row.expiresAt ? row.expiresAt.toISOString() : null,
@@ -112,9 +144,10 @@ export const AgentKeysService = {
 		authConfig: AuthConfig,
 		trustedOrigins: string[],
 	): Promise<CreateAgentKeyResponse> => {
+		await enforceAgentKeyCreateRateLimit(db, actor.userId)
 		const uniqueProjectIds =
 			body.project_ids && body.project_ids.length > 0
-				? Array.from(new Set(body.project_ids.map((id) => id.toLowerCase())))
+				? Array.from(new Set(body.project_ids.map((projectId) => projectId.toLowerCase())))
 				: null
 
 		if (uniqueProjectIds) {

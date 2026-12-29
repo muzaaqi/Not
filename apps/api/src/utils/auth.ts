@@ -83,7 +83,9 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 						message: 'API key expiration cannot be removed',
 					})
 				}
+				const isClientHttpRequest = Boolean(context.request || context.headers)
 				if (
+					isClientHttpRequest &&
 					(context.path === '/api-key/create' || context.path === '/api-key/update') &&
 					context.body?.metadata !== undefined
 				) {

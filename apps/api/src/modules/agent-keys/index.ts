@@ -45,6 +45,7 @@ export const agentKeysModule = (acquireDb: DbProvider, authOptions: AuthProvider
 					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
 				},
 			},
 			async ({ request, body, set }) => {

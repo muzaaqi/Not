@@ -22,7 +22,7 @@ export const AgentKeyListResponseSchema = z.object({
 export const CreateAgentKeyBodySchema = z.object({
 	name: z.string().trim().min(1).max(120),
 	scope: AgentKeyScopeSchema.default('read_only'),
-	project_ids: z.array(z.uuid()).max(50).nullable().optional(),
+	project_ids: z.array(z.uuid()).min(1).max(50).nullable().optional(),
 	expires_in_days: z.number().int().min(1).max(365).default(90),
 })
 
