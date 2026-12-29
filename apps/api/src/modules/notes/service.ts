@@ -1,8 +1,8 @@
 import { and, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
-import { notes, projectMembers, projects } from '../../db/schema'
+import { noteRevisions, notes, projectMembers, projects } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
-import { ConflictError, HttpError } from '../../utils/errors'
+import { ConflictError, HttpError, UnprocessableError } from '../../utils/errors'
 import {
 	buildPinnedUpdatedIdCursorCondition,
 	decodeCursor,
@@ -16,10 +16,12 @@ import {
 	resolveTimestampCursor,
 } from '../../utils/pagination'
 import { LinksService } from '../links/service'
-import { assertProjectMember } from '../projects/access'
+import { assertProjectMember, buildAllowedProjectIdsCondition } from '../projects/access'
 import {
+	type AppendNoteBody,
 	type CreateNoteBody,
 	type DeletedNote,
+	MAX_NOTE_BODY_CHARS,
 	type MoveNoteBody,
 	NOTE_BODY_PREVIEW_LENGTH,
 	type Note,
@@ -27,6 +29,42 @@ import {
 	type PaginatedNoteSummaries,
 	type UpdateNoteBody,
 } from './model'
+
+export function buildAppendedMarkdown(existingBody: string, content: string, separator = '\n\n'): string {
+	const nextBody = existingBody.length === 0 ? content : `${existingBody}${separator}${content}`
+	if (nextBody.length > MAX_NOTE_BODY_CHARS) {
+		throw new UnprocessableError(
+			`Appended note body exceeds maximum length of ${MAX_NOTE_BODY_CHARS} characters`,
+		)
+	}
+	return nextBody
+}
+
+export async function insertNoteRevision(
+	transaction: Db,
+	existing: NoteWireRow,
+	actor: ActorContext,
+	now: Date,
+): Promise<void> {
+	const [latest] = await transaction
+		.select({
+			maxRevision: sql<number>`coalesce(max(${noteRevisions.revisionNumber}), 0)::int`,
+		})
+		.from(noteRevisions)
+		.where(eq(noteRevisions.noteId, existing.id))
+	const nextRevisionNumber = (latest?.maxRevision ?? 0) + 1
+	await transaction.insert(noteRevisions).values({
+		noteId: existing.id,
+		revisionNumber: nextRevisionNumber,
+		title: existing.title,
+		bodyMarkdown: existing.bodyMarkdown,
+		createdBy: actor.kind,
+		createdByUserId: actor.userId,
+		createdByApiKeyId: actor.apiKeyId,
+		createdByLabel: actor.label,
+		createdAt: now,
+	})
+}
 
 export class NoteNotFoundError extends HttpError {
 	constructor(message = 'Note not found') {
@@ -232,7 +270,12 @@ export const NotesService = {
 	listGlobal: async (
 		db: Db,
 		userId: string,
-		options: { includeArchivedProjects?: boolean; cursor?: string; limit?: number } = {},
+		options: {
+			includeArchivedProjects?: boolean
+			cursor?: string
+			limit?: number
+			allowedProjectIds?: string[] | null
+		} = {},
 	): Promise<PaginatedNoteSummaries> => {
 		const limit = resolvePageLimit(options.limit)
 		const conditions: SQL[] = [
@@ -241,6 +284,10 @@ export const NotesService = {
 			isNull(projectMembers.deletedAt),
 			isNull(projects.deletedAt),
 		]
+		const scopeCondition = buildAllowedProjectIdsCondition(notes.projectId, options.allowedProjectIds)
+		if (scopeCondition) {
+			conditions.push(scopeCondition)
+		}
 		if (!options.includeArchivedProjects) {
 			conditions.push(isNull(projects.archivedAt))
 		}
@@ -290,23 +337,34 @@ export const NotesService = {
 			await assertProjectMember(transaction, actor.userId, projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds: actor.allowedProjectIds,
 			})
 			return insertNoteRow(transaction, projectId, body, actor, now)
 		})
 	},
 
-	update: async (db: Db, userId: string, noteId: string, body: UpdateNoteBody): Promise<Note> => {
+	update: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		body: UpdateNoteBody,
+		actor?: ActorContext,
+	): Promise<Note> => {
 		const initial = await requireMemberNote(db, userId, noteId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds: actor?.allowedProjectIds,
 			})
 			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {
 				throw new ConflictError('Note was moved concurrently')
 			}
+			const contentChanged =
+				(body.title !== undefined && body.title !== existing.title) ||
+				(body.body_markdown !== undefined && body.body_markdown !== existing.bodyMarkdown)
 			const patch: Omit<Partial<typeof notes.$inferInsert>, 'version'> & {
 				version: ReturnType<typeof sql>
 			} = {
@@ -331,13 +389,73 @@ export const NotesService = {
 				.returning(noteSelect)
 
 			if (!updated) throw new ConflictError('Version conflict')
+			if (contentChanged && actor) {
+				await insertNoteRevision(transaction, existing, actor, now)
+			}
 			return toNote(updated)
 		})
 	},
 
-	move: async (db: Db, userId: string, noteId: string, body: MoveNoteBody): Promise<Note> => {
+	append: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		body: AppendNoteBody,
+		actor: ActorContext,
+	): Promise<{ note: Note; before: { title: string; body_markdown: string } }> => {
+		const initial = await requireMemberNote(db, userId, noteId)
+		const now = new Date()
+		return db.transaction(async (transaction) => {
+			await assertProjectMember(transaction, userId, initial.projectId, {
+				lock: 'share',
+				requireUnarchived: true,
+				allowedProjectIds: actor.allowedProjectIds,
+			})
+			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
+			if (existing.projectId !== initial.projectId) {
+				throw new ConflictError('Note was moved concurrently')
+			}
+			if (existing.version !== body.expected_version) {
+				throw new ConflictError('Version conflict')
+			}
+			const nextBody = buildAppendedMarkdown(existing.bodyMarkdown, body.content, body.separator)
+			await insertNoteRevision(transaction, existing, actor, now)
+			const [updated] = await transaction
+				.update(notes)
+				.set({
+					bodyMarkdown: nextBody,
+					updatedAt: now,
+					version: sql`${notes.version} + 1`,
+				})
+				.where(
+					and(
+						eq(notes.id, noteId),
+						eq(notes.projectId, existing.projectId),
+						isNull(notes.deletedAt),
+						eq(notes.version, body.expected_version),
+					),
+				)
+				.returning(noteSelect)
+			if (!updated) throw new ConflictError('Version conflict')
+			return {
+				note: toNote(updated),
+				before: {
+					title: existing.title,
+					body_markdown: existing.bodyMarkdown,
+				},
+			}
+		})
+	},
+
+	move: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		body: MoveNoteBody,
+		allowedProjectIds?: string[] | null,
+	): Promise<Note> => {
 		const current = await requireMemberNote(db, userId, noteId)
-		await assertProjectMember(db, userId, body.target_project_id)
+		await assertProjectMember(db, userId, body.target_project_id, { allowedProjectIds })
 		if (body.target_project_id === current.projectId) {
 			throw new ConflictError('Note is already in the target project')
 		}
@@ -352,6 +470,7 @@ export const NotesService = {
 				await assertProjectMember(transaction, userId, projectIdToLock, {
 					lock: 'share',
 					requireUnarchived: true,
+					allowedProjectIds,
 				})
 			}
 			const lockedNote = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
@@ -386,13 +505,20 @@ export const NotesService = {
 		})
 	},
 
-	remove: async (db: Db, userId: string, noteId: string, expectedVersion: number): Promise<DeletedNote> => {
+	remove: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		expectedVersion: number,
+		allowedProjectIds?: string[] | null,
+	): Promise<DeletedNote> => {
 		const initial = await requireMemberNote(db, userId, noteId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds,
 			})
 			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {
@@ -428,5 +554,55 @@ export const NotesService = {
 				version: deleted.version,
 			}
 		})
+	},
+
+	softDeleteForRevert: async (
+		transaction: Db,
+		projectId: string,
+		noteId: string,
+		now: Date,
+	): Promise<void> => {
+		const [deletedNote] = await transaction
+			.update(notes)
+			.set({ deletedAt: now, updatedAt: now, version: sql`${notes.version} + 1` })
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.returning({ id: notes.id })
+		if (!deletedNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
+		await LinksService.softDeleteActiveLinksForNote(transaction, noteId, now)
+	},
+
+	restoreSnapshotForRevert: async (
+		transaction: Db,
+		projectId: string,
+		noteId: string,
+		snapshot: { title?: string; body_markdown: string },
+		expectedAfterVersion: number | undefined,
+		actor: ActorContext,
+		now: Date,
+	): Promise<void> => {
+		const [currentNote] = await transaction
+			.select(noteSelect)
+			.from(notes)
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
+		if (expectedAfterVersion !== undefined && currentNote.version !== expectedAfterVersion) {
+			throw new ConflictError('Note was modified after this agent action')
+		}
+		await insertNoteRevision(transaction, currentNote, actor, now)
+		await transaction
+			.update(notes)
+			.set({
+				title: snapshot.title ?? currentNote.title,
+				bodyMarkdown: snapshot.body_markdown,
+				updatedAt: now,
+				version: sql`${notes.version} + 1`,
+			})
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
 	},
 }

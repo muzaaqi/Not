@@ -1,9 +1,16 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
+import {
+	type AuthProviderOptions,
+	assertActorProjectScope,
+	PERMISSIONS,
+	withAuthenticatedDb,
+} from '../../middleware/auth'
 import { PaginationQuerySchema } from '../../utils/pagination'
 import { CreateNoteBodySchema, NoteParamsSchema, PaginatedNoteSummariesSchema } from '../notes/model'
+import { NotesService } from '../notes/service'
 import { PaginatedTasksSchema, TaskParamsSchema } from '../tasks/model'
+import { TasksService } from '../tasks/service'
 import {
 	CreateLinkBodySchema,
 	DeletedLinkSchema,
@@ -36,11 +43,14 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) =>
-						LinksService.listNotesForTask(db, actor.userId, params.taskId, {
+					async (db, actor) => {
+						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
+						assertActorProjectScope(actor, task.projectId)
+						return LinksService.listNotesForTask(db, actor.userId, params.taskId, {
 							cursor: query.cursor,
 							limit: query.limit,
-						}),
+						})
+					},
 					{ permissions: PERMISSIONS.linksRead },
 				),
 		)
@@ -65,6 +75,8 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					async (db, actor) => {
+						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
+						assertActorProjectScope(actor, task.projectId)
 						const result = await LinksService.createNoteFromTask(db, params.taskId, body, actor)
 						set.status = 201
 						return result
@@ -91,11 +103,14 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) =>
-						LinksService.listTasksForNote(db, actor.userId, params.noteId, {
+					async (db, actor) => {
+						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
+						assertActorProjectScope(actor, note.projectId)
+						return LinksService.listTasksForNote(db, actor.userId, params.noteId, {
 							cursor: query.cursor,
 							limit: query.limit,
-						}),
+						})
+					},
 					{ permissions: PERMISSIONS.linksRead },
 				),
 		)
@@ -119,6 +134,10 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					async (db, actor) => {
+						const task = await TasksService.getMemberTask(db, actor.userId, body.task_id)
+						assertActorProjectScope(actor, task.projectId)
+						const note = await NotesService.getMemberNote(db, actor.userId, body.note_id)
+						assertActorProjectScope(actor, note.projectId)
 						const link = await LinksService.create(db, body, actor)
 						set.status = 201
 						return link
@@ -146,7 +165,17 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => LinksService.remove(db, actor.userId, params.linkId, query.expected_version),
+					async (db, actor) => {
+						const existing = await LinksService.getMemberLink(db, actor.userId, params.linkId)
+						assertActorProjectScope(actor, existing.projectId)
+						return LinksService.remove(
+							db,
+							actor.userId,
+							params.linkId,
+							query.expected_version,
+							actor.allowedProjectIds,
+						)
+					},
 					{ permissions: PERMISSIONS.linksWrite },
 				),
 		)

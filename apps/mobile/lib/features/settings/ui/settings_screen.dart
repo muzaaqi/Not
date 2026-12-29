@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/router/app_routes.dart';
 import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/settings/theme_mode_provider.dart';
 import '../../../core/strings/app_strings.dart';
@@ -12,6 +14,8 @@ import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/providers/auth_controller.dart';
+import '../../projects/data/project_model.dart';
+import '../../projects/providers/projects_providers.dart';
 import '../data/api_key_model.dart';
 import '../providers/settings_providers.dart';
 
@@ -502,6 +506,18 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: NotSpacing.md),
+          NotCard(
+            size: NotCardSize.sm,
+            padding: EdgeInsets.zero,
+            child: _SettingsActionRow(
+              label: AppStrings.agentActivityTitle,
+              value: '',
+              onTap: () {
+                GoRouter.maybeOf(context)?.push(AppRoutes.agentActivity);
+              },
+            ),
+          ),
         ],
       ),
     );
@@ -608,6 +624,21 @@ class _ApiKeyRow extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(apiKey.name, style: textTheme.titleSmall),
+                  NotBadge(
+                    label: apiKey.scope == ApiKeyScope.readWrite
+                        ? AppStrings.apiKeyScopeReadWrite
+                        : AppStrings.apiKeyScopeReadOnly,
+                    variant: apiKey.scope == ApiKeyScope.readWrite
+                        ? NotBadgeVariant.doing
+                        : NotBadgeVariant.outline,
+                  ),
+                  if (apiKey.projectIds != null &&
+                      apiKey.projectIds!.isNotEmpty)
+                    NotBadge(
+                      label:
+                          '${apiKey.projectIds!.length} ${apiKey.projectIds!.length == 1 ? AppStrings.apiKeyProjectSingular : AppStrings.apiKeyProjectsSelectedSuffix}',
+                      variant: NotBadgeVariant.outline,
+                    ),
                   if (!apiKey.enabled)
                     const NotBadge(
                       label: AppStrings.apiKeyDisabledLabel,
@@ -655,6 +686,9 @@ class _CreateApiKeySheetBody extends ConsumerStatefulWidget {
 class _CreateApiKeySheetBodyState
     extends ConsumerState<_CreateApiKeySheetBody> {
   final TextEditingController _nameController = TextEditingController();
+  ApiKeyScope _scope = ApiKeyScope.readOnly;
+  bool _allProjects = true;
+  final Set<String> _selectedProjectIds = <String>{};
   String? _errorText;
   bool _submitting = false;
 
@@ -676,10 +710,18 @@ class _CreateApiKeySheetBodyState
       _submitting = true;
     });
 
+    final scopedProjectIds = (!_allProjects && _selectedProjectIds.isNotEmpty)
+        ? _selectedProjectIds.toList()
+        : null;
+
     try {
       final created = await ref
           .read(apiKeysControllerProvider.notifier)
-          .createKey(name: trimmed);
+          .createKey(
+            name: trimmed,
+            scope: _scope,
+            projectIds: scopedProjectIds,
+          );
       if (mounted) {
         Navigator.of(context).pop(created);
       }
@@ -702,6 +744,11 @@ class _CreateApiKeySheetBodyState
 
   @override
   Widget build(BuildContext context) {
+    final projects =
+        ref.watch(projectsStreamProvider(includeArchived: false)).value ??
+        const <Project>[];
+    final textTheme = context.textTheme;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -716,6 +763,68 @@ class _CreateApiKeySheetBodyState
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
         ),
+        const SizedBox(height: NotSpacing.md),
+        NotSegmentedControl<ApiKeyScope>(
+          selected: _scope,
+          enabled: !_submitting,
+          onChanged: (value) => setState(() => _scope = value),
+          segments: const [
+            NotSegment<ApiKeyScope>(
+              value: ApiKeyScope.readOnly,
+              label: AppStrings.apiKeyScopeReadOnly,
+              icon: LucideIcons.eye,
+            ),
+            NotSegment<ApiKeyScope>(
+              value: ApiKeyScope.readWrite,
+              label: AppStrings.apiKeyScopeReadWrite,
+              icon: LucideIcons.pencil,
+            ),
+          ],
+        ),
+        if (projects.isNotEmpty) ...[
+          const SizedBox(height: NotSpacing.md),
+          Text(AppStrings.apiKeyProjectsLabel, style: textTheme.labelLarge),
+          const SizedBox(height: NotSpacing.xs),
+          Wrap(
+            spacing: NotSpacing.xs,
+            runSpacing: NotSpacing.xs,
+            children: [
+              FilterChip(
+                label: const Text(AppStrings.apiKeyAllProjects),
+                selected: _allProjects,
+                onSelected: _submitting
+                    ? null
+                    : (_) {
+                        setState(() {
+                          _allProjects = true;
+                          _selectedProjectIds.clear();
+                        });
+                      },
+              ),
+              for (final project in projects)
+                FilterChip(
+                  label: Text(project.name),
+                  selected:
+                      !_allProjects && _selectedProjectIds.contains(project.id),
+                  onSelected: _submitting
+                      ? null
+                      : (selected) {
+                          setState(() {
+                            _allProjects = false;
+                            if (selected) {
+                              _selectedProjectIds.add(project.id);
+                            } else {
+                              _selectedProjectIds.remove(project.id);
+                              if (_selectedProjectIds.isEmpty) {
+                                _allProjects = true;
+                              }
+                            }
+                          });
+                        },
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: NotSpacing.lg),
         Row(
           children: [

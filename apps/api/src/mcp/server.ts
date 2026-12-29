@@ -2,6 +2,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { Db } from '../db/client'
 import type { ActorContext } from '../middleware/auth'
 import { MCP_TOOL_INSTRUCTIONS, registerReadTools } from './tools'
+import { registerWriteTools } from './write-tools'
 
 export function createNotMcpHandler(db: Db, actor: ActorContext) {
 	return createMcpHandler(
@@ -14,6 +15,7 @@ export function createNotMcpHandler(db: Db, actor: ActorContext) {
 				},
 			)
 			registerReadTools(server, db, actor)
+			registerWriteTools(server, db, actor)
 			return server
 		},
 		{ legacy: 'stateless', maxSubscriptions: 0 },

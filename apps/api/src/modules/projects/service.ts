@@ -17,7 +17,12 @@ import {
 	resolvePageLimit,
 	resolveTimestampCursor,
 } from '../../utils/pagination'
-import { assertProjectMember, ProjectArchivedError, ProjectNotFoundError } from './access'
+import {
+	assertProjectMember,
+	buildAllowedProjectIdsCondition,
+	ProjectArchivedError,
+	ProjectNotFoundError,
+} from './access'
 import type {
 	CreateProjectBody,
 	DeletedProject,
@@ -125,7 +130,12 @@ export const ProjectsService = {
 	list: async (
 		db: Db,
 		userId: string,
-		options: { includeArchived?: boolean; cursor?: string; limit?: number } = {},
+		options: {
+			includeArchived?: boolean
+			cursor?: string
+			limit?: number
+			allowedProjectIds?: string[] | null
+		} = {},
 	): Promise<PaginatedProjects> => {
 		const limit = resolvePageLimit(options.limit)
 		const conditions: SQL[] = [
@@ -133,6 +143,10 @@ export const ProjectsService = {
 			isNull(projectMembers.deletedAt),
 			isNull(projects.deletedAt),
 		]
+		const scopeCondition = buildAllowedProjectIdsCondition(projects.id, options.allowedProjectIds)
+		if (scopeCondition) {
+			conditions.push(scopeCondition)
+		}
 		if (!options.includeArchived) {
 			conditions.push(isNull(projects.archivedAt))
 		}

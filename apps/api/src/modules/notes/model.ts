@@ -5,9 +5,10 @@ import { PaginationQuerySchema, paginatedResponseSchema } from '../../utils/pagi
 export { ErrorResponseSchema } from '../../utils/errors'
 
 export const NOTE_BODY_PREVIEW_LENGTH = 240
+export const MAX_NOTE_BODY_CHARS = 200_000
 
 const NoteTitleSchema = z.string().trim().min(1).max(200)
-const NoteBodyMarkdownSchema = z.string().max(200_000)
+const NoteBodyMarkdownSchema = z.string().max(MAX_NOTE_BODY_CHARS)
 const ExpectedVersionSchema = z.number().int().min(1).max(MAX_EXPECTED_VERSION)
 
 export const NoteSchema = z.object({
@@ -77,6 +78,12 @@ export const MoveNoteBodySchema = z.object({
 	target_project_id: z.uuid(),
 })
 
+export const AppendNoteBodySchema = z.object({
+	expected_version: ExpectedVersionSchema,
+	content: z.string().min(1).max(100_000),
+	separator: z.string().max(16).optional(),
+})
+
 export const DeleteNoteQuerySchema = ExpectedVersionQuerySchema
 
 export const DeletedNoteSchema = DeletedRecordSchema
@@ -89,5 +96,6 @@ export type ListProjectNotesQuery = z.infer<typeof ListProjectNotesQuerySchema>
 export type CreateNoteBody = z.infer<typeof CreateNoteBodySchema>
 export type UpdateNoteBody = z.infer<typeof UpdateNoteBodySchema>
 export type MoveNoteBody = z.infer<typeof MoveNoteBodySchema>
+export type AppendNoteBody = z.infer<typeof AppendNoteBodySchema>
 export type DeleteNoteQuery = z.infer<typeof DeleteNoteQuerySchema>
 export type DeletedNote = z.infer<typeof DeletedNoteSchema>

@@ -1,6 +1,12 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
+import {
+	type AuthProviderOptions,
+	assertActorProjectScope,
+	PERMISSIONS,
+	withAuthenticatedDb,
+} from '../../middleware/auth'
+import { assertProjectMember } from '../projects/access'
 import {
 	CreateNoteBodySchema,
 	DeletedNoteSchema,
@@ -41,6 +47,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							includeArchivedProjects: query.include_archived_projects === 'true',
 							cursor: query.cursor,
 							limit: query.limit,
+							allowedProjectIds: actor.allowedProjectIds,
 						}),
 					{ permissions: PERMISSIONS.notesRead },
 				),
@@ -64,11 +71,15 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) =>
-						NotesService.listByProject(db, actor.userId, params.projectId, {
+					async (db, actor) => {
+						await assertProjectMember(db, actor.userId, params.projectId, {
+							allowedProjectIds: actor.allowedProjectIds,
+						})
+						return NotesService.listByProject(db, actor.userId, params.projectId, {
 							cursor: query.cursor,
 							limit: query.limit,
-						}),
+						})
+					},
 					{ permissions: PERMISSIONS.notesRead },
 				),
 		)
@@ -93,6 +104,9 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					async (db, actor) => {
+						await assertProjectMember(db, actor.userId, params.projectId, {
+							allowedProjectIds: actor.allowedProjectIds,
+						})
 						const note = await NotesService.create(db, params.projectId, body, actor)
 						set.status = 201
 						return note
@@ -118,7 +132,11 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => NotesService.getById(db, actor.userId, params.noteId),
+					async (db, actor) => {
+						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
+						assertActorProjectScope(actor, note.projectId)
+						return NotesService.getById(db, actor.userId, params.noteId)
+					},
 					{ permissions: PERMISSIONS.notesRead },
 				),
 		)
@@ -142,7 +160,11 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => NotesService.update(db, actor.userId, params.noteId, body),
+					async (db, actor) => {
+						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
+						assertActorProjectScope(actor, note.projectId)
+						return NotesService.update(db, actor.userId, params.noteId, body, actor)
+					},
 					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)
@@ -166,7 +188,17 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => NotesService.remove(db, actor.userId, params.noteId, query.expected_version),
+					async (db, actor) => {
+						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
+						assertActorProjectScope(actor, note.projectId)
+						return NotesService.remove(
+							db,
+							actor.userId,
+							params.noteId,
+							query.expected_version,
+							actor.allowedProjectIds,
+						)
+					},
 					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)
@@ -190,7 +222,14 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => NotesService.move(db, actor.userId, params.noteId, body),
+					async (db, actor) => {
+						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
+						assertActorProjectScope(actor, note.projectId)
+						await assertProjectMember(db, actor.userId, body.target_project_id, {
+							allowedProjectIds: actor.allowedProjectIds,
+						})
+						return NotesService.move(db, actor.userId, params.noteId, body, actor.allowedProjectIds)
+					},
 					{ permissions: PERMISSIONS.notesWrite },
 				),
 		)

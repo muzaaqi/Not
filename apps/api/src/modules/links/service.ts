@@ -131,6 +131,15 @@ async function softDeleteActiveLinks(
 }
 
 export const LinksService = {
+	getMemberLink: async (
+		db: Db,
+		userId: string,
+		linkId: string,
+	): Promise<{ id: string; projectId: string }> => {
+		const row = await requireMemberLink(db, userId, linkId)
+		return { id: row.id, projectId: row.projectId }
+	},
+
 	softDeleteActiveLinksForNote: async (transaction: Db, noteId: string, now: Date): Promise<void> =>
 		softDeleteActiveLinks(transaction, eq(taskNoteLinks.noteId, noteId), now),
 
@@ -196,6 +205,7 @@ export const LinksService = {
 				await assertProjectMember(transaction, actor.userId, task.projectId, {
 					lock: 'share',
 					requireUnarchived: true,
+					allowedProjectIds: actor.allowedProjectIds,
 				})
 
 				const [created] = await transaction
@@ -230,6 +240,7 @@ export const LinksService = {
 				await assertProjectMember(transaction, actor.userId, lockedTask.projectId, {
 					lock: 'share',
 					requireUnarchived: true,
+					allowedProjectIds: actor.allowedProjectIds,
 				})
 
 				const createdNote = await NotesService.createInProject(
@@ -262,13 +273,20 @@ export const LinksService = {
 		)
 	},
 
-	remove: async (db: Db, userId: string, linkId: string, expectedVersion: number): Promise<DeletedLink> => {
+	remove: async (
+		db: Db,
+		userId: string,
+		linkId: string,
+		expectedVersion: number,
+		allowedProjectIds?: string[] | null,
+	): Promise<DeletedLink> => {
 		const initial = await requireMemberLink(db, userId, linkId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds,
 			})
 			const existing = await requireMemberLink(transaction, userId, linkId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {
@@ -301,5 +319,31 @@ export const LinksService = {
 				version: deleted.version,
 			}
 		})
+	},
+
+	softDeleteForRevert: async (
+		transaction: Db,
+		projectId: string,
+		linkId: string,
+		now: Date,
+	): Promise<void> => {
+		const [deletedLink] = await transaction
+			.update(taskNoteLinks)
+			.set({
+				deletedAt: now,
+				updatedAt: now,
+				version: sql`${taskNoteLinks.version} + 1`,
+			})
+			.where(
+				and(
+					eq(taskNoteLinks.id, linkId),
+					eq(taskNoteLinks.projectId, projectId),
+					isNull(taskNoteLinks.deletedAt),
+				),
+			)
+			.returning({ id: taskNoteLinks.id })
+		if (!deletedLink) {
+			throw new ConflictError('Link is no longer available in this project to revert')
+		}
 	},
 }

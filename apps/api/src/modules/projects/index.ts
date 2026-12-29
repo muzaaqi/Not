@@ -1,6 +1,11 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
+import {
+	type AuthProviderOptions,
+	assertActorProjectScope,
+	PERMISSIONS,
+	withAuthenticatedDb,
+} from '../../middleware/auth'
 import {
 	CreateProjectBodySchema,
 	DeletedProjectSchema,
@@ -38,6 +43,7 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 							includeArchived: query.include_archived === 'true',
 							cursor: query.cursor,
 							limit: query.limit,
+							allowedProjectIds: actor.allowedProjectIds,
 						}),
 					{ permissions: PERMISSIONS.projectsRead },
 				),
@@ -60,7 +66,11 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => ProjectsService.getById(db, actor.userId, params.projectId),
+					async (db, actor) => {
+						const project = await ProjectsService.getById(db, actor.userId, params.projectId)
+						assertActorProjectScope(actor, project.id)
+						return project
+					},
 					{ permissions: PERMISSIONS.projectsRead },
 				),
 		)
@@ -109,7 +119,11 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => ProjectsService.update(db, actor.userId, params.projectId, body),
+					async (db, actor) => {
+						await ProjectsService.getById(db, actor.userId, params.projectId)
+						assertActorProjectScope(actor, params.projectId)
+						return ProjectsService.update(db, actor.userId, params.projectId, body)
+					},
 					{ permissions: PERMISSIONS.projectsWrite },
 				),
 		)
@@ -133,7 +147,11 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => ProjectsService.remove(db, actor.userId, params.projectId, query.expected_version),
+					async (db, actor) => {
+						await ProjectsService.getById(db, actor.userId, params.projectId)
+						assertActorProjectScope(actor, params.projectId)
+						return ProjectsService.remove(db, actor.userId, params.projectId, query.expected_version)
+					},
 					{ permissions: PERMISSIONS.projectsWrite },
 				),
 		)

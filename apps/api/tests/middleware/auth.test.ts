@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'bun:test'
 import type { Db, DbProvider } from '../../src/db/client'
+import { projects } from '../../src/db/schema'
 import {
 	assertActorPermissions,
+	assertActorProjectScope,
+	assertHumanActor,
 	extractBearerApiKey,
+	hasAnyPermission,
 	resolveActor,
 	withAuthenticatedDb,
 } from '../../src/middleware/auth'
+import {
+	assertProjectMember,
+	buildAllowedProjectIdsCondition,
+	ProjectNotFoundError,
+} from '../../src/modules/projects/access'
 import { ForbiddenError, TooManyRequestsError } from '../../src/utils/errors'
 
 const dummyAuthConfig = {
@@ -198,7 +207,142 @@ describe('resolveActor with Bearer not_ API keys', () => {
 			apiKeyId: 'key-123',
 			label: 'claude-desktop',
 			permissions: { projects: ['read'], tasks: ['read'], notes: ['read'] },
+			allowedProjectIds: null,
 		})
+	})
+
+	it('parses metadata.project_ids into allowedProjectIds and ignores invalid values', async () => {
+		const projectIdA = '11111111-1111-4111-8111-111111111111'
+		const projectIdB = '22222222-2222-4222-8222-222222222222'
+		const actor = await resolveActor(
+			dummyDb,
+			new Headers({ authorization: 'Bearer not_scoped_key' }),
+			dummyAuthConfig,
+			[],
+			{
+				verifyApiKey: async () => ({
+					valid: true,
+					error: null,
+					key: {
+						id: 'key-scoped',
+						referenceId: 'user-42',
+						name: 'scoped-agent',
+						permissions: { projects: ['read'], tasks: ['read', 'write'], notes: ['read', 'write'] },
+						metadata: { project_ids: [projectIdA, 'not-a-uuid', projectIdB, projectIdA] },
+					},
+				}),
+				getSession: async () => null,
+			},
+		)
+		expect(actor?.allowedProjectIds).toEqual([projectIdA, projectIdB])
+	})
+
+	it('fails closed (empty allowedProjectIds) on corrupt or invalid project_ids metadata and lowercases UUIDs', async () => {
+		const upperId = '11111111-1111-4111-8111-111111111111'.toUpperCase()
+		const actorUpper = await resolveActor(
+			dummyDb,
+			new Headers({ authorization: 'Bearer not_upper' }),
+			dummyAuthConfig,
+			[],
+			{
+				verifyApiKey: async () => ({
+					valid: true,
+					error: null,
+					key: {
+						id: 'key-u',
+						referenceId: 'user-1',
+						name: 'upper',
+						permissions: { projects: ['read'] },
+						metadata: { project_ids: [upperId] },
+					},
+				}),
+				getSession: async () => null,
+			},
+		)
+		expect(actorUpper?.allowedProjectIds).toEqual([upperId.toLowerCase()])
+
+		const actorCorrupt = await resolveActor(
+			dummyDb,
+			new Headers({ authorization: 'Bearer not_corrupt' }),
+			dummyAuthConfig,
+			[],
+			{
+				verifyApiKey: async () => ({
+					valid: true,
+					error: null,
+					key: {
+						id: 'key-c',
+						referenceId: 'user-1',
+						name: 'corrupt',
+						permissions: { projects: ['read'] },
+						metadata: '{not-valid-json',
+					},
+				}),
+				getSession: async () => null,
+			},
+		)
+		expect(actorCorrupt?.allowedProjectIds).toEqual([])
+		if (!actorCorrupt) throw new Error('Expected actorCorrupt to be defined')
+		expect(() => assertActorProjectScope(actorCorrupt, upperId.toLowerCase())).toThrow(ForbiddenError)
+	})
+})
+
+describe('assertActorProjectScope and assertHumanActor', () => {
+	it('enforces allowedProjectIds for agent actors and allows unrestricted or human actors', () => {
+		const projectA = '11111111-1111-4111-8111-111111111111'
+		const projectB = '22222222-2222-4222-8222-222222222222'
+		expect(() =>
+			assertActorProjectScope(
+				{ userId: 'u1', kind: 'human', apiKeyId: null, label: null, allowedProjectIds: [projectA] },
+				projectB,
+			),
+		).not.toThrow()
+		expect(() =>
+			assertActorProjectScope(
+				{ userId: 'u1', kind: 'agent', apiKeyId: 'k1', label: 'a', allowedProjectIds: null },
+				projectB,
+			),
+		).not.toThrow()
+		expect(() =>
+			assertActorProjectScope(
+				{ userId: 'u1', kind: 'agent', apiKeyId: 'k1', label: 'a', allowedProjectIds: [projectA] },
+				projectA,
+			),
+		).not.toThrow()
+		expect(() =>
+			assertActorProjectScope(
+				{ userId: 'u1', kind: 'agent', apiKeyId: 'k1', label: 'a', allowedProjectIds: [projectA] },
+				projectB,
+			),
+		).toThrow(ForbiddenError)
+	})
+
+	it('assertHumanActor rejects agent actors with ForbiddenError', () => {
+		expect(() => assertHumanActor({ userId: 'u1', kind: 'human', apiKeyId: null, label: null })).not.toThrow()
+		expect(() => assertHumanActor({ userId: 'u1', kind: 'agent', apiKeyId: 'k1', label: 'agent' })).toThrow(
+			ForbiddenError,
+		)
+	})
+
+	it('hasAnyPermission allows read or write scoped agent keys', () => {
+		expect(
+			hasAnyPermission({
+				userId: 'u1',
+				kind: 'agent',
+				apiKeyId: 'k1',
+				label: 'writer',
+				permissions: { tasks: ['write'] },
+			}),
+		).toBe(true)
+		expect(
+			hasAnyPermission({
+				userId: 'u1',
+				kind: 'agent',
+				apiKeyId: 'k1',
+				label: 'empty',
+				permissions: {},
+			}),
+		).toBe(false)
 	})
 })
 
@@ -226,5 +370,59 @@ describe('withAuthenticatedDb permission enforcement', () => {
 			),
 		).rejects.toBeInstanceOf(ForbiddenError)
 		expect(workCalled).toBe(false)
+	})
+})
+
+describe('buildAllowedProjectIdsCondition and assertProjectMember scope', () => {
+	it('builds undefined for null/undefined, false predicate for empty array, and inArray for non-empty list', () => {
+		expect(buildAllowedProjectIdsCondition(projects.id, null)).toBeUndefined()
+		expect(buildAllowedProjectIdsCondition(projects.id, undefined)).toBeUndefined()
+		expect(buildAllowedProjectIdsCondition(projects.id, [])).toBeDefined()
+		expect(
+			buildAllowedProjectIdsCondition(projects.id, ['11111111-1111-4111-8111-111111111111']),
+		).toBeDefined()
+	})
+
+	it('throws 404 when not a member before checking allowedProjectIds (403)', async () => {
+		const missingDb = {
+			select: () => ({
+				from: () => ({
+					innerJoin: () => ({
+						where: () => ({
+							limit: async () => [],
+						}),
+					}),
+				}),
+			}),
+		} as unknown as Db
+		await expect(
+			assertProjectMember(missingDb, 'user-1', '22222222-2222-4222-8222-222222222222', {
+				allowedProjectIds: ['11111111-1111-4111-8111-111111111111'],
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+
+		const memberDb = {
+			select: () => ({
+				from: () => ({
+					innerJoin: () => ({
+						where: () => ({
+							limit: async () => [
+								{
+									projectId: '22222222-2222-4222-8222-222222222222',
+									userId: 'user-1',
+									role: 'owner',
+									archivedAt: null,
+								},
+							],
+						}),
+					}),
+				}),
+			}),
+		} as unknown as Db
+		await expect(
+			assertProjectMember(memberDb, 'user-1', '22222222-2222-4222-8222-222222222222', {
+				allowedProjectIds: ['11111111-1111-4111-8111-111111111111'],
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError)
 	})
 })

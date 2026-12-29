@@ -262,6 +262,31 @@ abstract final class AppStrings {
   static const String apiKeyDisabledLabel = 'Disabled';
   static const String doneLabel = 'Done';
   static const String offlineSessionLabel = 'Offline session';
+  static const String apiKeyScopeReadOnly = 'Read only';
+  static const String apiKeyScopeReadWrite = 'Read and write';
+  static const String apiKeyProjectsLabel = 'Project access';
+  static const String apiKeyAllProjects = 'All projects';
+  static const String apiKeyProjectsSelectedSuffix = 'projects';
+  static const String apiKeyProjectSingular = 'project';
+  static const String agentActivityTitle = 'Agent activity';
+  static const String agentActivitySubtitle =
+      'Review and revert changes made by AI agents.';
+  static const String emptyAgentActivityTitle = 'No agent activity yet';
+  static const String emptyAgentActivityBody =
+      'Changes made by MCP agents appear here with one-tap revert.';
+  static const String errorLoadAgentActivity =
+      'Could not load agent activity right now.';
+  static const String agentActivityRevert = 'Revert';
+  static const String agentActivityReverted = 'Reverted';
+  static const String agentActivityRevertConfirmTitle = 'Revert agent change?';
+  static const String agentActivityRevertConfirmBody =
+      'This restores the previous state or removes the created item.';
+  static const String agentActivityRevertSuccess = 'Change reverted';
+  static const String agentActionCreateTask = 'Created task';
+  static const String agentActionUpdateTask = 'Updated task';
+  static const String agentActionCreateNote = 'Created note';
+  static const String agentActionAppendNote = 'Appended to note';
+  static const String agentActionLinkTaskNote = 'Linked task and note';
 
   static const List<String> allValues = [
     appName,
@@ -490,5 +515,26 @@ abstract final class AppStrings {
     apiKeyDisabledLabel,
     doneLabel,
     offlineSessionLabel,
+    apiKeyScopeReadOnly,
+    apiKeyScopeReadWrite,
+    apiKeyProjectsLabel,
+    apiKeyAllProjects,
+    apiKeyProjectsSelectedSuffix,
+    apiKeyProjectSingular,
+    agentActivityTitle,
+    agentActivitySubtitle,
+    emptyAgentActivityTitle,
+    emptyAgentActivityBody,
+    errorLoadAgentActivity,
+    agentActivityRevert,
+    agentActivityReverted,
+    agentActivityRevertConfirmTitle,
+    agentActivityRevertConfirmBody,
+    agentActivityRevertSuccess,
+    agentActionCreateTask,
+    agentActionUpdateTask,
+    agentActionCreateNote,
+    agentActionAppendNote,
+    agentActionLinkTaskNote,
   ];
 }

@@ -7,4 +7,5 @@ abstract final class AppRoutes {
   static const String notes = '/notes';
   static String noteDetail(String noteId) => '/notes/$noteId';
   static const String settings = '/settings';
+  static const String agentActivity = '/settings/agent-activity';
 }

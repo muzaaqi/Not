@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../../db/client'
 import { tasks } from '../../../db/schema'
 import type { ActorContext } from '../../../middleware/auth'
-import { ConflictError, UnprocessableError } from '../../../utils/errors'
+import { ConflictError, MAX_PG_INT, UnprocessableError } from '../../../utils/errors'
 import { LinksService } from '../../links/service'
 import { assertProjectMember } from '../../projects/access'
 import type {
@@ -39,6 +39,7 @@ export const taskMutations = {
 			await assertProjectMember(transaction, userId, projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds: actor.allowedProjectIds,
 			})
 			if (parentId !== null) {
 				const [parent] = await transaction
@@ -82,13 +83,20 @@ export const taskMutations = {
 		})
 	},
 
-	update: async (db: Db, userId: string, taskId: string, body: UpdateTaskBody): Promise<Task> => {
+	update: async (
+		db: Db,
+		userId: string,
+		taskId: string,
+		body: UpdateTaskBody,
+		allowedProjectIds?: string[] | null,
+	): Promise<Task> => {
 		const initial = await requireMemberTask(db, userId, taskId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds,
 			})
 			const existing = await requireMemberTask(transaction, userId, taskId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {
@@ -123,13 +131,20 @@ export const taskMutations = {
 		})
 	},
 
-	remove: async (db: Db, userId: string, taskId: string, expectedVersion: number): Promise<DeletedTask> => {
+	remove: async (
+		db: Db,
+		userId: string,
+		taskId: string,
+		expectedVersion: number,
+		allowedProjectIds?: string[] | null,
+	): Promise<DeletedTask> => {
 		const initial = await requireMemberTask(db, userId, taskId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds,
 			})
 			const existing = await requireMemberTask(transaction, userId, taskId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {
@@ -185,9 +200,15 @@ export const taskMutations = {
 		})
 	},
 
-	move: async (db: Db, userId: string, taskId: string, body: MoveTaskBody): Promise<Task> => {
+	move: async (
+		db: Db,
+		userId: string,
+		taskId: string,
+		body: MoveTaskBody,
+		allowedProjectIds?: string[] | null,
+	): Promise<Task> => {
 		const current = await requireMemberTask(db, userId, taskId)
-		await assertProjectMember(db, userId, body.target_project_id)
+		await assertProjectMember(db, userId, body.target_project_id, { allowedProjectIds })
 		if (current.parentId !== null) {
 			throw new ConflictError('Subtasks cannot be moved independently')
 		}
@@ -206,6 +227,7 @@ export const taskMutations = {
 				await assertProjectMember(transaction, userId, projectIdToLock, {
 					lock: 'share',
 					requireUnarchived: true,
+					allowedProjectIds,
 				})
 			}
 			const lockedParent = await requireMemberTask(transaction, userId, taskId, { lock: 'update' })
@@ -272,6 +294,7 @@ export const taskMutations = {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds: actor.allowedProjectIds,
 			})
 			const current = await requireMemberTask(transaction, userId, taskId, { lock: 'share' })
 			if (current.projectId !== initial.projectId) {
@@ -334,7 +357,13 @@ export const taskMutations = {
 		})
 	},
 
-	reorder: async (db: Db, userId: string, projectId: string, body: ReorderTasksBody): Promise<Task[]> => {
+	reorder: async (
+		db: Db,
+		userId: string,
+		projectId: string,
+		body: ReorderTasksBody,
+		allowedProjectIds?: string[] | null,
+	): Promise<Task[]> => {
 		const parentId = body.parent_id ?? null
 		const itemIds = body.items.map((item) => item.id)
 		const now = new Date()
@@ -343,6 +372,7 @@ export const taskMutations = {
 			await assertProjectMember(transaction, userId, projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds,
 			})
 			const existingRows = await transaction
 				.select({ id: tasks.id })
@@ -391,5 +421,79 @@ export const taskMutations = {
 			}
 			return reordered
 		})
+	},
+
+	softDeleteForRevert: async (
+		transaction: Db,
+		projectId: string,
+		taskId: string,
+		now: Date,
+	): Promise<void> => {
+		const [parentTask] = await transaction
+			.select({ id: tasks.id })
+			.from(tasks)
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!parentTask) {
+			throw new ConflictError('Task is no longer available in this project to revert')
+		}
+		const subtaskRows = await transaction
+			.select({ id: tasks.id })
+			.from(tasks)
+			.where(and(eq(tasks.parentId, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+			.orderBy(asc(tasks.id))
+			.for('update')
+		const taskIdsToDelete = [taskId, ...subtaskRows.map((row) => row.id)]
+		await transaction
+			.update(tasks)
+			.set({ deletedAt: now, updatedAt: now, version: sql`${tasks.version} + 1` })
+			.where(and(inArray(tasks.id, taskIdsToDelete), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+		await LinksService.softDeleteActiveLinksForTasks(transaction, taskIdsToDelete, now)
+	},
+
+	restoreSnapshotForRevert: async (
+		transaction: Db,
+		projectId: string,
+		taskId: string,
+		snapshot: Record<string, unknown>,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		const [currentTask] = await transaction
+			.select({ id: tasks.id, version: tasks.version })
+			.from(tasks)
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentTask) {
+			throw new ConflictError('Task is no longer available in this project to revert')
+		}
+		if (expectedAfterVersion !== undefined && currentTask.version !== expectedAfterVersion) {
+			throw new ConflictError('Task was modified after this agent action')
+		}
+		const patch: Omit<Partial<typeof tasks.$inferInsert>, 'version'> & {
+			version: ReturnType<typeof sql>
+		} = {
+			updatedAt: now,
+			version: sql`${tasks.version} + 1`,
+		}
+		if (typeof snapshot.title === 'string') patch.title = snapshot.title
+		if (typeof snapshot.description === 'string') patch.description = snapshot.description
+		if (snapshot.status === 'todo' || snapshot.status === 'doing' || snapshot.status === 'done') {
+			patch.status = snapshot.status
+		}
+		if (
+			typeof snapshot.position === 'number' &&
+			Number.isInteger(snapshot.position) &&
+			snapshot.position >= 0 &&
+			snapshot.position <= MAX_PG_INT
+		) {
+			patch.position = snapshot.position
+		}
+		await transaction
+			.update(tasks)
+			.set(patch)
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
 	},
 }
