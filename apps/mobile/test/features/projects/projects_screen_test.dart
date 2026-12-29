@@ -254,13 +254,16 @@ void main() {
     },
   );
 
-  testWidgets('renders settings button in Projects header', (tester) async {
-    await tester.pumpWidget(
-      _wrapScreen(projectsStream: Stream.value(const <Project>[])),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'omits settings button in Projects header now that it lives on Home',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrapScreen(projectsStream: Stream.value(const <Project>[])),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel(AppStrings.settingsTitle), findsOneWidget);
-    expect(find.bySemanticsLabel(AppStrings.signOut), findsNothing);
-  });
+      expect(find.bySemanticsLabel(AppStrings.settingsTitle), findsNothing);
+      expect(find.bySemanticsLabel(AppStrings.signOut), findsNothing);
+    },
+  );
 }

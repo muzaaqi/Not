@@ -21,6 +21,7 @@ class AppShell extends StatelessWidget {
   final String addSemanticLabel;
 
   static const List<NotNavDestination> _destinations = [
+    NotNavDestination(label: AppStrings.navHome, icon: LucideIcons.house),
     NotNavDestination(
       label: AppStrings.navProjects,
       icon: LucideIcons.folderKanban,
@@ -30,7 +31,6 @@ class AppShell extends StatelessWidget {
       label: AppStrings.navNotes,
       icon: LucideIcons.notebookPen,
     ),
-    NotNavDestination(label: AppStrings.searchTitle, icon: LucideIcons.search),
   ];
 
   @override

@@ -64,10 +64,6 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     });
   }
 
-  void _openSettings() {
-    GoRouter.maybeOf(context)?.push(AppRoutes.settings);
-  }
-
   @override
   Widget build(BuildContext context) {
     final projectsAsync = ref.watch(
@@ -103,12 +99,6 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: context.textTheme.headlineMedium,
                   ),
-                ),
-                NotButton(
-                  variant: NotButtonVariant.icon,
-                  icon: LucideIcons.settings,
-                  semanticLabel: AppStrings.settingsTitle,
-                  onPressed: _openSettings,
                 ),
               ],
             ),
