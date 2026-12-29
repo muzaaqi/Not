@@ -600,7 +600,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     },
                   ),
                 ),
-                if (effectiveMode == NoteEditorMode.read)
+                if (effectiveMode == NoteEditorMode.read &&
+                    parseMarkdownHeadings(_bodyController.text).isNotEmpty)
                   NotButton(
                     variant: NotButtonVariant.icon,
                     icon: LucideIcons.listTree,
@@ -835,20 +836,36 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                 return const SizedBox.shrink();
                               }
                               return Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: NotSpacing.sm,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: scheme.surfaceContainer,
-                                  border: Border(
-                                    top: BorderSide(
-                                      color: scheme.outlineVariant,
+                                  color: scheme.surfaceContainerLow,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(NotRadius.xl2),
+                                  ),
+                                  border: Border.all(
+                                    color: scheme.outlineVariant.withValues(
+                                      alpha: 0.8,
                                     ),
                                   ),
+                                  boxShadow: NotShadows.floating(scheme),
                                 ),
+                                clipBehavior: Clip.antiAlias,
                                 constraints: const BoxConstraints(
                                   maxHeight: 180,
                                 ),
-                                child: ListView.builder(
+                                child: ListView.separated(
                                   shrinkWrap: true,
                                   itemCount: suggestions.length,
+                                  separatorBuilder: (_, _) => Divider(
+                                    height: 1,
+                                    indent: NotSpacing.md,
+                                    endIndent: NotSpacing.md,
+                                    color: scheme.outlineVariant.withValues(
+                                      alpha: 0.6,
+                                    ),
+                                  ),
                                   itemBuilder: (context, index) {
                                     final item = suggestions[index];
                                     return ListTile(

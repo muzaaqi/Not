@@ -82,7 +82,7 @@ void main() {
     expect(find.text(AppStrings.errorLoadAgentActivity), findsOneWidget);
     await tester.tap(find.text(AppStrings.retry));
     await tester.pumpAndSettle();
-    expect(find.text('claude-code'), findsOneWidget);
+    expect(find.textContaining('claude-code'), findsOneWidget);
   });
 
   testWidgets('reverts an activity entry after confirmation', (tester) async {

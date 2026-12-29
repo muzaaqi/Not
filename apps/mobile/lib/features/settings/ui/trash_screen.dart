@@ -167,48 +167,51 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                       );
                       return NotCard(
                         size: NotCardSize.sm,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        color: scheme.surfaceContainer,
+                        borderColor: scheme.outlineVariant.withValues(
+                          alpha: 0.6,
+                        ),
+                        showShadow: false,
+                        child: Row(
                           children: [
-                            Wrap(
-                              spacing: NotSpacing.xs,
-                              runSpacing: NotSpacing.xs,
-                              children: [
-                                NotBadge(
-                                  label: _entityLabel(item.entityType),
-                                  icon: _entityIcon(item.entityType),
-                                  variant: NotBadgeVariant.outline,
-                                ),
-                                NotBadge(
-                                  label: item.projectName,
-                                  variant: NotBadgeVariant.neutral,
-                                ),
-                              ],
+                            Icon(
+                              _entityIcon(item.entityType),
+                              size: NotIconSize.md,
+                              color: scheme.onSurfaceVariant,
                             ),
-                            const SizedBox(height: NotSpacing.sm),
-                            Text(item.title, style: textTheme.titleSmall),
-                            const SizedBox(height: NotSpacing.sm),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    formattedTime,
+                            const SizedBox(width: NotSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.titleSmall,
+                                  ),
+                                  const SizedBox(height: NotSpacing.xxs),
+                                  Text(
+                                    '${_entityLabel(item.entityType)} · ${item.projectName} · $formattedTime',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
                                     ),
                                   ),
-                                ),
-                                NotButton(
-                                  label: AppStrings.trashRestore,
-                                  icon: LucideIcons.rotateCcw,
-                                  variant: NotButtonVariant.outline,
-                                  size: NotButtonSize.sm,
-                                  isLoading: isRestoring,
-                                  onPressed: isRestoring
-                                      ? null
-                                      : () => _restoreItem(item),
-                                ),
-                              ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: NotSpacing.sm),
+                            NotButton(
+                              label: AppStrings.trashRestore,
+                              icon: LucideIcons.rotateCcw,
+                              variant: NotButtonVariant.outline,
+                              size: NotButtonSize.sm,
+                              isLoading: isRestoring,
+                              onPressed: isRestoring
+                                  ? null
+                                  : () => _restoreItem(item),
                             ),
                           ],
                         ),
