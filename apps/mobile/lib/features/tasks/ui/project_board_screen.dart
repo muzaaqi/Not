@@ -13,6 +13,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../home/data/recent_items_store.dart';
 import '../../notes/providers/notes_providers.dart';
 import '../../notes/ui/create_note_sheet.dart';
 import '../../notes/ui/note_actions_sheet.dart';
@@ -43,6 +44,176 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
   TaskStatus _selectedStatus = TaskStatus.todo;
   String _notesQuery = '';
   final Set<String> _advancingTaskIds = <String>{};
+  final Set<String> _selectedTaskIds = <String>{};
+  bool _isSelectionMode = false;
+  bool _doneCollapsed = false;
+  bool _recordedRecentOpen = false;
+
+  void _toggleSelection(String taskId) {
+    setState(() {
+      if (_selectedTaskIds.contains(taskId)) {
+        _selectedTaskIds.remove(taskId);
+      } else {
+        _selectedTaskIds.add(taskId);
+      }
+      if (_selectedTaskIds.isEmpty) {
+        _isSelectionMode = false;
+      }
+    });
+  }
+
+  void _enterSelection(String taskId) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _isSelectionMode = true;
+      _selectedTaskIds.add(taskId);
+    });
+  }
+
+  void _clearSelection() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedTaskIds.clear();
+    });
+  }
+
+  Future<void> _bulkChangeStatus(TaskStatus targetStatus) async {
+    final ids = List<String>.from(_selectedTaskIds);
+    final controller = ref.read(tasksControllerProvider.notifier);
+    _clearSelection();
+    for (final id in ids) {
+      await controller.updateTask(taskId: id, status: targetStatus);
+    }
+  }
+
+  Future<void> _bulkMoveToProject(List<Project> targetProjects) async {
+    if (targetProjects.isEmpty) {
+      return;
+    }
+    final chosenProjectId = await showNotBottomSheet<String>(
+      context: context,
+      title: AppStrings.moveToProject,
+      builder: (pickerContext) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final project in targetProjects)
+              ListTile(
+                minTileHeight: NotSizes.minTouchTarget,
+                leading: const Icon(LucideIcons.folder, size: NotIconSize.md),
+                title: Text(project.name),
+                onTap: () => Navigator.of(pickerContext).pop(project.id),
+              ),
+          ],
+        );
+      },
+    );
+    if (chosenProjectId == null || !mounted) {
+      return;
+    }
+    final ids = List<String>.from(_selectedTaskIds);
+    final controller = ref.read(tasksControllerProvider.notifier);
+    _clearSelection();
+    for (final id in ids) {
+      await controller.moveTask(taskId: id, targetProjectId: chosenProjectId);
+    }
+  }
+
+  Future<void> _bulkDeleteSelected() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NotRadius.xl4),
+        ),
+        title: const Text(AppStrings.bulkDeleteConfirmTitle),
+        content: const Text(AppStrings.bulkDeleteConfirmBody),
+        actions: [
+          NotButton(
+            label: AppStrings.cancel,
+            variant: NotButtonVariant.outline,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          NotButton(
+            label: AppStrings.delete,
+            variant: NotButtonVariant.destructive,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final ids = List<String>.from(_selectedTaskIds);
+    final controller = ref.read(tasksControllerProvider.notifier);
+    _clearSelection();
+    for (final id in ids) {
+      await controller.deleteTask(id);
+    }
+    if (messenger != null && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: NotDuration.toast,
+            content: Text(AppStrings.bulkDeletedToast),
+          ),
+        );
+    }
+  }
+
+  Future<void> _archiveAllDone(List<Task> doneTasks) async {
+    if (doneTasks.isEmpty) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NotRadius.xl4),
+        ),
+        title: const Text(AppStrings.archiveAllDoneConfirmTitle),
+        content: const Text(AppStrings.archiveAllDoneConfirmBody),
+        actions: [
+          NotButton(
+            label: AppStrings.cancel,
+            variant: NotButtonVariant.outline,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          NotButton(
+            label: AppStrings.archiveAllDone,
+            variant: NotButtonVariant.destructive,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final controller = ref.read(tasksControllerProvider.notifier);
+    for (final task in doneTasks) {
+      await controller.deleteTask(task.id);
+    }
+    if (messenger != null && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: NotDuration.toast,
+            content: Text(AppStrings.archivedDoneToast),
+          ),
+        );
+    }
+  }
 
   @override
   void initState() {
@@ -222,6 +393,19 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
 
     final currentProject = project;
     final isReadOnly = currentProject.archivedAt != null;
+    if (!_recordedRecentOpen) {
+      _recordedRecentOpen = true;
+      unawaited(
+        RecentItemsStore().record(
+          RecentItem(
+            type: RecentEntityType.project,
+            id: currentProject.id,
+            title: currentProject.name,
+            openedAt: DateTime.now().toUtc(),
+          ),
+        ),
+      );
+    }
 
     Widget buildNotesSection() {
       final notesAsync = ref.watch(projectNotesProvider(widget.projectId));
@@ -522,10 +706,89 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                         TaskStatus.doing => doingTasks,
                         TaskStatus.done => doneTasks,
                       };
+                      final targetMoveProjects = projects
+                          .where(
+                            (candidate) =>
+                                candidate.archivedAt == null &&
+                                candidate.id != widget.projectId,
+                          )
+                          .toList();
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (_isSelectionMode && !isReadOnly)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                NotSpacing.lg,
+                                NotSpacing.xs,
+                                NotSpacing.lg,
+                                NotSpacing.sm,
+                              ),
+                              child: NotCard(
+                                size: NotCardSize.sm,
+                                color: notColors.primarySoft,
+                                borderColor: Colors.transparent,
+                                showShadow: false,
+                                child: Wrap(
+                                  spacing: NotSpacing.xs,
+                                  runSpacing: NotSpacing.xs,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${_selectedTaskIds.length} ${AppStrings.selectedSuffix}',
+                                      style: textTheme.titleSmall?.copyWith(
+                                        color: notColors.primarySoftForeground,
+                                      ),
+                                    ),
+                                    NotButton(
+                                      size: NotButtonSize.sm,
+                                      variant: NotButtonVariant.ghost,
+                                      label: AppStrings.selectAll,
+                                      onPressed: () {
+                                        setState(() {
+                                          _selectedTaskIds.addAll(
+                                            activeColumn.map((task) => task.id),
+                                          );
+                                        });
+                                      },
+                                    ),
+                                    if (targetMoveProjects.isNotEmpty)
+                                      NotButton(
+                                        size: NotButtonSize.sm,
+                                        variant: NotButtonVariant.secondary,
+                                        icon: LucideIcons.folderInput,
+                                        label: AppStrings.bulkMove,
+                                        onPressed: () => _bulkMoveToProject(
+                                          targetMoveProjects,
+                                        ),
+                                      ),
+                                    NotButton(
+                                      size: NotButtonSize.sm,
+                                      variant: NotButtonVariant.secondary,
+                                      icon: LucideIcons.circleCheck,
+                                      label: AppStrings.statusDone,
+                                      onPressed: () =>
+                                          _bulkChangeStatus(TaskStatus.done),
+                                    ),
+                                    NotButton(
+                                      size: NotButtonSize.sm,
+                                      variant: NotButtonVariant.destructive,
+                                      icon: LucideIcons.trash2,
+                                      label: AppStrings.delete,
+                                      onPressed: _bulkDeleteSelected,
+                                    ),
+                                    NotButton(
+                                      size: NotButtonSize.sm,
+                                      variant: NotButtonVariant.icon,
+                                      icon: LucideIcons.x,
+                                      semanticLabel: AppStrings.cancel,
+                                      onPressed: _clearSelection,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(
                               NotSpacing.lg,
@@ -560,146 +823,273 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                               ],
                             ),
                           ),
-                          Expanded(
-                            child: RefreshIndicator(
-                              onRefresh: () =>
-                                  ref.read(syncEngineProvider).syncNow(),
-                              child: activeColumn.isEmpty
-                                  ? CustomScrollView(
-                                      physics:
-                                          const AlwaysScrollableScrollPhysics(),
-                                      slivers: [
-                                        SliverFillRemaining(
-                                          hasScrollBody: false,
-                                          child: NotEmptyState(
-                                            icon: LucideIcons.kanban,
-                                            mediaVariant:
-                                                NotEmptyMediaVariant.icon,
-                                            title: AppStrings.emptyTasksTitle,
-                                            description:
-                                                AppStrings.emptyColumnBody,
-                                            actionLabel: isReadOnly
-                                                ? null
-                                                : AppStrings.addTask,
-                                            onAction: isReadOnly
-                                                ? null
-                                                : () => showAddTaskSheet(
-                                                    context,
-                                                    projectId: widget.projectId,
-                                                    initialStatus:
-                                                        _selectedStatus,
-                                                  ),
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : ReorderableListView.builder(
-                                      buildDefaultDragHandles: false,
-                                      physics:
-                                          const AlwaysScrollableScrollPhysics(),
-                                      padding: EdgeInsets.fromLTRB(
-                                        NotSpacing.lg,
-                                        0,
-                                        NotSpacing.lg,
-                                        AppShell.bottomClearance +
-                                            MediaQuery.paddingOf(context)
-                                                .bottom,
-                                      ),
-                                      itemCount: activeColumn.length,
-                                      onReorderItem: (oldIndex, newIndex) =>
-                                          _reorderColumn(
-                                            activeColumn,
-                                            oldIndex,
-                                            newIndex,
-                                          ),
-                                      proxyDecorator:
-                                          (child, index, animation) {
-                                            return Material(
-                                              color: Colors.transparent,
-                                              child: child,
-                                            );
-                                          },
-                                      itemBuilder: (context, index) {
-                                        final task = activeColumn[index];
-                                        final subtasks =
-                                            subtasksByParent[task.id] ??
-                                            const <Task>[];
-                                        final doneSubtasks = subtasks
-                                            .where(
-                                              (subtask) =>
-                                                  subtask.status ==
-                                                  TaskStatus.done,
-                                            )
-                                            .length;
-                                        final showHandle =
-                                            !isReadOnly &&
-                                            activeColumn.length > 1;
-                                        return Padding(
-                                          key: ValueKey(task.id),
-                                          padding: const EdgeInsets.only(
-                                            bottom: NotSpacing.md,
-                                          ),
-                                          child: TaskCard(
-                                            task: task,
-                                            totalSubtasks: subtasks.length,
-                                            doneSubtasks: doneSubtasks,
-                                            linkedNotesCount:
-                                                linkCounts[task.id] ?? 0,
-                                            isReadOnly: isReadOnly,
-                                            dragHandle: showHandle
-                                                ? ReorderableDragStartListener(
-                                                    index: index,
-                                                    child: Semantics(
-                                                      container: true,
-                                                      label: AppStrings
-                                                          .reorderTaskLabel,
-                                                      child: SizedBox(
-                                                        width: 32,
-                                                        height: NotSizes
-                                                            .minTouchTarget,
-                                                        child: Center(
-                                                          child: Icon(
-                                                            LucideIcons
-                                                                .gripVertical,
-                                                            size:
-                                                                NotIconSize.md,
-                                                            color: scheme
-                                                                .onSurfaceVariant,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  )
-                                                : null,
-                                            onTap: () => showTaskDetailSheet(
-                                              context,
-                                              projectId: widget.projectId,
-                                              taskId: task.id,
-                                              isReadOnly: isReadOnly,
-                                            ),
-                                            onLongPress: () =>
-                                                showTaskActionsSheet(
-                                                  context,
-                                                  task: task,
-                                                  isReadOnly: isReadOnly,
-                                                ),
-                                            onAdvance: isReadOnly
-                                                ? null
-                                                : () => _moveTaskStatus(
-                                                    task,
-                                                    task.status.next(),
-                                                  ),
-                                            onRegress: isReadOnly
-                                                ? null
-                                                : () => _moveTaskStatus(
-                                                    task,
-                                                    task.status.previous(),
-                                                  ),
-                                          ),
-                                        );
-                                      },
+                          if (_selectedStatus == TaskStatus.done &&
+                              doneTasks.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                NotSpacing.lg,
+                                0,
+                                NotSpacing.lg,
+                                NotSpacing.sm,
+                              ),
+                              child: Row(
+                                children: [
+                                  NotButton(
+                                    size: NotButtonSize.sm,
+                                    variant: NotButtonVariant.ghost,
+                                    icon: _doneCollapsed
+                                        ? LucideIcons.chevronDown
+                                        : LucideIcons.chevronUp,
+                                    label: _doneCollapsed
+                                        ? AppStrings.expandDone
+                                        : AppStrings.collapseDone,
+                                    onPressed: () {
+                                      setState(
+                                        () => _doneCollapsed = !_doneCollapsed,
+                                      );
+                                    },
+                                  ),
+                                  const Spacer(),
+                                  if (!isReadOnly)
+                                    NotButton(
+                                      size: NotButtonSize.sm,
+                                      variant: NotButtonVariant.outline,
+                                      icon: LucideIcons.archive,
+                                      label: AppStrings.archiveAllDone,
+                                      onPressed: () =>
+                                          _archiveAllDone(doneTasks),
                                     ),
+                                ],
+                              ),
                             ),
+                          if (!isReadOnly &&
+                              !_isSelectionMode &&
+                              activeColumn.isNotEmpty &&
+                              !(_selectedStatus == TaskStatus.done &&
+                                  _doneCollapsed))
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                NotSpacing.lg,
+                                0,
+                                NotSpacing.lg,
+                                NotSpacing.xs,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: NotButton(
+                                  size: NotButtonSize.sm,
+                                  variant: NotButtonVariant.ghost,
+                                  icon: LucideIcons.squareCheck,
+                                  label: AppStrings.selectTasks,
+                                  onPressed: () =>
+                                      _enterSelection(activeColumn.first.id),
+                                ),
+                              ),
+                            ),
+                          Expanded(
+                            child:
+                                _selectedStatus == TaskStatus.done &&
+                                    _doneCollapsed
+                                ? Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: NotSpacing.lg,
+                                    ),
+                                    child: NotCard(
+                                      size: NotCardSize.sm,
+                                      color: scheme.surfaceContainer,
+                                      borderColor: Colors.transparent,
+                                      showShadow: false,
+                                      onTap: () => setState(
+                                        () => _doneCollapsed = false,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            LucideIcons.circleCheck,
+                                            size: NotIconSize.md,
+                                            color: notColors.success,
+                                          ),
+                                          const SizedBox(width: NotSpacing.sm),
+                                          Expanded(
+                                            child: Text(
+                                              '${doneTasks.length} ${AppStrings.statusDone}',
+                                              style: textTheme.titleSmall,
+                                            ),
+                                          ),
+                                          Text(
+                                            AppStrings.expandDone,
+                                            style: textTheme.labelLarge
+                                                ?.copyWith(
+                                                  color: scheme.primary,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : RefreshIndicator(
+                                    onRefresh: () =>
+                                        ref.read(syncEngineProvider).syncNow(),
+                                    child: activeColumn.isEmpty
+                                        ? CustomScrollView(
+                                            physics:
+                                                const AlwaysScrollableScrollPhysics(),
+                                            slivers: [
+                                              SliverFillRemaining(
+                                                hasScrollBody: false,
+                                                child: NotEmptyState(
+                                                  icon: LucideIcons.kanban,
+                                                  mediaVariant:
+                                                      NotEmptyMediaVariant.icon,
+                                                  title: AppStrings
+                                                      .emptyTasksTitle,
+                                                  description: AppStrings
+                                                      .emptyColumnBody,
+                                                  actionLabel: isReadOnly
+                                                      ? null
+                                                      : AppStrings.addTask,
+                                                  onAction: isReadOnly
+                                                      ? null
+                                                      : () => showAddTaskSheet(
+                                                          context,
+                                                          projectId:
+                                                              widget.projectId,
+                                                          initialStatus:
+                                                              _selectedStatus,
+                                                        ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : ReorderableListView.builder(
+                                            buildDefaultDragHandles: false,
+                                            physics:
+                                                const AlwaysScrollableScrollPhysics(),
+                                            padding: EdgeInsets.fromLTRB(
+                                              NotSpacing.lg,
+                                              0,
+                                              NotSpacing.lg,
+                                              AppShell.bottomClearance +
+                                                  MediaQuery.paddingOf(context)
+                                                      .bottom,
+                                            ),
+                                            itemCount: activeColumn.length,
+                                            onReorderItem:
+                                                (oldIndex, newIndex) =>
+                                                    _reorderColumn(
+                                                      activeColumn,
+                                                      oldIndex,
+                                                      newIndex,
+                                                    ),
+                                            proxyDecorator:
+                                                (child, index, animation) {
+                                                  return Material(
+                                                    color: Colors.transparent,
+                                                    child: child,
+                                                  );
+                                                },
+                                            itemBuilder: (context, index) {
+                                              final task = activeColumn[index];
+                                              final subtasks =
+                                                  subtasksByParent[task.id] ??
+                                                  const <Task>[];
+                                              final doneSubtasks = subtasks
+                                                  .where(
+                                                    (subtask) =>
+                                                        subtask.status ==
+                                                        TaskStatus.done,
+                                                  )
+                                                  .length;
+                                              final showHandle =
+                                                  !isReadOnly &&
+                                                  activeColumn.length > 1;
+                                              return Padding(
+                                                key: ValueKey(task.id),
+                                                padding: const EdgeInsets.only(
+                                                  bottom: NotSpacing.md,
+                                                ),
+                                                child: TaskCard(
+                                                  task: task,
+                                                  totalSubtasks:
+                                                      subtasks.length,
+                                                  doneSubtasks: doneSubtasks,
+                                                  linkedNotesCount:
+                                                      linkCounts[task.id] ?? 0,
+                                                  isReadOnly: isReadOnly,
+                                                  isSelectionMode:
+                                                      _isSelectionMode,
+                                                  isSelected: _selectedTaskIds
+                                                      .contains(task.id),
+                                                  dragHandle:
+                                                      showHandle &&
+                                                          !_isSelectionMode
+                                                      ? ReorderableDragStartListener(
+                                                          index: index,
+                                                          child: Semantics(
+                                                            container: true,
+                                                            label: AppStrings
+                                                                .reorderTaskLabel,
+                                                            child: SizedBox(
+                                                              width: 32,
+                                                              height: NotSizes
+                                                                  .minTouchTarget,
+                                                              child: Center(
+                                                                child: Icon(
+                                                                  LucideIcons
+                                                                      .gripVertical,
+                                                                  size:
+                                                                      NotIconSize
+                                                                          .md,
+                                                                  color: scheme
+                                                                      .onSurfaceVariant,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        )
+                                                      : null,
+                                                  onTap: () {
+                                                    if (_isSelectionMode) {
+                                                      _toggleSelection(task.id);
+                                                      return;
+                                                    }
+                                                    showTaskDetailSheet(
+                                                      context,
+                                                      projectId:
+                                                          widget.projectId,
+                                                      taskId: task.id,
+                                                      isReadOnly: isReadOnly,
+                                                    );
+                                                  },
+                                                  onLongPress: () {
+                                                    if (_isSelectionMode) {
+                                                      _toggleSelection(task.id);
+                                                      return;
+                                                    }
+                                                    showTaskActionsSheet(
+                                                      context,
+                                                      task: task,
+                                                      isReadOnly: isReadOnly,
+                                                    );
+                                                  },
+                                                  onAdvance: isReadOnly
+                                                      ? null
+                                                      : () => _moveTaskStatus(
+                                                          task,
+                                                          task.status.next(),
+                                                        ),
+                                                  onRegress: isReadOnly
+                                                      ? null
+                                                      : () => _moveTaskStatus(
+                                                          task,
+                                                          task.status
+                                                              .previous(),
+                                                        ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                  ),
                           ),
                         ],
                       );

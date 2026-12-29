@@ -11,11 +11,13 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../home/data/recent_items_store.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../../tasks/data/task_model.dart';
 import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
+import '../data/markdown_outline_parser.dart';
 import '../data/note_model.dart';
 import '../providers/notes_providers.dart';
 import 'live_markdown_editing_controller.dart';
@@ -24,7 +26,9 @@ import 'markdown_toolbar.dart';
 import 'not_markdown_view.dart';
 import 'note_actions_sheet.dart';
 import 'note_mode_pill.dart';
+import 'note_outline_sheet.dart';
 import 'note_revisions_sheet.dart';
+import 'wiki_link_autocomplete.dart';
 
 enum NoteEditorMode { read, edit, source }
 
@@ -49,6 +53,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final TextEditingController _titleController = TextEditingController();
   final LiveMarkdownEditingController _bodyController =
       LiveMarkdownEditingController();
+  final ScrollController _readScrollController = ScrollController();
+  WikiLinkTrigger? _wikiLinkTrigger;
   late String _activeNoteId = widget.noteId;
   late NoteEditorMode _mode = widget.initialMode;
   StreamSubscription<({String entityType, String oldId, String newId})>?
@@ -96,6 +102,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _remapSubscription?.cancel();
     _saveTimer?.cancel();
     _flushPendingSave();
+    _readScrollController.dispose();
     _titleController.dispose();
     _bodyController.dispose();
     super.dispose();
@@ -111,6 +118,17 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       _lastSeenBodyLoaded = note.isBodyLoaded;
       _lastSeenVersion = note.version;
       _lastSeenUpdatedAt = note.updatedAt;
+      unawaited(
+        RecentItemsStore().record(
+          RecentItem(
+            type: RecentEntityType.note,
+            id: note.id,
+            projectId: note.projectId,
+            title: note.title.isEmpty ? AppStrings.untitledNote : note.title,
+            openedAt: DateTime.now().toUtc(),
+          ),
+        ),
+      );
       return;
     }
     if (!note.isBodyLoaded) {
@@ -582,6 +600,39 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     },
                   ),
                 ),
+                if (effectiveMode == NoteEditorMode.read)
+                  NotButton(
+                    variant: NotButtonVariant.icon,
+                    icon: LucideIcons.listTree,
+                    semanticLabel: AppStrings.noteOutlineTitle,
+                    onPressed: () async {
+                      final headings = parseMarkdownHeadings(
+                        _bodyController.text,
+                      );
+                      final selected = await showNoteOutlineSheet(
+                        context,
+                        headings: headings,
+                      );
+                      if (selected == null ||
+                          !_readScrollController.hasClients) {
+                        return;
+                      }
+                      final targetOffset =
+                          _readScrollController.position.maxScrollExtent *
+                          selected.relativeOffset;
+                      if (MediaQuery.disableAnimationsOf(context)) {
+                        _readScrollController.jumpTo(targetOffset);
+                      } else {
+                        unawaited(
+                          _readScrollController.animateTo(
+                            targetOffset,
+                            duration: NotDuration.normal,
+                            curve: NotCurves.standard,
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 NotButton(
                   variant: NotButtonVariant.icon,
                   icon: LucideIcons.history,
@@ -645,6 +696,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 Expanded(
                   child: switch (effectiveMode) {
                     NoteEditorMode.read => SingleChildScrollView(
+                      controller: _readScrollController,
                       padding: EdgeInsets.fromLTRB(
                         NotSpacing.lg,
                         NotSpacing.xs,
@@ -740,7 +792,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                     maxLines: null,
                                     minLines: null,
                                     textAlignVertical: TextAlignVertical.top,
-                                    onChanged: (_) => _scheduleSave(),
+                                    onChanged: (_) {
+                                      setState(
+                                        () => _wikiLinkTrigger =
+                                            detectWikiLinkTrigger(
+                                              _bodyController.value,
+                                            ),
+                                      );
+                                      _scheduleSave();
+                                    },
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
                                       hintText: AppStrings.noteBodyHint,
@@ -751,6 +811,71 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                             ),
                           ),
                         ),
+                        if (!isReadOnly && _wikiLinkTrigger != null)
+                          Builder(
+                            builder: (context) {
+                              final trigger = _wikiLinkTrigger!;
+                              final query = trigger.query.trim().toLowerCase();
+                              final suggestions = projectNotes
+                                  .where(
+                                    (candidate) =>
+                                        candidate.id != note.id &&
+                                        (query.isEmpty ||
+                                            candidate.title
+                                                .toLowerCase()
+                                                .contains(query)),
+                                  )
+                                  .take(5)
+                                  .toList();
+                              if (suggestions.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Container(
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainer,
+                                  border: Border(
+                                    top: BorderSide(
+                                      color: scheme.outlineVariant,
+                                    ),
+                                  ),
+                                ),
+                                constraints: const BoxConstraints(
+                                  maxHeight: 180,
+                                ),
+                                child: ListView.builder(
+                                  shrinkWrap: true,
+                                  itemCount: suggestions.length,
+                                  itemBuilder: (context, index) {
+                                    final item = suggestions[index];
+                                    return ListTile(
+                                      minTileHeight: NotSizes.minTouchTarget,
+                                      dense: true,
+                                      leading: Icon(
+                                        LucideIcons.link2,
+                                        size: NotIconSize.xs,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                      title: Text(
+                                        item.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      onTap: () {
+                                        _bodyController.value =
+                                            applyWikiLinkCompletion(
+                                              _bodyController.value,
+                                              trigger,
+                                              item.title,
+                                            );
+                                        setState(() => _wikiLinkTrigger = null);
+                                        _scheduleSave();
+                                      },
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                          ),
                         if (!isReadOnly)
                           MarkdownToolbar(
                             controller: _bodyController,
