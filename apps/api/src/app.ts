@@ -5,6 +5,7 @@ import type { DbProvider } from './db/client'
 import { withDb } from './db/with-db'
 import { createNotMcpHandler } from './mcp/server'
 import { type AuthProviderOptions, UnauthorizedError, withAuthenticatedStreamingDb } from './middleware/auth'
+import { accountModule } from './modules/account'
 import { agentActivityModule } from './modules/agent-activity'
 import { agentKeysModule } from './modules/agent-keys'
 import { linksModule } from './modules/links'
@@ -124,6 +125,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			)
 		})
 		.use(publicModule())
+		.use(accountModule(acquireDb, options))
 		.use(searchModule(acquireDb, options))
 		.use(trashModule(acquireDb, options))
 		.use(agentKeysModule(acquireDb, options))
