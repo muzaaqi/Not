@@ -83,6 +83,7 @@ abstract final class AppStrings {
   static const String undo = 'Undo';
   static const String searchHint = 'Search';
   static const String clearSearchLabel = 'Clear search';
+  static const String navHome = 'Home';
   static const String navProjects = 'Projects';
   static const String navActive = 'Active';
   static const String navNotes = 'Notes';
@@ -325,6 +326,15 @@ abstract final class AppStrings {
       'This deletes all projects, tasks, notes, and API keys. Type DELETE MY ACCOUNT to confirm.';
   static const String deleteAccountConfirmPhrase = 'DELETE MY ACCOUNT';
   static const String deleteAccountHint = 'Type DELETE MY ACCOUNT';
+  static const String homeInProgressTitle = 'In progress';
+  static const String homeRecentNotesTitle = 'Recent notes';
+  static const String homeRecentAgentActivityTitle = 'Recent agent activity';
+  static const String seeAll = 'See all';
+  static const String searchFilterTasks = 'Tasks';
+  static const String searchFilterNotes = 'Notes';
+  static const String statsActiveLabel = 'Active';
+  static const String statsProjectsLabel = 'Projects';
+  static const String statsNotesLabel = 'Notes';
 
   static const List<String> allValues = [
     appName,
@@ -604,5 +614,15 @@ abstract final class AppStrings {
     deleteAccountConfirmBody,
     deleteAccountConfirmPhrase,
     deleteAccountHint,
+    navHome,
+    homeInProgressTitle,
+    homeRecentNotesTitle,
+    homeRecentAgentActivityTitle,
+    seeAll,
+    searchFilterTasks,
+    searchFilterNotes,
+    statsActiveLabel,
+    statsProjectsLabel,
+    statsNotesLabel,
   ];
 }

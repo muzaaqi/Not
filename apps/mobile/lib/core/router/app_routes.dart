@@ -8,6 +8,6 @@ abstract final class AppRoutes {
   static String noteDetail(String noteId) => '/notes/$noteId';
   static const String settings = '/settings';
   static const String agentActivity = '/settings/agent-activity';
+  static const String home = '/home';
   static const String trash = '/settings/trash';
-  static const String search = '/search';
 }
