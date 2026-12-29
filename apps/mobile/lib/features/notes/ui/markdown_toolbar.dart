@@ -160,6 +160,13 @@ class MarkdownToolbar extends StatelessWidget {
                   semanticLabel: AppStrings.toolbarLink,
                   onPressed: () => _apply(MarkdownTextFormatter.insertLink),
                 ),
+                if (onPickImage != null)
+                  NotButton(
+                    variant: NotButtonVariant.icon,
+                    icon: LucideIcons.imagePlus,
+                    semanticLabel: AppStrings.insertImage,
+                    onPressed: onPickImage,
+                  ),
                 NotButton(
                   variant: NotButtonVariant.icon,
                   icon: LucideIcons.code,
@@ -200,13 +207,6 @@ class MarkdownToolbar extends StatelessWidget {
                   semanticLabel: AppStrings.insertDiagram,
                   onPressed: () => _showDiagramPicker(context),
                 ),
-                if (onPickImage != null)
-                  NotButton(
-                    variant: NotButtonVariant.icon,
-                    icon: LucideIcons.imagePlus,
-                    semanticLabel: AppStrings.insertImage,
-                    onPressed: onPickImage,
-                  ),
               ],
             ),
           ),
