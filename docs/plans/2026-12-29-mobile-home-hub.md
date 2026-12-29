@@ -31,12 +31,14 @@
 ### Task 1: Strings, Route Constants & `@riverpod` Home Search Provider
 
 **Files:**
+
 - Modify: `apps/mobile/lib/core/strings/app_strings.dart` (add `navHome`, `homeInProgressTitle`, `homeRecentNotesTitle`, `homeRecentAgentActivityTitle`, `seeAll`, `searchFilterTasks`, `searchFilterNotes`, `statsActiveLabel`, `statsProjectsLabel`, `statsNotesLabel`)
 - Modify: `apps/mobile/lib/core/router/app_routes.dart` (replace `search = '/search'` with `home = '/home'`)
 - Create: `apps/mobile/lib/features/home/providers/home_search_providers.dart` (`@Riverpod(keepAlive: true) SearchRepository searchRepository(Ref ref)` + `@riverpod class HomeSearchController`)
 - Run: `mise run mobile:gen`
 
 **Interfaces:**
+
 - Produces:
   - `AppRoutes.home = '/home'`
   - `searchRepositoryProvider` (generated via `@riverpod`)
@@ -64,12 +66,14 @@ git commit -m "feat(mobile): add Home hub strings, route, and Riverpod search pr
 ### Task 2: Build `HomeScreen` with Global Search Overlay, Stats Strip, In Progress, Recent Notes & Optional Agent Activity
 
 **Files:**
+
 - Create: `apps/mobile/lib/features/home/ui/home_screen.dart`
 - Delete: `apps/mobile/lib/features/search/ui/global_search_screen.dart` (superseded by `HomeScreen`)
 - Create: `apps/mobile/test/features/home/home_screen_test.dart`
 - Delete: `apps/mobile/test/features/search/global_search_screen_test.dart` (replaced by `home_screen_test.dart`)
 
 **Interfaces:**
+
 - Consumes:
   - `projectsStreamProvider(includeArchived: false)`
   - `activeTasksProvider`
@@ -83,6 +87,7 @@ git commit -m "feat(mobile): add Home hub strings, route, and Riverpod search pr
 - [ ] **Step 1: Write failing widget tests in `apps/mobile/test/features/home/home_screen_test.dart`**
 
 Test:
+
 1. Renders Home header with Settings icon, Global Search bar, 3 Quick Stats cards (Active, Projects, Notes counts), In Progress tasks (capped at 4), Recent Notes (capped at 4), and Recent Agent Activity (capped at 3 with `"See all"`).
 2. Hides Recent Agent Activity section cleanly when empty or errored (offline resilience).
 3. Typing in the Global Search bar switches to search results with `All` / `Tasks` / `Notes` filter chips, passes selected filter `type` to `SearchRepository.search`, and restores the Home feed when cleared.
@@ -96,6 +101,7 @@ Expected: FAIL because `home_screen.dart` does not exist yet.
 - [ ] **Step 3: Implement `apps/mobile/lib/features/home/ui/home_screen.dart` and remove `global_search_screen.dart`**
 
 Implement `HomeScreen`:
+
 - Fixed header row: `NotBrandMark` + `AppStrings.navHome` + `Settings` icon button (`GoRouter.maybeOf(context)?.push(AppRoutes.settings)`).
 - Fixed `NotSearchBar` (`hintText: AppStrings.searchGlobalHint`, 300ms debounce).
 - When query is non-empty: render `All` / `Tasks` / `Notes` `NotFilterChip` row + search results list (or loading/error/empty state) with `AppShell.bottomClearance`.
@@ -122,6 +128,7 @@ git commit -m "feat(mobile): build Home hub screen with integrated global search
 ### Task 3: Wire `Home` as Tab 0 in `AppShell`/`AppRouter` & Remove Settings Icon from `ProjectsScreen`
 
 **Files:**
+
 - Modify: `apps/mobile/lib/core/router/app_shell.dart` (destinations: `[Home, Projects, Active, Notes]`)
 - Modify: `apps/mobile/lib/core/router/app_router.dart` (redirect authenticated splash/welcome -> `AppRoutes.home`; branch 0 = `HomeScreen`, branch 1 = `ProjectsScreen`, branch 2 = `ActiveTasksScreen`, branch 3 = `NotesScreen`; update `isProjectsRoot`/`isActiveTab`/`isNotesTab` indices)
 - Modify: `apps/mobile/lib/features/projects/ui/projects_screen.dart` (remove Settings icon button from AppBar so `ProjectsScreen` is focused strictly on projects)
@@ -134,10 +141,11 @@ Update branch indices (`Home = 0`, `Projects = 1`, `Active = 2`, `Notes = 3`), p
 - [ ] **Step 2: Run full Flutter analyze, format, and test suite**
 
 Run (from `apps/mobile`):
+
 1. `dart format --set-exit-if-changed .`
 2. `flutter analyze`
 3. `flutter test`
-Fix any test expectations affected by the new default `/home` route or moved Settings icon, then re-run until 100% green.
+   Fix any test expectations affected by the new default `/home` route or moved Settings icon, then re-run until 100% green.
 
 - [ ] **Step 3: Commit**
 
