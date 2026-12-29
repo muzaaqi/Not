@@ -56,6 +56,7 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 			apiKey({
 				defaultPrefix: API_KEY_PREFIX,
 				requireName: true,
+				enableMetadata: true,
 				rateLimit: {
 					enabled: true,
 					timeWindow: 60_000,

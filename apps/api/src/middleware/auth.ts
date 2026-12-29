@@ -37,6 +37,7 @@ export type ActorContext = {
 	apiKeyId: string | null
 	label: string | null
 	permissions?: ActorPermissions
+	allowedProjectIds?: string[] | null
 }
 
 export type AuthProviderOptions = {
@@ -55,6 +56,7 @@ export type VerifyApiKeyResult = {
 		referenceId: string
 		name?: string | null
 		permissions?: Record<string, string[]> | null
+		metadata?: Record<string, unknown> | string | null
 	} | null
 }
 
@@ -65,6 +67,7 @@ type ResolveActorDependencies = {
 
 const BEARER_API_KEY_PATTERN = /^Bearer\s+(not_\S+)$/i
 const BEARER_API_KEY_ATTEMPT_PATTERN = /^Bearer\s+not_/i
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const VALID_RESOURCES = new Set<ApiKeyResource>(['projects', 'tasks', 'notes'])
 const VALID_ACTIONS = new Set<ApiKeyAction>(['read', 'write'])
 
@@ -108,6 +111,39 @@ function normalizePermissions(rawPermissions: Record<string, string[]> | null | 
 	return normalized
 }
 
+export function parseAllowedProjectIds(rawMetadata: unknown): string[] | null {
+	let parsed: unknown = rawMetadata
+	if (typeof parsed === 'string') {
+		try {
+			parsed = JSON.parse(parsed)
+		} catch {
+			return null
+		}
+	}
+	if (typeof parsed !== 'object' || parsed === null || !('project_ids' in parsed)) {
+		return null
+	}
+	const rawIds = (parsed as { project_ids?: unknown }).project_ids
+	if (!Array.isArray(rawIds)) return null
+	const uniqueIds = new Set<string>()
+	for (const candidate of rawIds) {
+		if (typeof candidate === 'string' && UUID_PATTERN.test(candidate.trim())) {
+			uniqueIds.add(candidate.trim())
+		}
+	}
+	return uniqueIds.size > 0 ? Array.from(uniqueIds) : null
+}
+
+export function hasAnyPermission(actor: ActorContext): boolean {
+	if (actor.kind === 'human') return true
+	if (!actor.permissions) return false
+	for (const resource of VALID_RESOURCES) {
+		const actions = actor.permissions[resource]
+		if (actions && (actions.includes('read') || actions.includes('write'))) return true
+	}
+	return false
+}
+
 export function hasAnyReadPermission(actor: ActorContext): boolean {
 	if (actor.kind === 'human') return true
 	if (!actor.permissions) return false
@@ -115,6 +151,20 @@ export function hasAnyReadPermission(actor: ActorContext): boolean {
 		if (actor.permissions[resource]?.includes('read')) return true
 	}
 	return false
+}
+
+export function assertHumanActor(actor: ActorContext): void {
+	if (actor.kind !== 'human') {
+		throw new ForbiddenError()
+	}
+}
+
+export function assertActorProjectScope(actor: ActorContext, projectId: string): void {
+	if (actor.kind === 'human') return
+	if (!actor.allowedProjectIds || actor.allowedProjectIds.length === 0) return
+	if (!actor.allowedProjectIds.includes(projectId)) {
+		throw new ForbiddenError('API key is not scoped to this project')
+	}
 }
 
 export function assertActorHasAnyReadPermission(actor: ActorContext): void {
@@ -172,6 +222,7 @@ export async function resolveActor(
 			apiKeyId: verifyResult.key.id,
 			label: verifyResult.key.name ?? null,
 			permissions: normalizePermissions(verifyResult.key.permissions),
+			allowedProjectIds: parseAllowedProjectIds(verifyResult.key.metadata),
 		}
 	}
 
@@ -191,6 +242,8 @@ export async function resolveActor(
 type AuthOptions = {
 	permissions?: PermissionRequirement[]
 	requireAnyRead?: boolean
+	requireAnyPermission?: boolean
+	requireHuman?: boolean
 }
 
 async function resolveActorForRequest(
@@ -214,6 +267,12 @@ async function authenticateActor(
 ): Promise<ActorContext> {
 	const actor = await resolve(db)
 	if (!actor) throw new UnauthorizedError()
+	if (authOptions.requireHuman) {
+		assertHumanActor(actor)
+	}
+	if (authOptions.requireAnyPermission && !hasAnyPermission(actor)) {
+		throw new ForbiddenError()
+	}
 	if (authOptions.requireAnyRead) {
 		assertActorHasAnyReadPermission(actor)
 	}

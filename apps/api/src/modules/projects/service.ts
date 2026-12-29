@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
@@ -125,7 +125,12 @@ export const ProjectsService = {
 	list: async (
 		db: Db,
 		userId: string,
-		options: { includeArchived?: boolean; cursor?: string; limit?: number } = {},
+		options: {
+			includeArchived?: boolean
+			cursor?: string
+			limit?: number
+			allowedProjectIds?: string[] | null
+		} = {},
 	): Promise<PaginatedProjects> => {
 		const limit = resolvePageLimit(options.limit)
 		const conditions: SQL[] = [
@@ -133,6 +138,9 @@ export const ProjectsService = {
 			isNull(projectMembers.deletedAt),
 			isNull(projects.deletedAt),
 		]
+		if (options.allowedProjectIds && options.allowedProjectIds.length > 0) {
+			conditions.push(inArray(projects.id, options.allowedProjectIds))
+		}
 		if (!options.includeArchived) {
 			conditions.push(isNull(projects.archivedAt))
 		}

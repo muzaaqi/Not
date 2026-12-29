@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
-import { ConflictError, HttpError } from '../../utils/errors'
+import { ConflictError, ForbiddenError, HttpError } from '../../utils/errors'
 
 export type ProjectMemberRow = {
 	projectId: string
@@ -27,7 +27,11 @@ export async function assertProjectMember(
 	db: Db,
 	userId: string,
 	projectId: string,
-	options: { lock?: 'share' | 'update'; requireUnarchived?: boolean } = {},
+	options: {
+		lock?: 'share' | 'update'
+		requireUnarchived?: boolean
+		allowedProjectIds?: string[] | null
+	} = {},
 ): Promise<ProjectMemberRow> {
 	const baseQuery = db
 		.select({
@@ -54,6 +58,13 @@ export async function assertProjectMember(
 
 	const membership = rows[0]
 	if (!membership) throw new ProjectNotFoundError()
+	if (
+		options.allowedProjectIds &&
+		options.allowedProjectIds.length > 0 &&
+		!options.allowedProjectIds.includes(projectId)
+	) {
+		throw new ForbiddenError('API key is not scoped to this project')
+	}
 	if (options.requireUnarchived && membership.archivedAt !== null) {
 		throw new ProjectArchivedError()
 	}
