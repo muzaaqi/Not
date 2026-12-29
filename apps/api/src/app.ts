@@ -13,6 +13,7 @@ import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
 import { searchModule } from './modules/search'
 import { tasksModule } from './modules/tasks'
+import { trashModule } from './modules/trash'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnprocessableError } from './utils/errors'
@@ -124,6 +125,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		})
 		.use(publicModule())
 		.use(searchModule(acquireDb, options))
+		.use(trashModule(acquireDb, options))
 		.use(agentKeysModule(acquireDb, options))
 		.use(agentActivityModule(acquireDb, options))
 		.use(projectsModule(acquireDb, options))
