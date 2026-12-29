@@ -274,7 +274,12 @@ export const NotesService = {
 	listGlobal: async (
 		db: Db,
 		userId: string,
-		options: { includeArchivedProjects?: boolean; cursor?: string; limit?: number } = {},
+		options: {
+			includeArchivedProjects?: boolean
+			cursor?: string
+			limit?: number
+			allowedProjectIds?: string[] | null
+		} = {},
 	): Promise<PaginatedNoteSummaries> => {
 		const limit = resolvePageLimit(options.limit)
 		const conditions: SQL[] = [
@@ -283,6 +288,13 @@ export const NotesService = {
 			isNull(projectMembers.deletedAt),
 			isNull(projects.deletedAt),
 		]
+		if (options.allowedProjectIds !== null && options.allowedProjectIds !== undefined) {
+			conditions.push(
+				options.allowedProjectIds.length > 0
+					? inArray(notes.projectId, options.allowedProjectIds)
+					: sql`false`,
+			)
+		}
 		if (!options.includeArchivedProjects) {
 			conditions.push(isNull(projects.archivedAt))
 		}

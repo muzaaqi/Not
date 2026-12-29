@@ -1,7 +1,13 @@
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { DbProvider } from '../../db/client'
-import { type AuthProviderOptions, PERMISSIONS, withAuthenticatedDb } from '../../middleware/auth'
+import {
+	assertActorProjectScope,
+	type AuthProviderOptions,
+	PERMISSIONS,
+	withAuthenticatedDb,
+} from '../../middleware/auth'
+import { assertProjectMember } from '../projects/access'
 import {
 	CreateTaskBodySchema,
 	DeletedTaskSchema,
@@ -41,14 +47,18 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) =>
-						TasksService.list(db, actor.userId, params.projectId, {
+					async (db, actor) => {
+						await assertProjectMember(db, actor.userId, params.projectId, {
+							allowedProjectIds: actor.allowedProjectIds,
+						})
+						return TasksService.list(db, actor.userId, params.projectId, {
 							status: query.status,
 							parentId: query.parent_id,
 							includeSubtasks: query.include_subtasks === 'true',
 							cursor: query.cursor,
 							limit: query.limit,
-						}),
+						})
+					},
 					{ permissions: PERMISSIONS.tasksRead },
 				),
 		)
@@ -73,6 +83,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						TasksService.listActive(db, actor.userId, {
 							cursor: query.cursor,
 							limit: query.limit,
+							allowedProjectIds: actor.allowedProjectIds,
 						}),
 					{ permissions: PERMISSIONS.tasksRead },
 				),
@@ -98,6 +109,9 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					async (db, actor) => {
+						await assertProjectMember(db, actor.userId, params.projectId, {
+							allowedProjectIds: actor.allowedProjectIds,
+						})
 						const task = await TasksService.create(db, actor.userId, params.projectId, body, actor)
 						set.status = 201
 						return task
@@ -125,7 +139,12 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => TasksService.reorder(db, actor.userId, params.projectId, body),
+					async (db, actor) => {
+						await assertProjectMember(db, actor.userId, params.projectId, {
+							allowedProjectIds: actor.allowedProjectIds,
+						})
+						return TasksService.reorder(db, actor.userId, params.projectId, body)
+					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
@@ -147,7 +166,11 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => TasksService.getById(db, actor.userId, params.taskId),
+					async (db, actor) => {
+						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
+						assertActorProjectScope(actor, task.projectId)
+						return TasksService.getById(db, actor.userId, params.taskId)
+					},
 					{ permissions: PERMISSIONS.tasksRead },
 				),
 		)
@@ -171,7 +194,11 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => TasksService.update(db, actor.userId, params.taskId, body),
+					async (db, actor) => {
+						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
+						assertActorProjectScope(actor, task.projectId)
+						return TasksService.update(db, actor.userId, params.taskId, body)
+					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
@@ -195,7 +222,11 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => TasksService.remove(db, actor.userId, params.taskId, query.expected_version),
+					async (db, actor) => {
+						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
+						assertActorProjectScope(actor, task.projectId)
+						return TasksService.remove(db, actor.userId, params.taskId, query.expected_version)
+					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
@@ -219,7 +250,14 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					acquireDb,
 					request.headers,
 					options,
-					(db, actor) => TasksService.move(db, actor.userId, params.taskId, body),
+					async (db, actor) => {
+						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
+						assertActorProjectScope(actor, task.projectId)
+						await assertProjectMember(db, actor.userId, body.target_project_id, {
+							allowedProjectIds: actor.allowedProjectIds,
+						})
+						return TasksService.move(db, actor.userId, params.taskId, body)
+					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
 		)
@@ -243,6 +281,8 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					request.headers,
 					options,
 					async (db, actor) => {
+						const existing = await TasksService.getMemberTask(db, actor.userId, params.taskId)
+						assertActorProjectScope(actor, existing.projectId)
 						const task = await TasksService.duplicate(db, actor.userId, params.taskId, actor)
 						set.status = 201
 						return task

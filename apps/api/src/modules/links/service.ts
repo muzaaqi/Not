@@ -131,6 +131,15 @@ async function softDeleteActiveLinks(
 }
 
 export const LinksService = {
+	getMemberLink: async (
+		db: Db,
+		userId: string,
+		linkId: string,
+	): Promise<{ id: string; projectId: string }> => {
+		const row = await requireMemberLink(db, userId, linkId)
+		return { id: row.id, projectId: row.projectId }
+	},
+
 	softDeleteActiveLinksForNote: async (transaction: Db, noteId: string, now: Date): Promise<void> =>
 		softDeleteActiveLinks(transaction, eq(taskNoteLinks.noteId, noteId), now),
 
