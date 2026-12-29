@@ -245,31 +245,56 @@ class _GoogleMarkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final stroke = size.width * 0.21;
-    final radius = (size.width - stroke) / 2;
-    final rect = Rect.fromCircle(center: center, radius: radius);
+    final scale = size.width / 24.0;
+    canvas.save();
+    canvas.scale(scale, scale);
 
-    final arcPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.butt;
+    final path = Path()
+      ..moveTo(21.35, 11.1)
+      ..lineTo(12.18, 11.1)
+      ..lineTo(12.18, 14.9)
+      ..lineTo(17.44, 14.9)
+      ..cubicTo(17.21, 16.12, 16.51, 17.16, 15.46, 17.86)
+      ..lineTo(15.46, 20.32)
+      ..lineTo(18.66, 20.32)
+      ..cubicTo(20.53, 18.6, 21.61, 16.06, 21.61, 13.06)
+      ..cubicTo(21.61, 12.37, 21.52, 11.72, 21.35, 11.1)
+      ..close()
+      ..moveTo(12.18, 22.0)
+      ..cubicTo(14.84, 22.0, 17.07, 21.12, 18.66, 19.62)
+      ..lineTo(15.46, 17.16)
+      ..cubicTo(14.58, 17.75, 13.47, 18.11, 12.18, 18.11)
+      ..cubicTo(9.66, 18.11, 7.52, 16.41, 6.76, 14.12)
+      ..lineTo(3.46, 14.12)
+      ..lineTo(3.46, 16.67)
+      ..cubicTo(5.05, 19.83, 8.35, 22.0, 12.18, 22.0)
+      ..close()
+      ..moveTo(6.76, 14.12)
+      ..cubicTo(6.56, 13.53, 6.45, 12.9, 6.45, 12.25)
+      ..cubicTo(6.45, 11.6, 6.56, 10.97, 6.76, 10.38)
+      ..lineTo(6.76, 7.83)
+      ..lineTo(3.46, 7.83)
+      ..cubicTo(2.79, 9.16, 2.41, 10.66, 2.41, 12.25)
+      ..cubicTo(2.41, 13.84, 2.79, 15.34, 3.46, 16.67)
+      ..lineTo(6.76, 14.12)
+      ..close()
+      ..moveTo(12.18, 6.39)
+      ..cubicTo(13.63, 6.39, 14.92, 6.89, 15.94, 7.86)
+      ..lineTo(18.74, 5.06)
+      ..cubicTo(17.07, 3.5, 14.84, 2.5, 12.18, 2.5)
+      ..cubicTo(8.35, 2.5, 5.05, 4.67, 3.46, 7.83)
+      ..lineTo(6.76, 10.38)
+      ..cubicTo(7.52, 8.09, 9.66, 6.39, 12.18, 6.39)
+      ..close();
 
-    canvas.drawArc(rect, -0.58, 5.50, false, arcPaint);
-
-    final barPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(
-      Rect.fromLTWH(
-        center.dx - stroke * 0.08,
-        center.dy - stroke / 2,
-        radius + stroke / 2,
-        stroke,
-      ),
-      barPaint,
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
     );
+    canvas.restore();
   }
 
   @override
