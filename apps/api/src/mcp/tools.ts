@@ -17,6 +17,7 @@ import { HttpError } from '../utils/errors'
 import { MAX_CURSOR_LENGTH } from '../utils/pagination'
 
 export const MAX_MCP_NOTE_BODY_CHARS = 24_000
+export const MAX_MCP_CONTEXT_NOTE_CHARS = 8_000
 export const MAX_MCP_TASK_DESCRIPTION_PREVIEW_CHARS = 240
 export const DEFAULT_MCP_LIST_LIMIT = 20
 export const MAX_MCP_LIST_LIMIT = 50
@@ -64,6 +65,7 @@ export type McpToolServices = {
 	getBoardSnapshot: typeof TasksService.getProjectBoardSnapshot
 	getTask: typeof TasksService.getById
 	listNotesByProject: typeof NotesService.listByProject
+	getProjectContextNote: typeof NotesService.getProjectContextNote
 	getNote: typeof NotesService.getById
 	listNotesForTask: typeof LinksService.listNotesForTask
 	listTasksForNote: typeof LinksService.listTasksForNote
@@ -76,6 +78,7 @@ const defaultMcpToolServices: McpToolServices = {
 	getBoardSnapshot: TasksService.getProjectBoardSnapshot,
 	getTask: TasksService.getById,
 	listNotesByProject: NotesService.listByProject,
+	getProjectContextNote: NotesService.getProjectContextNote,
 	getNote: NotesService.getById,
 	listNotesForTask: LinksService.listNotesForTask,
 	listTasksForNote: LinksService.listTasksForNote,
@@ -144,7 +147,7 @@ export function registerReadTools(
 		'get_project_state',
 		{
 			description:
-				'Return a bounded project snapshot: metadata, board status counts, up to 15 in-progress tasks, up to 15 next todo tasks, up to 20 open subtasks (task descriptions previewed to 240 chars), up to 10 recent note summaries (body_preview to 240 chars), and truncation flags. Requires scopes: projects:read, tasks:read, notes:read.',
+				'Return a bounded project snapshot: metadata, optional pinned context_note (body capped at 8,000 chars), board status counts, up to 15 in-progress tasks, up to 15 next todo tasks, up to 20 open subtasks (task descriptions previewed to 240 chars), up to 10 recent note summaries (body_preview to 240 chars), and truncation flags. Requires scopes: projects:read, tasks:read, notes:read.',
 			inputSchema: GetProjectStateInputSchema,
 		},
 		({ project_id }) =>
@@ -159,8 +162,25 @@ export function registerReadTools(
 				const recentNotesPage = await services.listNotesByProject(db, actor.userId, project_id, {
 					limit: MAX_STATE_RECENT_NOTES,
 				})
+				const rawContextNote = await services.getProjectContextNote(db, actor.userId, project_id)
+				const contextNote = rawContextNote
+					? {
+							id: rawContextNote.id,
+							project_id: rawContextNote.project_id,
+							title: rawContextNote.title,
+							body_markdown: truncateUtf16Safe(
+								rawContextNote.body_markdown,
+								MAX_MCP_CONTEXT_NOTE_CHARS,
+							),
+							body_truncated: rawContextNote.body_markdown.length > MAX_MCP_CONTEXT_NOTE_CHARS,
+							pinned_at: rawContextNote.pinned_at,
+							updated_at: rawContextNote.updated_at,
+							version: rawContextNote.version,
+						}
+					: null
 				return {
 					project,
+					context_note: contextNote,
 					counts: board.counts,
 					in_progress: board.in_progress.items.map(toMcpTaskSummary),
 					next_tasks: board.next_tasks.items.map(toMcpTaskSummary),

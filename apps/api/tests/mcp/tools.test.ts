@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { Db } from '../../src/db/client'
 import {
+	MAX_MCP_CONTEXT_NOTE_CHARS,
 	MAX_MCP_NOTE_BODY_CHARS,
 	MCP_TOOL_INSTRUCTIONS,
 	type McpToolServices,
@@ -117,6 +118,7 @@ function makeStubServices(overrides: Partial<McpToolServices> = {}): McpToolServ
 		}),
 		getTask: async () => makeWireTask(),
 		listNotesByProject: async () => ({ items: [makeWireNoteSummary()], next_cursor: null }),
+		getProjectContextNote: async () => null,
 		getNote: async () => ({
 			...makeWireNoteSummary(),
 			body_markdown: 'a'.repeat(50),
@@ -166,6 +168,37 @@ describe('MCP read tools', () => {
 		expect(payload.truncated.next_tasks).toBe(true)
 		expect(payload.recent_notes[0].body_preview).toBe('Short preview')
 		expect('body_markdown' in payload.recent_notes[0]).toBe(false)
+		expect(payload.context_note).toBeNull()
+	})
+
+	it('includes bounded pinned context_note in get_project_state when present', async () => {
+		const oversizedContext = 'c'.repeat(MAX_MCP_CONTEXT_NOTE_CHARS + 500)
+		const services = makeStubServices({
+			getProjectContextNote: async () => ({
+				id: baseNoteRow.id,
+				project_id: baseRow.id,
+				title: 'Project Context',
+				body_markdown: oversizedContext,
+				pinned_at: baseNoteRow.createdAt.toISOString(),
+				created_by: 'human',
+				created_by_label: null,
+				created_at: baseNoteRow.createdAt.toISOString(),
+				updated_at: baseNoteRow.updatedAt.toISOString(),
+				version: 2,
+			}),
+		})
+		const result = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'get_project_state',
+			{ project_id: baseRow.id },
+			services,
+		)
+		expect(result.isError).toBeUndefined()
+		const payload = JSON.parse(result.content[0]?.text ?? '{}')
+		expect(payload.context_note.title).toBe('Project Context')
+		expect(payload.context_note.body_markdown).toHaveLength(MAX_MCP_CONTEXT_NOTE_CHARS)
+		expect(payload.context_note.body_truncated).toBe(true)
 	})
 
 	it('truncates oversized body_markdown in get_note to MAX_MCP_NOTE_BODY_CHARS', async () => {
