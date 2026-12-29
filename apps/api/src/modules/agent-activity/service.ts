@@ -1,14 +1,8 @@
-import { and, desc, eq, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
-import { z } from 'zod'
+import { and, desc, eq, lt, or, type SQL, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
-import {
-	agentActivityLog,
-	notes,
-	taskNoteLinks,
-	tasks,
-} from '../../db/schema'
+import { agentActivityLog } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
-import { ConflictError, HttpError, MAX_PG_INT } from '../../utils/errors'
+import { ConflictError, HttpError } from '../../utils/errors'
 import {
 	decodeCursor,
 	encodeCursor,
@@ -17,13 +11,17 @@ import {
 	resolvePageLimit,
 	resolveTimestampCursor,
 } from '../../utils/pagination'
-import { insertNoteRevision } from '../notes/service'
+import { LinksService } from '../links/service'
+import { NOTE_BODY_PREVIEW_LENGTH } from '../notes/model'
+import { NotesService } from '../notes/service'
 import { assertProjectMember } from '../projects/access'
-import type {
-	AgentActivity,
-	AgentActivityAction,
-	AgentActivityEntity,
-	PaginatedAgentActivity,
+import { TasksService } from '../tasks/service'
+import {
+	ActivityCursorSchema,
+	type AgentActivity,
+	type AgentActivityAction,
+	type AgentActivityEntity,
+	type PaginatedAgentActivity,
 } from './model'
 
 export class AgentActivityNotFoundError extends HttpError {
@@ -31,11 +29,6 @@ export class AgentActivityNotFoundError extends HttpError {
 		super(404, message, 'NotFoundError')
 	}
 }
-
-const ActivityCursorSchema = z.object({
-	created_at: z.string(),
-	id: z.uuid(),
-})
 
 type AgentActivityRow = typeof agentActivityLog.$inferSelect
 
@@ -51,6 +44,39 @@ export type RecordAgentActivityInput = {
 	afterSnapshot: Record<string, unknown> | null
 }
 
+export type AgentActivityRevertDependencies = {
+	assertMember: typeof assertProjectMember
+	softDeleteTask: typeof TasksService.softDeleteForRevert
+	restoreTask: typeof TasksService.restoreSnapshotForRevert
+	softDeleteNote: typeof NotesService.softDeleteForRevert
+	restoreNote: typeof NotesService.restoreSnapshotForRevert
+	softDeleteLink: typeof LinksService.softDeleteForRevert
+}
+
+const defaultRevertDependencies: AgentActivityRevertDependencies = {
+	assertMember: assertProjectMember,
+	softDeleteTask: TasksService.softDeleteForRevert,
+	restoreTask: TasksService.restoreSnapshotForRevert,
+	softDeleteNote: NotesService.softDeleteForRevert,
+	restoreNote: NotesService.restoreSnapshotForRevert,
+	softDeleteLink: LinksService.softDeleteForRevert,
+}
+
+export function sanitizeActivitySnapshot(
+	snapshot: Record<string, unknown> | null,
+): Record<string, unknown> | null {
+	if (!snapshot) return null
+	const bodyMarkdown = snapshot.body_markdown
+	if (typeof bodyMarkdown === 'string' && bodyMarkdown.length > NOTE_BODY_PREVIEW_LENGTH) {
+		return {
+			...snapshot,
+			body_markdown: bodyMarkdown.slice(0, NOTE_BODY_PREVIEW_LENGTH),
+			body_markdown_truncated: true,
+		}
+	}
+	return snapshot
+}
+
 export function toAgentActivity(row: AgentActivityRow): AgentActivity {
 	return {
 		id: row.id,
@@ -60,8 +86,8 @@ export function toAgentActivity(row: AgentActivityRow): AgentActivity {
 		entity_type: row.entityType,
 		entity_id: row.entityId,
 		action: row.action,
-		before_snapshot: row.beforeSnapshot ?? null,
-		after_snapshot: row.afterSnapshot ?? null,
+		before_snapshot: sanitizeActivitySnapshot(row.beforeSnapshot ?? null),
+		after_snapshot: sanitizeActivitySnapshot(row.afterSnapshot ?? null),
 		reverted_at: row.revertedAt ? row.revertedAt.toISOString() : null,
 		created_at: row.createdAt.toISOString(),
 	}
@@ -72,16 +98,14 @@ function readStringField(snapshot: Record<string, unknown> | null, key: string):
 	return typeof value === 'string' ? value : undefined
 }
 
-function readPositionField(snapshot: Record<string, unknown> | null, key: string): number | undefined {
-	const value = snapshot?.[key]
-	return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_PG_INT
-		? value
-		: undefined
+function readVersionField(snapshot: Record<string, unknown> | null): number | undefined {
+	const value = snapshot?.version
+	return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : undefined
 }
 
 export const AgentActivityService = {
-	record: async (tx: Db, input: RecordAgentActivityInput): Promise<AgentActivity> => {
-		const [created] = await tx
+	record: async (transaction: Db, input: RecordAgentActivityInput): Promise<AgentActivity> => {
+		const [created] = await transaction
 			.insert(agentActivityLog)
 			.values({
 				userId: input.userId,
@@ -157,6 +181,7 @@ export const AgentActivityService = {
 		userId: string,
 		activityId: string,
 		actor: ActorContext,
+		dependencies: AgentActivityRevertDependencies = defaultRevertDependencies,
 	): Promise<AgentActivity> => {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
@@ -173,202 +198,54 @@ export const AgentActivityService = {
 				throw new ConflictError('Activity entry was already reverted')
 			}
 
-			await assertProjectMember(transaction, userId, entry.projectId, {
+			await dependencies.assertMember(transaction, userId, entry.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
 			})
 
+			const expectedAfterVersion = readVersionField(entry.afterSnapshot ?? null)
+
 			switch (entry.action) {
-				case 'create_task': {
-					const subtaskRows = await transaction
-						.select({ id: tasks.id })
-						.from(tasks)
-						.where(
-							and(
-								eq(tasks.parentId, entry.entityId),
-								eq(tasks.projectId, entry.projectId),
-								isNull(tasks.deletedAt),
-							),
-						)
-					const taskIdsToDelete = [entry.entityId, ...subtaskRows.map((row) => row.id)]
-					const [deletedTask] = await transaction
-						.update(tasks)
-						.set({ deletedAt: now, updatedAt: now, version: sql`${tasks.version} + 1` })
-						.where(
-							and(
-								eq(tasks.id, entry.entityId),
-								eq(tasks.projectId, entry.projectId),
-								isNull(tasks.deletedAt),
-							),
-						)
-						.returning({ id: tasks.id })
-					if (!deletedTask) {
-						throw new ConflictError('Task is no longer available in this project to revert')
-					}
-					if (subtaskRows.length > 0) {
-						await transaction
-							.update(tasks)
-							.set({ deletedAt: now, updatedAt: now, version: sql`${tasks.version} + 1` })
-							.where(
-								and(
-									inArray(tasks.id, subtaskRows.map((row) => row.id)),
-									eq(tasks.projectId, entry.projectId),
-									isNull(tasks.deletedAt),
-								),
-							)
-					}
-					await transaction
-						.update(taskNoteLinks)
-						.set({
-							deletedAt: now,
-							updatedAt: now,
-							version: sql`${taskNoteLinks.version} + 1`,
-						})
-						.where(
-							and(
-								inArray(taskNoteLinks.taskId, taskIdsToDelete),
-								eq(taskNoteLinks.projectId, entry.projectId),
-								isNull(taskNoteLinks.deletedAt),
-							),
-						)
+				case 'create_task':
+					await dependencies.softDeleteTask(transaction, entry.projectId, entry.entityId, now)
 					break
-				}
 				case 'update_task': {
 					const before = entry.beforeSnapshot
 					if (!before) throw new ConflictError('Missing snapshot for revert')
-					const title = readStringField(before, 'title')
-					const description = readStringField(before, 'description')
-					const status = readStringField(before, 'status')
-					const position = readPositionField(before, 'position')
-					const patch: Omit<Partial<typeof tasks.$inferInsert>, 'version'> & {
-						version: ReturnType<typeof sql>
-					} = {
-						updatedAt: now,
-						version: sql`${tasks.version} + 1`,
-					}
-					if (title !== undefined) patch.title = title
-					if (description !== undefined) patch.description = description
-					if (status === 'todo' || status === 'doing' || status === 'done') patch.status = status
-					if (position !== undefined) patch.position = position
-					const [updatedTask] = await transaction
-						.update(tasks)
-						.set(patch)
-						.where(
-							and(
-								eq(tasks.id, entry.entityId),
-								eq(tasks.projectId, entry.projectId),
-								isNull(tasks.deletedAt),
-							),
-						)
-						.returning({ id: tasks.id })
-					if (!updatedTask) {
-						throw new ConflictError('Task is no longer available in this project to revert')
-					}
+					await dependencies.restoreTask(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						before,
+						expectedAfterVersion,
+						now,
+					)
 					break
 				}
-				case 'create_note': {
-					const [deletedNote] = await transaction
-						.update(notes)
-						.set({ deletedAt: now, updatedAt: now, version: sql`${notes.version} + 1` })
-						.where(
-							and(
-								eq(notes.id, entry.entityId),
-								eq(notes.projectId, entry.projectId),
-								isNull(notes.deletedAt),
-							),
-						)
-						.returning({ id: notes.id })
-					if (!deletedNote) {
-						throw new ConflictError('Note is no longer available in this project to revert')
-					}
-					await transaction
-						.update(taskNoteLinks)
-						.set({
-							deletedAt: now,
-							updatedAt: now,
-							version: sql`${taskNoteLinks.version} + 1`,
-						})
-						.where(
-							and(
-								eq(taskNoteLinks.noteId, entry.entityId),
-								eq(taskNoteLinks.projectId, entry.projectId),
-								isNull(taskNoteLinks.deletedAt),
-							),
-						)
+				case 'create_note':
+					await dependencies.softDeleteNote(transaction, entry.projectId, entry.entityId, now)
 					break
-				}
 				case 'append_to_note': {
 					const before = entry.beforeSnapshot
-					const prevBody = readStringField(before, 'body_markdown')
-					if (!before || prevBody === undefined) {
+					const previousBody = readStringField(before, 'body_markdown')
+					if (!before || previousBody === undefined) {
 						throw new ConflictError('Missing snapshot body_markdown for revert')
 					}
-					const [currentNote] = await transaction
-						.select({
-							id: notes.id,
-							projectId: notes.projectId,
-							title: notes.title,
-							bodyMarkdown: notes.bodyMarkdown,
-							pinnedAt: notes.pinnedAt,
-							createdBy: notes.createdBy,
-							createdByLabel: notes.createdByLabel,
-							createdAt: notes.createdAt,
-							updatedAt: notes.updatedAt,
-							version: notes.version,
-						})
-						.from(notes)
-						.where(
-							and(
-								eq(notes.id, entry.entityId),
-								eq(notes.projectId, entry.projectId),
-								isNull(notes.deletedAt),
-							),
-						)
-						.limit(1)
-						.for('update')
-					if (!currentNote) {
-						throw new ConflictError('Note is no longer available in this project to revert')
-					}
-					await insertNoteRevision(transaction, currentNote, actor, now)
-					const prevTitle = readStringField(before, 'title') ?? currentNote.title
-					await transaction
-						.update(notes)
-						.set({
-							title: prevTitle,
-							bodyMarkdown: prevBody,
-							updatedAt: now,
-							version: sql`${notes.version} + 1`,
-						})
-						.where(
-							and(
-								eq(notes.id, entry.entityId),
-								eq(notes.projectId, entry.projectId),
-								isNull(notes.deletedAt),
-							),
-						)
+					const previousTitle = readStringField(before, 'title')
+					await dependencies.restoreNote(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						{ title: previousTitle, body_markdown: previousBody },
+						expectedAfterVersion,
+						actor,
+						now,
+					)
 					break
 				}
-				case 'link_task_note': {
-					const [deletedLink] = await transaction
-						.update(taskNoteLinks)
-						.set({
-							deletedAt: now,
-							updatedAt: now,
-							version: sql`${taskNoteLinks.version} + 1`,
-						})
-						.where(
-							and(
-								eq(taskNoteLinks.id, entry.entityId),
-								eq(taskNoteLinks.projectId, entry.projectId),
-								isNull(taskNoteLinks.deletedAt),
-							),
-						)
-						.returning({ id: taskNoteLinks.id })
-					if (!deletedLink) {
-						throw new ConflictError('Link is no longer available in this project to revert')
-					}
+				case 'link_task_note':
+					await dependencies.softDeleteLink(transaction, entry.projectId, entry.entityId, now)
 					break
-				}
 			}
 
 			const [updated] = await transaction

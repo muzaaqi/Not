@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { PaginationQuerySchema, paginatedResponseSchema } from '../../utils/pagination'
+import {
+	CursorTimestampSchema,
+	PaginationQuerySchema,
+	paginatedResponseSchema,
+} from '../../utils/pagination'
 
 export { ErrorResponseSchema } from '../../utils/errors'
 
@@ -36,6 +40,11 @@ export const ListAgentActivityQuerySchema = z.object({
 
 export const AgentActivityParamsSchema = z.object({
 	activityId: z.uuid(),
+})
+
+export const ActivityCursorSchema = z.object({
+	created_at: CursorTimestampSchema,
+	id: z.uuid(),
 })
 
 export type AgentActivityAction = z.infer<typeof AgentActivityActionSchema>

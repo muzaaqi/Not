@@ -311,4 +311,30 @@ export const LinksService = {
 			}
 		})
 	},
+
+	softDeleteForRevert: async (
+		transaction: Db,
+		projectId: string,
+		linkId: string,
+		now: Date,
+	): Promise<void> => {
+		const [deletedLink] = await transaction
+			.update(taskNoteLinks)
+			.set({
+				deletedAt: now,
+				updatedAt: now,
+				version: sql`${taskNoteLinks.version} + 1`,
+			})
+			.where(
+				and(
+					eq(taskNoteLinks.id, linkId),
+					eq(taskNoteLinks.projectId, projectId),
+					isNull(taskNoteLinks.deletedAt),
+				),
+			)
+			.returning({ id: taskNoteLinks.id })
+		if (!deletedLink) {
+			throw new ConflictError('Link is no longer available in this project to revert')
+		}
+	},
 }

@@ -545,4 +545,54 @@ export const NotesService = {
 			}
 		})
 	},
+
+	softDeleteForRevert: async (
+		transaction: Db,
+		projectId: string,
+		noteId: string,
+		now: Date,
+	): Promise<void> => {
+		const [deletedNote] = await transaction
+			.update(notes)
+			.set({ deletedAt: now, updatedAt: now, version: sql`${notes.version} + 1` })
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.returning({ id: notes.id })
+		if (!deletedNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
+		await LinksService.softDeleteActiveLinksForNote(transaction, noteId, now)
+	},
+
+	restoreSnapshotForRevert: async (
+		transaction: Db,
+		projectId: string,
+		noteId: string,
+		snapshot: { title?: string; body_markdown: string },
+		expectedAfterVersion: number | undefined,
+		actor: ActorContext,
+		now: Date,
+	): Promise<void> => {
+		const [currentNote] = await transaction
+			.select(noteSelect)
+			.from(notes)
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
+		if (expectedAfterVersion !== undefined && currentNote.version !== expectedAfterVersion) {
+			throw new ConflictError('Note was modified after this agent action')
+		}
+		await insertNoteRevision(transaction, currentNote, actor, now)
+		await transaction
+			.update(notes)
+			.set({
+				title: snapshot.title ?? currentNote.title,
+				bodyMarkdown: snapshot.body_markdown,
+				updatedAt: now,
+				version: sql`${notes.version} + 1`,
+			})
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+	},
 }

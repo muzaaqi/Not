@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../../db/client'
 import { tasks } from '../../../db/schema'
 import type { ActorContext } from '../../../middleware/auth'
-import { ConflictError, UnprocessableError } from '../../../utils/errors'
+import { ConflictError, MAX_PG_INT, UnprocessableError } from '../../../utils/errors'
 import { LinksService } from '../../links/service'
 import { assertProjectMember } from '../../projects/access'
 import type {
@@ -391,5 +391,85 @@ export const taskMutations = {
 			}
 			return reordered
 		})
+	},
+
+	softDeleteForRevert: async (
+		transaction: Db,
+		projectId: string,
+		taskId: string,
+		now: Date,
+	): Promise<void> => {
+		const [parentTask] = await transaction
+			.select({ id: tasks.id })
+			.from(tasks)
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!parentTask) {
+			throw new ConflictError('Task is no longer available in this project to revert')
+		}
+		const subtaskRows = await transaction
+			.select({ id: tasks.id })
+			.from(tasks)
+			.where(and(eq(tasks.parentId, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+			.orderBy(asc(tasks.id))
+			.for('update')
+		const taskIdsToDelete = [taskId, ...subtaskRows.map((row) => row.id)]
+		await transaction
+			.update(tasks)
+			.set({ deletedAt: now, updatedAt: now, version: sql`${tasks.version} + 1` })
+			.where(
+				and(
+					inArray(tasks.id, taskIdsToDelete),
+					eq(tasks.projectId, projectId),
+					isNull(tasks.deletedAt),
+				),
+			)
+		await LinksService.softDeleteActiveLinksForTasks(transaction, taskIdsToDelete, now)
+	},
+
+	restoreSnapshotForRevert: async (
+		transaction: Db,
+		projectId: string,
+		taskId: string,
+		snapshot: Record<string, unknown>,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		const [currentTask] = await transaction
+			.select({ id: tasks.id, version: tasks.version })
+			.from(tasks)
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentTask) {
+			throw new ConflictError('Task is no longer available in this project to revert')
+		}
+		if (expectedAfterVersion !== undefined && currentTask.version !== expectedAfterVersion) {
+			throw new ConflictError('Task was modified after this agent action')
+		}
+		const patch: Omit<Partial<typeof tasks.$inferInsert>, 'version'> & {
+			version: ReturnType<typeof sql>
+		} = {
+			updatedAt: now,
+			version: sql`${tasks.version} + 1`,
+		}
+		if (typeof snapshot.title === 'string') patch.title = snapshot.title
+		if (typeof snapshot.description === 'string') patch.description = snapshot.description
+		if (snapshot.status === 'todo' || snapshot.status === 'doing' || snapshot.status === 'done') {
+			patch.status = snapshot.status
+		}
+		if (
+			typeof snapshot.position === 'number' &&
+			Number.isInteger(snapshot.position) &&
+			snapshot.position >= 0 &&
+			snapshot.position <= MAX_PG_INT
+		) {
+			patch.position = snapshot.position
+		}
+		await transaction
+			.update(tasks)
+			.set(patch)
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
 	},
 }
