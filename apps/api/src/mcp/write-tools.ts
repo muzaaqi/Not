@@ -367,13 +367,19 @@ export function registerWriteTools(
 							status: existing.status,
 							position: existing.position,
 						}
-						const updated = await services.updateTask(transaction, actor.userId, args.task_id, {
-							expected_version: args.expected_version,
-							title: args.title,
-							description: args.description,
-							status: args.status,
-							position: args.position,
-						})
+						const updated = await services.updateTask(
+							transaction,
+							actor.userId,
+							args.task_id,
+							{
+								expected_version: args.expected_version,
+								title: args.title,
+								description: args.description,
+								status: args.status,
+								position: args.position,
+							},
+							actor.allowedProjectIds,
+						)
 						await services.recordActivity(transaction, {
 							userId: actor.userId,
 							apiKeyId: actor.apiKeyId,

@@ -143,7 +143,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						await assertProjectMember(db, actor.userId, params.projectId, {
 							allowedProjectIds: actor.allowedProjectIds,
 						})
-						return TasksService.reorder(db, actor.userId, params.projectId, body)
+						return TasksService.reorder(
+							db,
+							actor.userId,
+							params.projectId,
+							body,
+							actor.allowedProjectIds,
+						)
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -197,7 +203,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
 						assertActorProjectScope(actor, task.projectId)
-						return TasksService.update(db, actor.userId, params.taskId, body)
+						return TasksService.update(
+							db,
+							actor.userId,
+							params.taskId,
+							body,
+							actor.allowedProjectIds,
+						)
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -225,7 +237,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
 						assertActorProjectScope(actor, task.projectId)
-						return TasksService.remove(db, actor.userId, params.taskId, query.expected_version)
+						return TasksService.remove(
+							db,
+							actor.userId,
+							params.taskId,
+							query.expected_version,
+							actor.allowedProjectIds,
+						)
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -256,7 +274,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						await assertProjectMember(db, actor.userId, body.target_project_id, {
 							allowedProjectIds: actor.allowedProjectIds,
 						})
-						return TasksService.move(db, actor.userId, params.taskId, body)
+						return TasksService.move(
+							db,
+							actor.userId,
+							params.taskId,
+							body,
+							actor.allowedProjectIds,
+						)
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),

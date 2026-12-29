@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
@@ -17,7 +17,12 @@ import {
 	resolvePageLimit,
 	resolveTimestampCursor,
 } from '../../utils/pagination'
-import { assertProjectMember, ProjectArchivedError, ProjectNotFoundError } from './access'
+import {
+	assertProjectMember,
+	buildAllowedProjectIdsCondition,
+	ProjectArchivedError,
+	ProjectNotFoundError,
+} from './access'
 import type {
 	CreateProjectBody,
 	DeletedProject,
@@ -138,12 +143,9 @@ export const ProjectsService = {
 			isNull(projectMembers.deletedAt),
 			isNull(projects.deletedAt),
 		]
-		if (options.allowedProjectIds !== null && options.allowedProjectIds !== undefined) {
-			conditions.push(
-				options.allowedProjectIds.length > 0
-					? inArray(projects.id, options.allowedProjectIds)
-					: sql`false`,
-			)
+		const scopeCondition = buildAllowedProjectIdsCondition(projects.id, options.allowedProjectIds)
+		if (scopeCondition) {
+			conditions.push(scopeCondition)
 		}
 		if (!options.includeArchived) {
 			conditions.push(isNull(projects.archivedAt))

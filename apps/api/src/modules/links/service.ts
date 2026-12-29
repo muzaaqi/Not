@@ -205,6 +205,7 @@ export const LinksService = {
 				await assertProjectMember(transaction, actor.userId, task.projectId, {
 					lock: 'share',
 					requireUnarchived: true,
+					allowedProjectIds: actor.allowedProjectIds,
 				})
 
 				const [created] = await transaction
@@ -239,6 +240,7 @@ export const LinksService = {
 				await assertProjectMember(transaction, actor.userId, lockedTask.projectId, {
 					lock: 'share',
 					requireUnarchived: true,
+					allowedProjectIds: actor.allowedProjectIds,
 				})
 
 				const createdNote = await NotesService.createInProject(
@@ -271,13 +273,20 @@ export const LinksService = {
 		)
 	},
 
-	remove: async (db: Db, userId: string, linkId: string, expectedVersion: number): Promise<DeletedLink> => {
+	remove: async (
+		db: Db,
+		userId: string,
+		linkId: string,
+		expectedVersion: number,
+		allowedProjectIds?: string[] | null,
+	): Promise<DeletedLink> => {
 		const initial = await requireMemberLink(db, userId, linkId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds,
 			})
 			const existing = await requireMemberLink(transaction, userId, linkId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {

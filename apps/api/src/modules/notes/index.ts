@@ -191,7 +191,13 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
 						assertActorProjectScope(actor, note.projectId)
-						return NotesService.remove(db, actor.userId, params.noteId, query.expected_version)
+						return NotesService.remove(
+							db,
+							actor.userId,
+							params.noteId,
+							query.expected_version,
+							actor.allowedProjectIds,
+						)
 					},
 					{ permissions: PERMISSIONS.notesWrite },
 				),
@@ -222,7 +228,13 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						await assertProjectMember(db, actor.userId, body.target_project_id, {
 							allowedProjectIds: actor.allowedProjectIds,
 						})
-						return NotesService.move(db, actor.userId, params.noteId, body)
+						return NotesService.move(
+							db,
+							actor.userId,
+							params.noteId,
+							body,
+							actor.allowedProjectIds,
+						)
 					},
 					{ permissions: PERMISSIONS.notesWrite },
 				),

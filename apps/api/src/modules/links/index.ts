@@ -168,7 +168,13 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const existing = await LinksService.getMemberLink(db, actor.userId, params.linkId)
 						assertActorProjectScope(actor, existing.projectId)
-						return LinksService.remove(db, actor.userId, params.linkId, query.expected_version)
+						return LinksService.remove(
+							db,
+							actor.userId,
+							params.linkId,
+							query.expected_version,
+							actor.allowedProjectIds,
+						)
 					},
 					{ permissions: PERMISSIONS.linksWrite },
 				),

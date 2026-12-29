@@ -1,7 +1,18 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import type { PgColumn } from 'drizzle-orm/pg-core'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
 import { ConflictError, ForbiddenError, HttpError } from '../../utils/errors'
+
+export function buildAllowedProjectIdsCondition(
+	projectIdColumn: PgColumn,
+	allowedProjectIds?: string[] | null,
+): SQL | undefined {
+	if (allowedProjectIds === null || allowedProjectIds === undefined) {
+		return undefined
+	}
+	return allowedProjectIds.length > 0 ? inArray(projectIdColumn, allowedProjectIds) : sql`false`
+}
 
 export type ProjectMemberRow = {
 	projectId: string

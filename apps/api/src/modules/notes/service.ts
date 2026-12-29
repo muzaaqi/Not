@@ -16,7 +16,7 @@ import {
 	resolveTimestampCursor,
 } from '../../utils/pagination'
 import { LinksService } from '../links/service'
-import { assertProjectMember } from '../projects/access'
+import { assertProjectMember, buildAllowedProjectIdsCondition } from '../projects/access'
 import {
 	type AppendNoteBody,
 	type CreateNoteBody,
@@ -288,12 +288,9 @@ export const NotesService = {
 			isNull(projectMembers.deletedAt),
 			isNull(projects.deletedAt),
 		]
-		if (options.allowedProjectIds !== null && options.allowedProjectIds !== undefined) {
-			conditions.push(
-				options.allowedProjectIds.length > 0
-					? inArray(notes.projectId, options.allowedProjectIds)
-					: sql`false`,
-			)
+		const scopeCondition = buildAllowedProjectIdsCondition(notes.projectId, options.allowedProjectIds)
+		if (scopeCondition) {
+			conditions.push(scopeCondition)
 		}
 		if (!options.includeArchivedProjects) {
 			conditions.push(isNull(projects.archivedAt))
@@ -344,6 +341,7 @@ export const NotesService = {
 			await assertProjectMember(transaction, actor.userId, projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds: actor.allowedProjectIds,
 			})
 			return insertNoteRow(transaction, projectId, body, actor, now)
 		})
@@ -362,6 +360,7 @@ export const NotesService = {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds: actor?.allowedProjectIds,
 			})
 			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {
@@ -414,6 +413,7 @@ export const NotesService = {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds: actor.allowedProjectIds,
 			})
 			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {
@@ -451,9 +451,15 @@ export const NotesService = {
 		})
 	},
 
-	move: async (db: Db, userId: string, noteId: string, body: MoveNoteBody): Promise<Note> => {
+	move: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		body: MoveNoteBody,
+		allowedProjectIds?: string[] | null,
+	): Promise<Note> => {
 		const current = await requireMemberNote(db, userId, noteId)
-		await assertProjectMember(db, userId, body.target_project_id)
+		await assertProjectMember(db, userId, body.target_project_id, { allowedProjectIds })
 		if (body.target_project_id === current.projectId) {
 			throw new ConflictError('Note is already in the target project')
 		}
@@ -468,6 +474,7 @@ export const NotesService = {
 				await assertProjectMember(transaction, userId, projectIdToLock, {
 					lock: 'share',
 					requireUnarchived: true,
+					allowedProjectIds,
 				})
 			}
 			const lockedNote = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
@@ -502,13 +509,20 @@ export const NotesService = {
 		})
 	},
 
-	remove: async (db: Db, userId: string, noteId: string, expectedVersion: number): Promise<DeletedNote> => {
+	remove: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		expectedVersion: number,
+		allowedProjectIds?: string[] | null,
+	): Promise<DeletedNote> => {
 		const initial = await requireMemberNote(db, userId, noteId)
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			await assertProjectMember(transaction, userId, initial.projectId, {
 				lock: 'share',
 				requireUnarchived: true,
+				allowedProjectIds,
 			})
 			const existing = await requireMemberNote(transaction, userId, noteId, { lock: 'update' })
 			if (existing.projectId !== initial.projectId) {

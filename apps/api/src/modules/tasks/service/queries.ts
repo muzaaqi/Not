@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, type SQL } from 'drizzle-orm'
 import type { Db } from '../../../db/client'
 import { projectMembers, projects, tasks } from '../../../db/schema'
 import { formatPgTimestampCursorSql, paginateRows, resolvePageLimit } from '../../../utils/pagination'
-import { assertProjectMember } from '../../projects/access'
+import { assertProjectMember, buildAllowedProjectIdsCondition } from '../../projects/access'
 import type { PaginatedActiveTasks, PaginatedTasks, Task, TaskStatus } from '../model'
 import {
 	activeTaskSelect,
@@ -197,12 +197,9 @@ export const taskQueries = {
 			isNull(projects.deletedAt),
 			isNull(projects.archivedAt),
 		]
-		if (options.allowedProjectIds !== null && options.allowedProjectIds !== undefined) {
-			conditions.push(
-				options.allowedProjectIds.length > 0
-					? inArray(tasks.projectId, options.allowedProjectIds)
-					: sql`false`,
-			)
+		const scopeCondition = buildAllowedProjectIdsCondition(tasks.projectId, options.allowedProjectIds)
+		if (scopeCondition) {
+			conditions.push(scopeCondition)
 		}
 		if (options.cursor !== undefined) {
 			conditions.push(buildActiveTaskCursorCondition(options.cursor))

@@ -10,6 +10,12 @@ import {
 	withAuthenticatedDb,
 } from '../../src/middleware/auth'
 import { ForbiddenError, TooManyRequestsError } from '../../src/utils/errors'
+import { projects } from '../../src/db/schema'
+import {
+	assertProjectMember,
+	buildAllowedProjectIdsCondition,
+	ProjectNotFoundError,
+} from '../../src/modules/projects/access'
 
 const dummyAuthConfig = {
 	secret: 'test-secret-value-at-least-32-chars',
@@ -367,5 +373,59 @@ describe('withAuthenticatedDb permission enforcement', () => {
 			),
 		).rejects.toBeInstanceOf(ForbiddenError)
 		expect(workCalled).toBe(false)
+	})
+})
+
+describe('buildAllowedProjectIdsCondition and assertProjectMember scope', () => {
+	it('builds undefined for null/undefined, false predicate for empty array, and inArray for non-empty list', () => {
+		expect(buildAllowedProjectIdsCondition(projects.id, null)).toBeUndefined()
+		expect(buildAllowedProjectIdsCondition(projects.id, undefined)).toBeUndefined()
+		expect(buildAllowedProjectIdsCondition(projects.id, [])).toBeDefined()
+		expect(
+			buildAllowedProjectIdsCondition(projects.id, ['11111111-1111-4111-8111-111111111111']),
+		).toBeDefined()
+	})
+
+	it('throws 404 when not a member before checking allowedProjectIds (403)', async () => {
+		const missingDb = {
+			select: () => ({
+				from: () => ({
+					innerJoin: () => ({
+						where: () => ({
+							limit: async () => [],
+						}),
+					}),
+				}),
+			}),
+		} as unknown as Db
+		await expect(
+			assertProjectMember(missingDb, 'user-1', '22222222-2222-4222-8222-222222222222', {
+				allowedProjectIds: ['11111111-1111-4111-8111-111111111111'],
+			}),
+		).rejects.toBeInstanceOf(ProjectNotFoundError)
+
+		const memberDb = {
+			select: () => ({
+				from: () => ({
+					innerJoin: () => ({
+						where: () => ({
+							limit: async () => [
+								{
+									projectId: '22222222-2222-4222-8222-222222222222',
+									userId: 'user-1',
+									role: 'owner',
+									archivedAt: null,
+								},
+							],
+						}),
+					}),
+				}),
+			}),
+		} as unknown as Db
+		await expect(
+			assertProjectMember(memberDb, 'user-1', '22222222-2222-4222-8222-222222222222', {
+				allowedProjectIds: ['11111111-1111-4111-8111-111111111111'],
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError)
 	})
 })
