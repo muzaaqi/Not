@@ -113,7 +113,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Future<void> _pickAndInsertImage(String noteId) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 80,
+    );
     if (picked == null || !mounted) {
       return;
     }
