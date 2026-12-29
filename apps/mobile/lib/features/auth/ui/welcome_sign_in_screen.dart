@@ -54,6 +54,7 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
+    final notColors = context.notColors;
     final textTheme = context.textTheme;
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState.isLoading;
@@ -71,7 +72,7 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
                 NotSpacing.lg,
                 NotSpacing.lg,
                 NotSpacing.lg,
-                NotSpacing.sm,
+                NotSpacing.xs,
               ),
               child: Row(
                 children: [
@@ -87,21 +88,24 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
                 onPageChanged: (index) {
                   setState(() => _activeIndex = index);
                 },
-                children: const [
+                children: [
                   _WelcomeSlide(
                     title: AppStrings.welcomeSlide1Title,
                     body: AppStrings.welcomeSlide1Body,
-                    preview: _ProjectsPreviewCard(),
+                    stageColor: notColors.tile1,
+                    preview: const _ProjectsPreviewStage(),
                   ),
                   _WelcomeSlide(
                     title: AppStrings.welcomeSlide2Title,
                     body: AppStrings.welcomeSlide2Body,
-                    preview: _NotesPreviewCard(),
+                    stageColor: notColors.tile2,
+                    preview: const _NotesPreviewStage(),
                   ),
                   _WelcomeSlide(
                     title: AppStrings.welcomeSlide3Title,
                     body: AppStrings.welcomeSlide3Body,
-                    preview: _AgentPreviewCard(),
+                    stageColor: notColors.agentSoft,
+                    preview: const _AgentPreviewStage(),
                   ),
                 ],
               ),
@@ -129,6 +133,7 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
                   NotButton(
                     label: AppStrings.signInWithGoogle,
                     icon: LucideIcons.logIn,
+                    size: NotButtonSize.lg,
                     expand: true,
                     isLoading: isLoading,
                     onPressed: () {
@@ -141,7 +146,9 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
                   Text(
                     AppStrings.welcomeSignInHint,
                     textAlign: TextAlign.center,
-                    style: textTheme.bodySmall,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -157,11 +164,13 @@ class _WelcomeSlide extends StatelessWidget {
   const _WelcomeSlide({
     required this.title,
     required this.body,
+    required this.stageColor,
     required this.preview,
   });
 
   final String title;
   final String body;
+  final Color stageColor;
   final Widget preview;
 
   @override
@@ -169,97 +178,206 @@ class _WelcomeSlide extends StatelessWidget {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: NotSpacing.lg,
-        vertical: NotSpacing.xl,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          preview,
-          const SizedBox(height: NotSpacing.xxl),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: textTheme.headlineMedium,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NotSpacing.lg,
+            vertical: NotSpacing.md,
           ),
-          const SizedBox(height: NotSpacing.sm),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: textTheme.bodyLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - NotSpacing.xl).clamp(
+                0.0,
+                double.infinity,
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(NotSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: stageColor,
+                    borderRadius: BorderRadius.circular(NotRadius.xl4),
+                  ),
+                  child: preview,
+                ),
+                const SizedBox(height: NotSpacing.xl),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: NotSpacing.sm),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NotSpacing.sm,
+                  ),
+                  child: Text(
+                    body,
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-class _ProjectsPreviewCard extends StatelessWidget {
-  const _ProjectsPreviewCard();
+class _ProjectsPreviewStage extends StatelessWidget {
+  const _ProjectsPreviewStage();
 
   @override
   Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final notColors = context.notColors;
     final textTheme = context.textTheme;
 
-    return NotCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NotCard(
+          size: NotCardSize.sm,
+          showShadow: false,
+          borderColor: Colors.transparent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                LucideIcons.folderKanban,
-                size: 18,
-                color: context.colorScheme.primary,
+              Row(
+                children: [
+                  Icon(
+                    LucideIcons.folderKanban,
+                    size: NotIconSize.md,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: NotSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      AppStrings.generalProjectName,
+                      style: textTheme.titleMedium,
+                    ),
+                  ),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: NotIconSize.sm,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
               ),
-              const SizedBox(width: NotSpacing.sm),
-              Expanded(
-                child: Text(
-                  AppStrings.generalProjectName,
-                  style: textTheme.titleMedium,
+              const SizedBox(height: NotSpacing.md),
+              const Wrap(
+                spacing: NotSpacing.xs,
+                runSpacing: NotSpacing.xs,
+                children: [
+                  NotBadge(
+                    label: AppStrings.statusTodo,
+                    icon: LucideIcons.circle,
+                    variant: NotBadgeVariant.todo,
+                  ),
+                  NotBadge(
+                    label: AppStrings.statusDoing,
+                    icon: LucideIcons.clock,
+                    variant: NotBadgeVariant.doing,
+                  ),
+                  NotBadge(
+                    label: AppStrings.statusDone,
+                    icon: LucideIcons.circleCheck,
+                    variant: NotBadgeVariant.done,
+                  ),
+                ],
+              ),
+              const SizedBox(height: NotSpacing.md),
+              const NotProgressBar(
+                value: 0.62,
+                semanticLabel: AppStrings.statusDone,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: NotSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NotSpacing.md,
+                  vertical: NotSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(NotRadius.xl2),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      LucideIcons.clock,
+                      size: NotIconSize.sm,
+                      color: notColors.warning,
+                    ),
+                    const SizedBox(width: NotSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        AppStrings.statusDoing,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelLarge,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: NotSpacing.md),
-          const Wrap(
-            spacing: NotSpacing.xs,
-            runSpacing: NotSpacing.xs,
-            children: [
-              NotBadge(
-                label: AppStrings.statusTodo,
-                icon: LucideIcons.circle,
-                variant: NotBadgeVariant.todo,
+            ),
+            const SizedBox(width: NotSpacing.sm),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NotSpacing.md,
+                  vertical: NotSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(NotRadius.xl2),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      LucideIcons.circleCheck,
+                      size: NotIconSize.sm,
+                      color: notColors.success,
+                    ),
+                    const SizedBox(width: NotSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        AppStrings.statusDone,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelLarge,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              NotBadge(
-                label: AppStrings.statusDoing,
-                icon: LucideIcons.clock,
-                variant: NotBadgeVariant.doing,
-              ),
-              NotBadge(
-                label: AppStrings.statusDone,
-                icon: LucideIcons.circleCheck,
-                variant: NotBadgeVariant.done,
-              ),
-            ],
-          ),
-          const SizedBox(height: NotSpacing.md),
-          const NotProgressBar(
-            value: 0.62,
-            semanticLabel: AppStrings.statusDone,
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _NotesPreviewCard extends StatelessWidget {
-  const _NotesPreviewCard();
+class _NotesPreviewStage extends StatelessWidget {
+  const _NotesPreviewStage();
 
   @override
   Widget build(BuildContext context) {
@@ -267,12 +385,19 @@ class _NotesPreviewCard extends StatelessWidget {
     final scheme = context.colorScheme;
 
     return NotCard(
+      size: NotCardSize.sm,
+      showShadow: false,
+      borderColor: Colors.transparent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(LucideIcons.notebookPen, size: 18, color: scheme.primary),
+              Icon(
+                LucideIcons.notebookPen,
+                size: NotIconSize.md,
+                color: scheme.primary,
+              ),
               const SizedBox(width: NotSpacing.sm),
               Expanded(
                 child: Text(
@@ -287,26 +412,56 @@ class _NotesPreviewCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(NotSpacing.md),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
+              color: scheme.surfaceContainer,
               borderRadius: BorderRadius.circular(NotRadius.xl2),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.7),
+              ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  LucideIcons.gitBranch,
-                  size: NotIconSize.sm,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: NotSpacing.sm),
-                Expanded(
-                  child: Text(
-                    AppStrings.welcomePreviewDiagramLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium?.copyWith(
+                Row(
+                  children: [
+                    Icon(
+                      LucideIcons.gitBranch,
+                      size: NotIconSize.sm,
                       color: scheme.onSurfaceVariant,
                     ),
-                  ),
+                    const SizedBox(width: NotSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        AppStrings.welcomePreviewDiagramLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: NotSpacing.md),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: NotSpacing.xs,
+                  runSpacing: NotSpacing.xs,
+                  children: [
+                    _MiniFlowNode(label: AppStrings.statusTodo),
+                    Icon(
+                      LucideIcons.arrowRight,
+                      size: NotIconSize.xs,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    _MiniFlowNode(label: AppStrings.statusDoing),
+                    Icon(
+                      LucideIcons.arrowRight,
+                      size: NotIconSize.xs,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    _MiniFlowNode(label: AppStrings.statusDone),
+                  ],
                 ),
               ],
             ),
@@ -339,40 +494,110 @@ class _NotesPreviewCard extends StatelessWidget {
   }
 }
 
-class _AgentPreviewCard extends StatelessWidget {
-  const _AgentPreviewCard();
+class _MiniFlowNode extends StatelessWidget {
+  const _MiniFlowNode({required this.label});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: NotSpacing.sm,
+        vertical: NotSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(NotRadius.lg),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Text(label, style: context.textTheme.labelSmall),
+    );
+  }
+}
+
+class _AgentPreviewStage extends StatelessWidget {
+  const _AgentPreviewStage();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
     final textTheme = context.textTheme;
     final notColors = context.notColors;
 
-    return NotCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const NotBadge(
-            label: AppStrings.welcomePreviewMcpLabel,
-            icon: LucideIcons.bot,
-            variant: NotBadgeVariant.agent,
-          ),
-          const SizedBox(height: NotSpacing.md),
-          Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NotCard(
+          size: NotCardSize.sm,
+          showShadow: false,
+          borderColor: Colors.transparent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(LucideIcons.shieldCheck, size: 18, color: notColors.agent),
+              const NotBadge(
+                label: AppStrings.welcomePreviewMcpLabel,
+                icon: LucideIcons.bot,
+                variant: NotBadgeVariant.agent,
+              ),
+              const SizedBox(height: NotSpacing.md),
+              Row(
+                children: [
+                  Icon(
+                    LucideIcons.shieldCheck,
+                    size: NotIconSize.md,
+                    color: notColors.agent,
+                  ),
+                  const SizedBox(width: NotSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      AppStrings.welcomePreviewAgentTaskLabel,
+                      style: textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: NotSpacing.sm),
+              const NotBadge(
+                label: AppStrings.statusDoing,
+                icon: LucideIcons.clock,
+                variant: NotBadgeVariant.doing,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: NotSpacing.sm),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NotSpacing.md,
+            vertical: NotSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(NotRadius.xl2),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.link2,
+                size: NotIconSize.sm,
+                color: notColors.agent,
+              ),
               const SizedBox(width: NotSpacing.sm),
               Expanded(
                 child: Text(
-                  AppStrings.welcomePreviewAgentTaskLabel,
-                  style: textTheme.titleMedium,
+                  AppStrings.agentActionLinkTaskNote,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelMedium,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: NotSpacing.sm),
-          Text(AppStrings.statusDoing, style: textTheme.bodySmall),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
