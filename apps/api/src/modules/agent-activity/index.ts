@@ -10,10 +10,7 @@ import {
 } from './model'
 import { AgentActivityService } from './service'
 
-export const agentActivityModule = (
-	acquireDb: DbProvider,
-	authOptions: AuthProviderOptions = {},
-) =>
+export const agentActivityModule = (acquireDb: DbProvider, authOptions: AuthProviderOptions = {}) =>
 	new Elysia({ prefix: '/agent-activity' })
 		.get(
 			'',

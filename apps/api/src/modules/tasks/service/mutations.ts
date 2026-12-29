@@ -448,13 +448,7 @@ export const taskMutations = {
 		await transaction
 			.update(tasks)
 			.set({ deletedAt: now, updatedAt: now, version: sql`${tasks.version} + 1` })
-			.where(
-				and(
-					inArray(tasks.id, taskIdsToDelete),
-					eq(tasks.projectId, projectId),
-					isNull(tasks.deletedAt),
-				),
-			)
+			.where(and(inArray(tasks.id, taskIdsToDelete), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
 		await LinksService.softDeleteActiveLinksForTasks(transaction, taskIdsToDelete, now)
 	},
 

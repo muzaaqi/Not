@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import {
-	CursorTimestampSchema,
-	PaginationQuerySchema,
-	paginatedResponseSchema,
-} from '../../utils/pagination'
+import { CursorTimestampSchema, PaginationQuerySchema, paginatedResponseSchema } from '../../utils/pagination'
 
 export { ErrorResponseSchema } from '../../utils/errors'
 

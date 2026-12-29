@@ -139,12 +139,10 @@ describe('toAgentActivity and snapshot bounding', () => {
 
 describe('AgentActivityService.revert delegation', () => {
 	it('rejects double revert with ConflictError', async () => {
-		const database = makeRevertDb(
-			makeActivityEntry({ revertedAt: new Date('2026-12-29T05:30:00.000Z') }),
+		const database = makeRevertDb(makeActivityEntry({ revertedAt: new Date('2026-12-29T05:30:00.000Z') }))
+		await expect(AgentActivityService.revert(database, 'user-1', activityId, humanActor)).rejects.toThrow(
+			ConflictError,
 		)
-		await expect(
-			AgentActivityService.revert(database, 'user-1', activityId, humanActor),
-		).rejects.toThrow(ConflictError)
 	})
 
 	it('delegates all 5 actions to domain service helpers and propagates version conflicts', async () => {

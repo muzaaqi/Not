@@ -1,8 +1,8 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
 import {
-	assertActorProjectScope,
 	type AuthProviderOptions,
+	assertActorProjectScope,
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
@@ -228,13 +228,7 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						await assertProjectMember(db, actor.userId, body.target_project_id, {
 							allowedProjectIds: actor.allowedProjectIds,
 						})
-						return NotesService.move(
-							db,
-							actor.userId,
-							params.noteId,
-							body,
-							actor.allowedProjectIds,
-						)
+						return NotesService.move(db, actor.userId, params.noteId, body, actor.allowedProjectIds)
 					},
 					{ permissions: PERMISSIONS.notesWrite },
 				),

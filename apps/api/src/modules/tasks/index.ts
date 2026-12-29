@@ -2,8 +2,8 @@ import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { DbProvider } from '../../db/client'
 import {
-	assertActorProjectScope,
 	type AuthProviderOptions,
+	assertActorProjectScope,
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
@@ -143,13 +143,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						await assertProjectMember(db, actor.userId, params.projectId, {
 							allowedProjectIds: actor.allowedProjectIds,
 						})
-						return TasksService.reorder(
-							db,
-							actor.userId,
-							params.projectId,
-							body,
-							actor.allowedProjectIds,
-						)
+						return TasksService.reorder(db, actor.userId, params.projectId, body, actor.allowedProjectIds)
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -203,13 +197,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
 						assertActorProjectScope(actor, task.projectId)
-						return TasksService.update(
-							db,
-							actor.userId,
-							params.taskId,
-							body,
-							actor.allowedProjectIds,
-						)
+						return TasksService.update(db, actor.userId, params.taskId, body, actor.allowedProjectIds)
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -274,13 +262,7 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						await assertProjectMember(db, actor.userId, body.target_project_id, {
 							allowedProjectIds: actor.allowedProjectIds,
 						})
-						return TasksService.move(
-							db,
-							actor.userId,
-							params.taskId,
-							body,
-							actor.allowedProjectIds,
-						)
+						return TasksService.move(db, actor.userId, params.taskId, body, actor.allowedProjectIds)
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),

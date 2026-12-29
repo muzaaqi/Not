@@ -18,25 +18,25 @@ Agent API keys can never manage `/agent-keys` or revert `/agent-activity`.
 
 ## Read Tools
 
-| Tool | Required Scopes | Limits |
-| --- | --- | --- |
+| Tool                | Required Scopes                             | Limits                                                                                                                                 |
+| ------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `get_project_state` | `projects:read`, `tasks:read`, `notes:read` | Counts, up to 15 in-progress tasks, 15 next todo tasks, 20 open subtasks, 10 recent note previews (`body_preview` capped at 240 chars) |
-| `list_projects` | `projects:read` | Cursor-paginated, default 20, max 50 |
-| `list_tasks` | `tasks:read` | Cursor-paginated, default 20, max 50, descriptions previewed at 240 chars |
-| `get_task` | `tasks:read`, `notes:read` | Full description, up to 50 subtasks, up to 20 linked note previews |
-| `get_note` | `notes:read`, `tasks:read` | `body_markdown` capped at 24,000 chars (`body_truncated`), up to 20 linked tasks |
+| `list_projects`     | `projects:read`                             | Cursor-paginated, default 20, max 50                                                                                                   |
+| `list_tasks`        | `tasks:read`                                | Cursor-paginated, default 20, max 50, descriptions previewed at 240 chars                                                              |
+| `get_task`          | `tasks:read`, `notes:read`                  | Full description, up to 50 subtasks, up to 20 linked note previews                                                                     |
+| `get_note`          | `notes:read`, `tasks:read`                  | `body_markdown` capped at 24,000 chars (`body_truncated`), up to 20 linked tasks                                                       |
 
 ## Write Tools
 
 All write tools record `created_by = agent` with the API key label and write an entry to `agent_activity_log`. There are no hard-delete MCP tools.
 
-| Tool | Required Scopes | Notes |
-| --- | --- | --- |
-| `create_task` | `tasks:write` | Creates a task or 1-level subtask in an unarchived project |
-| `update_task` | `tasks:write` | Requires `expected_version`; returns `409` on concurrent edits |
-| `create_note` | `notes:write` | Creates a Markdown note in an unarchived project |
-| `append_to_note` | `notes:write` | Requires `expected_version`; snapshots the previous body into `note_revisions` |
-| `link_task_note` | `tasks:write`, `notes:write` | Links a task and note inside the same project |
+| Tool             | Required Scopes              | Notes                                                                          |
+| ---------------- | ---------------------------- | ------------------------------------------------------------------------------ |
+| `create_task`    | `tasks:write`                | Creates a task or 1-level subtask in an unarchived project                     |
+| `update_task`    | `tasks:write`                | Requires `expected_version`; returns `409` on concurrent edits                 |
+| `create_note`    | `notes:write`                | Creates a Markdown note in an unarchived project                               |
+| `append_to_note` | `notes:write`                | Requires `expected_version`; snapshots the previous body into `note_revisions` |
+| `link_task_note` | `tasks:write`, `notes:write` | Links a task and note inside the same project                                  |
 
 ### Dry-Run and Idempotency
 

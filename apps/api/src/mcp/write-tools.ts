@@ -8,27 +8,15 @@ import {
 	PERMISSIONS,
 	type PermissionRequirement,
 } from '../middleware/auth'
-import {
-	computeRequestHash,
-	McpIdempotencyService,
-} from '../modules/agent-activity/idempotency-service'
+import { computeRequestHash, McpIdempotencyService } from '../modules/agent-activity/idempotency-service'
 import { AgentActivityService } from '../modules/agent-activity/service'
 import { LinksService } from '../modules/links/service'
-import {
-	MAX_NOTE_BODY_CHARS,
-	NOTE_BODY_PREVIEW_LENGTH,
-	type Note,
-} from '../modules/notes/model'
+import { MAX_NOTE_BODY_CHARS, NOTE_BODY_PREVIEW_LENGTH, type Note } from '../modules/notes/model'
 import { buildAppendedMarkdown, NotesService } from '../modules/notes/service'
 import { ProjectsService } from '../modules/projects/service'
 import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
-import {
-	ConflictError,
-	HttpError,
-	MAX_EXPECTED_VERSION,
-	MAX_PG_INT,
-} from '../utils/errors'
+import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
 
 export { computeRequestHash }
 
@@ -174,9 +162,7 @@ export async function executeIdempotentWrite(params: {
 	}
 
 	const apiKeyId = params.actor.apiKeyId ?? params.actor.userId
-	const requestHash = params.idempotencyKey
-		? await computeRequestHash(params.requestPayload)
-		: null
+	const requestHash = params.idempotencyKey ? await computeRequestHash(params.requestPayload) : null
 
 	return params.services.withTransaction(params.db, async (transaction) => {
 		if (params.idempotencyKey && requestHash) {

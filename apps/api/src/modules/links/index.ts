@@ -1,16 +1,16 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
 import {
-	assertActorProjectScope,
 	type AuthProviderOptions,
+	assertActorProjectScope,
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
-import { NotesService } from '../notes/service'
-import { TasksService } from '../tasks/service'
 import { PaginationQuerySchema } from '../../utils/pagination'
 import { CreateNoteBodySchema, NoteParamsSchema, PaginatedNoteSummariesSchema } from '../notes/model'
+import { NotesService } from '../notes/service'
 import { PaginatedTasksSchema, TaskParamsSchema } from '../tasks/model'
+import { TasksService } from '../tasks/service'
 import {
 	CreateLinkBodySchema,
 	DeletedLinkSchema,

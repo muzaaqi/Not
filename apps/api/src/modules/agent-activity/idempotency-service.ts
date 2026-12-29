@@ -22,8 +22,7 @@ export type IdempotencySaveParams = IdempotencyLookupParams & {
 }
 
 export type IdempotencyClaimResult =
-	| { status: 'proceed' }
-	| { status: 'replay'; responseJson: Record<string, unknown> }
+	{ status: 'proceed' } | { status: 'replay'; responseJson: Record<string, unknown> }
 
 export function stableStringify(value: unknown): string {
 	if (Array.isArray(value)) {

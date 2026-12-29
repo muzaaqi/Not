@@ -30,11 +30,7 @@ import {
 	type UpdateNoteBody,
 } from './model'
 
-export function buildAppendedMarkdown(
-	existingBody: string,
-	content: string,
-	separator = '\n\n',
-): string {
+export function buildAppendedMarkdown(existingBody: string, content: string, separator = '\n\n'): string {
 	const nextBody = existingBody.length === 0 ? content : `${existingBody}${separator}${content}`
 	if (nextBody.length > MAX_NOTE_BODY_CHARS) {
 		throw new UnprocessableError(

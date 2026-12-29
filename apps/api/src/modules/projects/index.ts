@@ -1,8 +1,8 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
 import {
-	assertActorProjectScope,
 	type AuthProviderOptions,
+	assertActorProjectScope,
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'

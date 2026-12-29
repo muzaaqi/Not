@@ -10,14 +10,14 @@ import '../../../core/widgets/widgets.dart';
 import '../data/agent_activity_model.dart';
 import '../providers/settings_providers.dart';
 
-String _formatActionLabel(String action) {
+String _formatActionLabel(AgentActivityAction action) {
   return switch (action) {
-    'create_task' => AppStrings.agentActionCreateTask,
-    'update_task' => AppStrings.agentActionUpdateTask,
-    'create_note' => AppStrings.agentActionCreateNote,
-    'append_to_note' => AppStrings.agentActionAppendNote,
-    'link_task_note' => AppStrings.agentActionLinkTaskNote,
-    _ => action.replaceAll('_', ' '),
+    AgentActivityAction.createTask => AppStrings.agentActionCreateTask,
+    AgentActivityAction.updateTask => AppStrings.agentActionUpdateTask,
+    AgentActivityAction.createNote => AppStrings.agentActionCreateNote,
+    AgentActivityAction.appendToNote => AppStrings.agentActionAppendNote,
+    AgentActivityAction.linkTaskNote => AppStrings.agentActionLinkTaskNote,
+    AgentActivityAction.unknown => AppStrings.agentLabel,
   };
 }
 

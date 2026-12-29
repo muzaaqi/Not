@@ -1,5 +1,41 @@
 import 'package:flutter/foundation.dart';
 
+enum AgentActivityEntityType {
+  task,
+  note,
+  link,
+  unknown;
+
+  static AgentActivityEntityType fromWire(String raw) {
+    return switch (raw) {
+      'task' => AgentActivityEntityType.task,
+      'note' => AgentActivityEntityType.note,
+      'link' => AgentActivityEntityType.link,
+      _ => AgentActivityEntityType.unknown,
+    };
+  }
+}
+
+enum AgentActivityAction {
+  createTask,
+  updateTask,
+  createNote,
+  appendToNote,
+  linkTaskNote,
+  unknown;
+
+  static AgentActivityAction fromWire(String raw) {
+    return switch (raw) {
+      'create_task' => AgentActivityAction.createTask,
+      'update_task' => AgentActivityAction.updateTask,
+      'create_note' => AgentActivityAction.createNote,
+      'append_to_note' => AgentActivityAction.appendToNote,
+      'link_task_note' => AgentActivityAction.linkTaskNote,
+      _ => AgentActivityAction.unknown,
+    };
+  }
+}
+
 @immutable
 class AgentActivityItem {
   const AgentActivityItem({
@@ -20,9 +56,9 @@ class AgentActivityItem {
   final String? apiKeyId;
   final String? apiKeyLabel;
   final String projectId;
-  final String entityType;
+  final AgentActivityEntityType entityType;
   final String entityId;
-  final String action;
+  final AgentActivityAction action;
   final Map<String, Object?>? beforeSnapshot;
   final Map<String, Object?>? afterSnapshot;
   final DateTime? revertedAt;

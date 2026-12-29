@@ -19,9 +19,9 @@ void main() {
     apiKeyId: 'key_1',
     apiKeyLabel: 'claude-code',
     projectId: 'proj_1',
-    entityType: 'task',
+    entityType: AgentActivityEntityType.task,
     entityId: 'task_1',
-    action: 'create_task',
+    action: AgentActivityAction.createTask,
     afterSnapshot: const {'title': 'Draft API spec'},
     createdAt: DateTime.utc(2026, 12, 29, 5, 0),
   );
@@ -114,6 +114,44 @@ void main() {
 
     verify(() => repo.revert('act_1')).called(1);
     expect(find.text(AppStrings.agentActivityReverted), findsOneWidget);
+  });
+
+  testWidgets('renders localized labels for all typed agent actions', (
+    tester,
+  ) async {
+    final repo = _MockAgentActivityRepository();
+    when(() => repo.list()).thenAnswer(
+      (_) async => [
+        for (final (index, action) in [
+          AgentActivityAction.createTask,
+          AgentActivityAction.updateTask,
+          AgentActivityAction.createNote,
+          AgentActivityAction.appendToNote,
+          AgentActivityAction.linkTaskNote,
+        ].indexed)
+          AgentActivityItem(
+            id: 'act_$index',
+            projectId: 'proj_1',
+            entityType: AgentActivityEntityType.task,
+            entityId: 'ent_$index',
+            action: action,
+            createdAt: DateTime.utc(2026, 12, 29, 5, index),
+          ),
+      ],
+    );
+
+    await tester.pumpWidget(wrap(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.agentActionCreateTask), findsOneWidget);
+    expect(find.text(AppStrings.agentActionUpdateTask), findsOneWidget);
+    expect(find.text(AppStrings.agentActionCreateNote), findsOneWidget);
+    expect(find.text(AppStrings.agentActionAppendNote), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(AppStrings.agentActionLinkTaskNote),
+      200,
+    );
+    expect(find.text(AppStrings.agentActionLinkTaskNote), findsOneWidget);
   });
 
   for (final (label, theme) in [

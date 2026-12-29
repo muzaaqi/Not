@@ -45,7 +45,7 @@ function createFakeAppendDb(options: {
 	let updatedPayload: Record<string, unknown> | null = null
 
 	const makeSelectChain = (result: unknown[], isLocked = false) => {
-		const whereResult = {
+		const whereResult = Object.assign(Promise.resolve(result), {
 			limit: () => {
 				const limited = Promise.resolve(result) as Promise<unknown[]> & {
 					for: () => Promise<unknown[]>
@@ -53,11 +53,7 @@ function createFakeAppendDb(options: {
 				limited.for = async () => result
 				return limited
 			},
-			then: (
-				onFulfilled: (value: unknown[]) => unknown,
-				onRejected?: (reason: unknown) => unknown,
-			) => Promise.resolve(result).then(onFulfilled, onRejected),
-		}
+		})
 		void isLocked
 		return {
 			from: () => ({
@@ -226,13 +222,7 @@ describe('NotesService.append', () => {
 		})
 
 		await expect(
-			NotesService.append(
-				db,
-				'user-1',
-				noteId,
-				{ expected_version: 2, content: 'overflow' },
-				agentActor,
-			),
+			NotesService.append(db, 'user-1', noteId, { expected_version: 2, content: 'overflow' }, agentActor),
 		).rejects.toBeInstanceOf(UnprocessableError)
 		expect(insertedRevisions).toHaveLength(0)
 	})

@@ -1,13 +1,4 @@
-import {
-	index,
-	jsonb,
-	pgEnum,
-	snakeCase,
-	text,
-	timestamp,
-	uniqueIndex,
-	uuid,
-} from 'drizzle-orm/pg-core'
+import { index, jsonb, pgEnum, snakeCase, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { users } from './auth'
 import { projects } from './projects'
 

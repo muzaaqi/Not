@@ -40,9 +40,7 @@ function createFakeRateLimitDb() {
 		db: {
 			insert: () => ({
 				values: (values: { id: string; key: string; count: number; lastRequest: number }) => ({
-					onConflictDoUpdate: (options: {
-						set: { count: unknown; lastRequest: unknown }
-					}) => ({
+					onConflictDoUpdate: (options: { set: { count: unknown; lastRequest: unknown } }) => ({
 						returning: async () => {
 							const existing = store.get(values.key)
 							if (!existing) {

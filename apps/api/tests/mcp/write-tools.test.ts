@@ -51,6 +51,22 @@ type RegisteredToolHandler = (args: Record<string, unknown>) => Promise<{
 	content: Array<{ text: string }>
 }>
 
+function getRegisteredTool(server: McpServer, toolName: string): RegisteredToolHandler {
+	const tool = getRegisteredTools(server)[toolName]
+	if (!tool) {
+		throw new Error(`Expected tool ${toolName} to be registered`)
+	}
+	return tool.handler
+}
+
+function readToolText(response: { content: Array<{ text: string }> }): string {
+	const first = response.content[0]
+	if (!first) {
+		throw new Error('Expected tool response content')
+	}
+	return first.text
+}
+
 function getRegisteredTools(server: McpServer): Record<string, { handler: RegisteredToolHandler }> {
 	return (
 		server as unknown as {
@@ -99,10 +115,7 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 } {
 	const recordedActivities: Array<Record<string, unknown>> = []
 	const observedDbHandles: Db[] = []
-	const idempotencyStore = new Map<
-		string,
-		{ requestHash: string; responseJson: Record<string, unknown> }
-	>()
+	const idempotencyStore = new Map<string, { requestHash: string; responseJson: Record<string, unknown> }>()
 
 	const services: McpWriteServices = {
 		withTransaction: async (_db, work) => work(fakeTransaction),
@@ -360,7 +373,10 @@ describe('registerWriteTools', () => {
 		const { services, recordedActivities } = makeFakeServices()
 		registerWriteTools(server, fakeDb, readOnlyAgent, services)
 
-		const response = await getRegisteredTools(server).create_task!.handler({
+		const response = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
 			project_id: projectA,
 			title: 'Blocked',
 		})
@@ -379,7 +395,10 @@ describe('registerWriteTools', () => {
 		})
 		registerWriteTools(server, fakeDb, readWriteAgent, services)
 
-		const response = await getRegisteredTools(server).create_task!.handler({
+		const response = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
 			project_id: projectA,
 			title: 'Subtask',
 			parent_id: parentTaskId,
@@ -412,48 +431,61 @@ describe('registerWriteTools', () => {
 			},
 		})
 		registerWriteTools(server, fakeDb, readWriteAgent, services)
-		const tools = getRegisteredTools(server)
-
-		const createdTask = await tools.create_task!.handler({
+		const createdTask = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
 			project_id: projectA,
 			title: 'In scope',
 		})
 		expect(createdTask.isError).toBeUndefined()
 
-		const updatedTask = await tools.update_task!.handler({
+		const updatedTask = await getRegisteredTool(
+			server,
+			'update_task',
+		)({
 			task_id: taskId,
 			expected_version: 1,
 			title: 'Updated title',
 		})
 		expect(updatedTask.isError).toBeUndefined()
 
-		const createdNote = await tools.create_note!.handler({
+		const createdNote = await getRegisteredTool(
+			server,
+			'create_note',
+		)({
 			project_id: projectA,
 			title: 'Large note',
 			body_markdown: longBody,
 		})
 		expect(createdNote.isError).toBeUndefined()
-		const createdNotePayload = JSON.parse(createdNote.content[0]!.text) as {
+		const createdNotePayload = JSON.parse(readToolText(createdNote)) as {
 			note: Record<string, unknown>
 		}
 		expect(createdNotePayload.note.body_markdown).toBeUndefined()
 		expect(String(createdNotePayload.note.body_preview)).toHaveLength(240)
 		expect(createdNotePayload.note.body_length).toBe(5000)
 
-		const appendedNote = await tools.append_to_note!.handler({
+		const appendedNote = await getRegisteredTool(
+			server,
+			'append_to_note',
+		)({
 			note_id: noteId,
 			expected_version: 1,
 			content: 'Added line',
 		})
 		expect(appendedNote.isError).toBeUndefined()
-		const appendedNotePayload = JSON.parse(appendedNote.content[0]!.text) as {
+		const appendedNotePayload = JSON.parse(readToolText(appendedNote)) as {
 			note: Record<string, unknown>
 		}
 		expect(appendedNotePayload.note.body_markdown).toBeUndefined()
 		expect(String(appendedNotePayload.note.body_preview)).toHaveLength(240)
 		expect(appendedNotePayload.note.body_length).toBe(5000)
 
-		const createdLink = await tools.link_task_note!.handler({
+		const createdLink = await getRegisteredTool(
+			server,
+			'link_task_note',
+		)({
 			task_id: taskId,
 			note_id: noteId,
 		})
@@ -475,29 +507,54 @@ describe('registerWriteTools', () => {
 		const server = new McpServer({ name: 'test', version: '0.1.0' })
 		const { services, recordedActivities } = makeFakeServices()
 		registerWriteTools(server, fakeDb, readWriteAgent, services)
-		const tools = getRegisteredTools(server)
-
 		const dryResponses = await Promise.all([
-			tools.create_task!.handler({ project_id: projectA, title: 'Dry', dry_run: true }),
-			tools.update_task!.handler({
+			getRegisteredTool(
+				server,
+				'create_task',
+			)({
+				project_id: projectA,
+				title: 'Dry',
+				dry_run: true,
+			}),
+			getRegisteredTool(
+				server,
+				'update_task',
+			)({
 				task_id: taskId,
 				expected_version: 1,
 				title: 'Dry',
 				dry_run: true,
 			}),
-			tools.create_note!.handler({ project_id: projectA, title: 'Dry', dry_run: true }),
-			tools.append_to_note!.handler({
+			getRegisteredTool(
+				server,
+				'create_note',
+			)({
+				project_id: projectA,
+				title: 'Dry',
+				dry_run: true,
+			}),
+			getRegisteredTool(
+				server,
+				'append_to_note',
+			)({
 				note_id: noteId,
 				expected_version: 1,
 				content: 'Dry',
 				dry_run: true,
 			}),
-			tools.link_task_note!.handler({ task_id: taskId, note_id: noteId, dry_run: true }),
+			getRegisteredTool(
+				server,
+				'link_task_note',
+			)({
+				task_id: taskId,
+				note_id: noteId,
+				dry_run: true,
+			}),
 		])
 
 		for (const response of dryResponses) {
 			expect(response.isError).toBeUndefined()
-			const payload = JSON.parse(response.content[0]!.text) as { dry_run: boolean; valid: boolean }
+			const payload = JSON.parse(readToolText(response)) as { dry_run: boolean; valid: boolean }
 			expect(payload.dry_run).toBe(true)
 			expect(payload.valid).toBe(true)
 		}

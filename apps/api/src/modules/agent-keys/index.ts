@@ -1,10 +1,6 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import {
-	type AuthProviderOptions,
-	UnauthorizedError,
-	withAuthenticatedDb,
-} from '../../middleware/auth'
+import { type AuthProviderOptions, UnauthorizedError, withAuthenticatedDb } from '../../middleware/auth'
 import {
 	AgentKeyListResponseSchema,
 	AgentKeyParamsSchema,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { Db, DbProvider } from '../../src/db/client'
+import { projects } from '../../src/db/schema'
 import {
 	assertActorPermissions,
 	assertActorProjectScope,
@@ -9,13 +10,12 @@ import {
 	resolveActor,
 	withAuthenticatedDb,
 } from '../../src/middleware/auth'
-import { ForbiddenError, TooManyRequestsError } from '../../src/utils/errors'
-import { projects } from '../../src/db/schema'
 import {
 	assertProjectMember,
 	buildAllowedProjectIdsCondition,
 	ProjectNotFoundError,
 } from '../../src/modules/projects/access'
+import { ForbiddenError, TooManyRequestsError } from '../../src/utils/errors'
 
 const dummyAuthConfig = {
 	secret: 'test-secret-value-at-least-32-chars',
@@ -282,9 +282,8 @@ describe('resolveActor with Bearer not_ API keys', () => {
 			},
 		)
 		expect(actorCorrupt?.allowedProjectIds).toEqual([])
-		expect(() =>
-			assertActorProjectScope(actorCorrupt!, upperId.toLowerCase()),
-		).toThrow(ForbiddenError)
+		if (!actorCorrupt) throw new Error('Expected actorCorrupt to be defined')
+		expect(() => assertActorProjectScope(actorCorrupt, upperId.toLowerCase())).toThrow(ForbiddenError)
 	})
 })
 
@@ -319,12 +318,10 @@ describe('assertActorProjectScope and assertHumanActor', () => {
 	})
 
 	it('assertHumanActor rejects agent actors with ForbiddenError', () => {
-		expect(() =>
-			assertHumanActor({ userId: 'u1', kind: 'human', apiKeyId: null, label: null }),
-		).not.toThrow()
-		expect(() =>
-			assertHumanActor({ userId: 'u1', kind: 'agent', apiKeyId: 'k1', label: 'agent' }),
-		).toThrow(ForbiddenError)
+		expect(() => assertHumanActor({ userId: 'u1', kind: 'human', apiKeyId: null, label: null })).not.toThrow()
+		expect(() => assertHumanActor({ userId: 'u1', kind: 'agent', apiKeyId: 'k1', label: 'agent' })).toThrow(
+			ForbiddenError,
+		)
 	})
 
 	it('hasAnyPermission allows read or write scoped agent keys', () => {
