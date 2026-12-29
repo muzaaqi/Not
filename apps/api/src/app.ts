@@ -118,7 +118,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 					const response = await createNotMcpHandler(db, actor).fetch(request)
 					return withSecurityHeaders(response)
 				},
-				{ requireAnyRead: true },
+				{ requireAnyPermission: true },
 			)
 		})
 		.use(publicModule())
