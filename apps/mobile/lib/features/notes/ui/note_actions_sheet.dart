@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/platform/native_share_service.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
@@ -261,6 +262,25 @@ Future<void> showNoteActionsSheet(
               },
             ),
           ],
+          ListTile(
+            minTileHeight: NotSizes.minTouchTarget,
+            leading: const Icon(LucideIcons.share2, size: NotIconSize.md),
+            title: const Text(AppStrings.shareAsText),
+            onTap: () async {
+              Navigator.of(sheetContext).pop();
+              final content = await resolveFullMarkdown();
+              if (content == null) {
+                return;
+              }
+              final header = note.title.trim().isEmpty
+                  ? ''
+                  : '${note.title.trim()}\n\n';
+              await NativeShareService.sharePlainText(
+                text: '$header$content',
+                subject: note.title.trim().isEmpty ? null : note.title.trim(),
+              );
+            },
+          ),
           ListTile(
             minTileHeight: NotSizes.minTouchTarget,
             leading: const Icon(LucideIcons.copy, size: NotIconSize.md),

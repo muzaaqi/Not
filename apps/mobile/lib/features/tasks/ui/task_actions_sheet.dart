@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform/native_share_service.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
+import '../data/task_markdown_formatter.dart';
 import '../data/task_model.dart';
 import '../providers/tasks_providers.dart';
 
@@ -148,6 +150,45 @@ class _TaskActionsSheetBody extends ConsumerWidget {
     _showMessage(AppStrings.taskDuplicated);
   }
 
+  String _buildTaskMarkdown(WidgetRef ref) {
+    final allTasks =
+        ref.read(projectTasksProvider(task.projectId)).value ?? const <Task>[];
+    final subtasks = allTasks
+        .where((candidate) => candidate.parentId == task.id)
+        .toList();
+    final allProjects =
+        ref.read(projectsStreamProvider(includeArchived: true)).value ??
+        const <Project>[];
+    String? projectName;
+    for (final project in allProjects) {
+      if (project.id == task.projectId) {
+        projectName = project.name;
+        break;
+      }
+    }
+    return formatTaskAsMarkdown(
+      task: task,
+      subtasks: subtasks,
+      projectName: projectName,
+    );
+  }
+
+  Future<void> _copyAsMarkdown(BuildContext context, WidgetRef ref) async {
+    final markdown = _buildTaskMarkdown(ref);
+    Navigator.of(context).pop();
+    await Clipboard.setData(ClipboardData(text: markdown));
+    _showMessage(AppStrings.taskCopiedMarkdown);
+  }
+
+  Future<void> _shareAsText(BuildContext context, WidgetRef ref) async {
+    final markdown = _buildTaskMarkdown(ref);
+    Navigator.of(context).pop();
+    await NativeShareService.sharePlainText(
+      text: markdown,
+      subject: task.title,
+    );
+  }
+
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final controller = ref.read(tasksControllerProvider.notifier);
     final navigatorContext = hostNavigator?.context;
@@ -240,6 +281,16 @@ class _TaskActionsSheetBody extends ConsumerWidget {
             label: AppStrings.moveToProject,
             onTap: () => _openMovePicker(context, ref),
           ),
+        _ActionRow(
+          icon: LucideIcons.fileCode2,
+          label: AppStrings.copyAsMarkdown,
+          onTap: () => _copyAsMarkdown(context, ref),
+        ),
+        _ActionRow(
+          icon: LucideIcons.share2,
+          label: AppStrings.shareAsText,
+          onTap: () => _shareAsText(context, ref),
+        ),
         _ActionRow(
           icon: LucideIcons.copy,
           label: AppStrings.duplicate,

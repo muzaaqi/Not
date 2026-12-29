@@ -1,12 +1,17 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/tasks/ui/quick_capture_sheet.dart';
+import '../platform/android_intent_bridge.dart';
 import '../strings/app_strings.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     super.key,
     required this.navigationShell,
@@ -20,6 +25,13 @@ class AppShell extends StatelessWidget {
   final VoidCallback? onAddPressed;
   final String addSemanticLabel;
 
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  StreamSubscription<IncomingCaptureIntent>? _intentSubscription;
+
   static const List<NotNavDestination> _destinations = [
     NotNavDestination(label: AppStrings.navHome, icon: LucideIcons.house),
     NotNavDestination(
@@ -32,6 +44,45 @@ class AppShell extends StatelessWidget {
       icon: LucideIcons.notebookPen,
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final bridge = ref.read(androidIntentBridgeProvider);
+    _intentSubscription = bridge.intents.listen(_openIncomingCapture);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      unawaited(
+        bridge.consumePendingIntent().then((intent) {
+          if (intent != null && mounted) {
+            _openIncomingCapture(intent);
+          }
+        }),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_intentSubscription?.cancel());
+    super.dispose();
+  }
+
+  void _openIncomingCapture(IncomingCaptureIntent intent) {
+    if (!mounted) {
+      return;
+    }
+    unawaited(
+      showQuickCaptureSheet(
+        context,
+        initialTitle: intent.title,
+        initialBody: intent.body,
+        initialIsNote: intent.preferNote,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +102,7 @@ class AppShell extends StatelessWidget {
               ),
               child: NotSyncStatusBanner(),
             ),
-            Expanded(child: navigationShell),
+            Expanded(child: widget.navigationShell),
           ],
         ),
       ),
@@ -66,15 +117,15 @@ class AppShell extends StatelessWidget {
           ),
           child: NotFloatingNav(
             destinations: _destinations,
-            selectedIndex: navigationShell.currentIndex,
+            selectedIndex: widget.navigationShell.currentIndex,
             onSelect: (index) {
-              navigationShell.goBranch(
+              widget.navigationShell.goBranch(
                 index,
-                initialLocation: index == navigationShell.currentIndex,
+                initialLocation: index == widget.navigationShell.currentIndex,
               );
             },
-            onAddPressed: onAddPressed ?? () {},
-            addSemanticLabel: addSemanticLabel,
+            onAddPressed: widget.onAddPressed ?? () {},
+            addSemanticLabel: widget.addSemanticLabel,
           ),
         ),
       ),

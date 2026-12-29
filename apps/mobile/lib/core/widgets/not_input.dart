@@ -7,6 +7,7 @@ class NotInput extends StatelessWidget {
     super.key,
     required this.label,
     this.controller,
+    this.focusNode,
     this.hintText,
     this.helperText,
     this.errorText,
@@ -20,6 +21,7 @@ class NotInput extends StatelessWidget {
 
   final String label;
   final TextEditingController? controller;
+  final FocusNode? focusNode;
   final String? hintText;
   final String? helperText;
   final String? errorText;
@@ -49,6 +51,7 @@ class NotInput extends StatelessWidget {
           label: label,
           child: TextField(
             controller: controller,
+            focusNode: focusNode,
             enabled: enabled,
             autofocus: autofocus,
             maxLines: maxLines,

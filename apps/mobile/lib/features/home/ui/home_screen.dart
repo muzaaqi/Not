@@ -25,6 +25,7 @@ import '../../tasks/data/task_model.dart';
 import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
 import '../providers/home_search_providers.dart';
+import 'quick_switcher_sheet.dart';
 
 String _formatActivityAction(AgentActivityAction action) {
   return switch (action) {
@@ -145,6 +146,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.headlineMedium,
                   ),
+                ),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.compass,
+                  semanticLabel: AppStrings.quickSwitcherTitle,
+                  onPressed: () {
+                    unawaited(showQuickSwitcherSheet(context));
+                  },
                 ),
                 NotButton(
                   variant: NotButtonVariant.icon,

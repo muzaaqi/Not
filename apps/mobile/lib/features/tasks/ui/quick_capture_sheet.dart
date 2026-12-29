@@ -8,12 +8,16 @@ import '../../../core/widgets/widgets.dart';
 import '../../notes/providers/notes_providers.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
+import '../data/project_shortcut_parser.dart';
 import '../data/task_model.dart';
 import '../providers/tasks_providers.dart';
 
 Future<Task?> showQuickCaptureSheet(
   BuildContext context, {
   String? initialProjectId,
+  String? initialTitle,
+  String? initialBody,
+  bool initialIsNote = false,
 }) {
   final hostMessenger = ScaffoldMessenger.maybeOf(context);
   return showNotBottomSheet<Task>(
@@ -22,6 +26,9 @@ Future<Task?> showQuickCaptureSheet(
     builder: (sheetContext) {
       return _QuickCaptureSheetBody(
         initialProjectId: initialProjectId,
+        initialTitle: initialTitle,
+        initialBody: initialBody,
+        initialIsNote: initialIsNote,
         hostMessenger: hostMessenger,
       );
     },
@@ -29,9 +36,18 @@ Future<Task?> showQuickCaptureSheet(
 }
 
 class _QuickCaptureSheetBody extends ConsumerStatefulWidget {
-  const _QuickCaptureSheetBody({this.initialProjectId, this.hostMessenger});
+  const _QuickCaptureSheetBody({
+    this.initialProjectId,
+    this.initialTitle,
+    this.initialBody,
+    this.initialIsNote = false,
+    this.hostMessenger,
+  });
 
   final String? initialProjectId;
+  final String? initialTitle;
+  final String? initialBody;
+  final bool initialIsNote;
   final ScaffoldMessengerState? hostMessenger;
 
   @override
@@ -44,10 +60,23 @@ enum _QuickCaptureType { task, note }
 class _QuickCaptureSheetBodyState
     extends ConsumerState<_QuickCaptureSheetBody> {
   final TextEditingController _titleController = TextEditingController();
-  _QuickCaptureType _type = _QuickCaptureType.task;
+  late _QuickCaptureType _type;
   String? _selectedProjectId;
+  String? _matchedShortcutToken;
+  bool _manualProjectOverride = false;
   String? _errorText;
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _type = widget.initialIsNote
+        ? _QuickCaptureType.note
+        : _QuickCaptureType.task;
+    if (widget.initialTitle != null && widget.initialTitle!.isNotEmpty) {
+      _titleController.text = widget.initialTitle!;
+    }
+  }
 
   @override
   void dispose() {
@@ -75,12 +104,17 @@ class _QuickCaptureSheetBodyState
     return projects.first.id;
   }
 
-  Future<void> _submit(String? targetProjectId) async {
+  Future<void> _submit(String? targetProjectId, List<Project> projects) async {
     if (_isSubmitting) {
       return;
     }
-    final trimmed = _titleController.text.trim();
-    if (trimmed.isEmpty) {
+    final rawTitle = _titleController.text.trim();
+    final shortcut = parseProjectShortcut(rawTitle, projects);
+    final effectiveTitle = shortcut?.cleanedTitle ?? rawTitle;
+    final effectiveProjectId = shortcut != null && !_manualProjectOverride
+        ? shortcut.project.id
+        : targetProjectId;
+    if (effectiveTitle.isEmpty) {
       setState(
         () => _errorText = _type == _QuickCaptureType.note
             ? AppStrings.noteTitleRequired
@@ -88,7 +122,7 @@ class _QuickCaptureSheetBodyState
       );
       return;
     }
-    if (targetProjectId == null) {
+    if (effectiveProjectId == null) {
       return;
     }
 
@@ -101,7 +135,11 @@ class _QuickCaptureSheetBodyState
       if (_type == _QuickCaptureType.note) {
         await ref
             .read(notesControllerProvider.notifier)
-            .createNote(projectId: targetProjectId, title: trimmed);
+            .createNote(
+              projectId: effectiveProjectId,
+              title: effectiveTitle,
+              bodyMarkdown: widget.initialBody ?? '',
+            );
         if (!mounted) {
           return;
         }
@@ -117,7 +155,11 @@ class _QuickCaptureSheetBodyState
       }
       final created = await ref
           .read(tasksControllerProvider.notifier)
-          .createTask(projectId: targetProjectId, title: trimmed);
+          .createTask(
+            projectId: effectiveProjectId,
+            title: effectiveTitle,
+            description: widget.initialBody ?? '',
+          );
       if (!mounted) {
         return;
       }
@@ -187,13 +229,39 @@ class _QuickCaptureSheetBodyState
           errorText: _errorText,
           autofocus: true,
           textInputAction: TextInputAction.done,
-          onChanged: (_) {
-            if (_errorText != null) {
-              setState(() => _errorText = null);
-            }
+          onChanged: (value) {
+            final shortcut = parseProjectShortcut(value, projects);
+            setState(() {
+              if (_errorText != null) {
+                _errorText = null;
+              }
+              if (shortcut != null) {
+                if (shortcut.matchedToken != _matchedShortcutToken) {
+                  _matchedShortcutToken = shortcut.matchedToken;
+                  _manualProjectOverride = false;
+                }
+                if (!_manualProjectOverride) {
+                  _selectedProjectId = shortcut.project.id;
+                }
+              } else {
+                _matchedShortcutToken = null;
+              }
+            });
           },
-          onSubmitted: (_) => _submit(selectedProjectId),
+          onSubmitted: (_) => _submit(selectedProjectId, projects),
         ),
+        if (_matchedShortcutToken != null) ...[
+          const SizedBox(height: NotSpacing.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: NotBadge(
+              label:
+                  '${AppStrings.shortcutMatchedPrefix} ${projects.firstWhere((project) => project.id == selectedProjectId, orElse: () => projects.first).name}',
+              icon: LucideIcons.hash,
+              variant: NotBadgeVariant.primarySoft,
+            ),
+          ),
+        ],
         const SizedBox(height: NotSpacing.lg),
         Text(AppStrings.projectLabel, style: textTheme.labelLarge),
         if (selectedIsInbox) ...[
@@ -221,7 +289,10 @@ class _QuickCaptureSheetBodyState
             variant: NotFilterVariant.outline,
             selected: selectedProjectId,
             onSelected: (projectId) {
-              setState(() => _selectedProjectId = projectId);
+              setState(() {
+                _selectedProjectId = projectId;
+                _manualProjectOverride = true;
+              });
             },
             options: [
               for (final project in projects)
@@ -253,7 +324,7 @@ class _QuickCaptureSheetBodyState
                 isLoading: _isSubmitting,
                 onPressed: selectedProjectId == null
                     ? null
-                    : () => _submit(selectedProjectId),
+                    : () => _submit(selectedProjectId, projects),
               ),
             ),
           ],
