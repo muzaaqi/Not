@@ -192,7 +192,7 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
                     ],
                     NotButton(
                       label: AppStrings.signInWithGoogle,
-                      icon: LucideIcons.logIn,
+                      leading: const _GoogleMark(size: 18),
                       size: NotButtonSize.lg,
                       expand: true,
                       isLoading: isLoading,
@@ -219,6 +219,62 @@ class _WelcomeSignInScreenState extends ConsumerState<WelcomeSignInScreen> {
       ),
     );
   }
+}
+
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _GoogleMarkPainter(color: context.colorScheme.onPrimary),
+      ),
+    );
+  }
+}
+
+class _GoogleMarkPainter extends CustomPainter {
+  const _GoogleMarkPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final stroke = size.width * 0.21;
+    final radius = (size.width - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final arcPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    canvas.drawArc(rect, -0.58, 5.50, false, arcPaint);
+
+    final barPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(
+      Rect.fromLTWH(
+        center.dx - stroke * 0.08,
+        center.dy - stroke / 2,
+        radius + stroke / 2,
+        stroke,
+      ),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoogleMarkPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _Tilt3D extends StatelessWidget {
