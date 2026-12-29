@@ -90,7 +90,7 @@ Phase 0 and Phase 1 are the current focus.
 - [x] ~~`get_project_state`~~ (2026-12-25) - bounded snapshot with project metadata, SQL status counts (`todo`, `doing`, `done`, `open_subtasks`), `in_progress`, `next_tasks`, `open_subtasks`, `recent_notes` (`body_preview` only), and `truncated` flags
 - [x] ~~Read tools~~ (2026-12-25) - `list_projects`, `list_tasks`, `get_task`, `get_note`; keyset cursor pagination (`limit` default `20`, max `50`), `body_markdown` capped at `24_000` chars with `body_truncated`, permission checks, and untrusted-data framing in server instructions
 - [x] ~~Agent badge in the UI~~ (2026-12-26) - items created by an agent show the `agent-soft` badge and `created_by_label` across projects, tasks, active view, and notes
-- [ ] **Tool descriptions and a short usage guide for agents** - `[MVP]` test with a real agent workflow before widening
+- [x] ~~Tool descriptions and a short usage guide for agents~~ (2026-12-29) - added `docs/guides/mcp-agents.md` covering read/write tools, scopes, `dry_run`, `idempotency_key`, and revert workflow
 
 ## Phase 4: Cross-project views and P1 features
 
@@ -126,10 +126,10 @@ Phase 0 and Phase 1 are the current focus.
 
 ### Agents and data
 
-- [ ] **MCP write tools** - `[P1]` `create_task`, `update_task`, `create_note`, `append_to_note`, `link_task_note`
-- [ ] **Scoped keys** - `[P1]` read-only or read-write, per project (least privilege)
-- [ ] **Idempotency keys and dry-run for bulk writes** - `[P1]`
-- [ ] **Agent activity log with one-tap revert** - `[P1]`
+- [x] ~~MCP write tools~~ (2026-12-29) - `create_task`, `update_task`, `create_note`, `append_to_note`, `link_task_note` registered in `apps/api/src/mcp/write-tools.ts` with zero hard-delete tools
+- [x] ~~Scoped keys~~ (2026-12-29) - human-only `/agent-keys` API and mobile Settings UI supporting `read_only`/`read_write` and per-project `metadata.project_ids` scope enforcement
+- [x] ~~Idempotency keys and dry-run for bulk writes~~ (2026-12-29) - `mcp_idempotency_keys` table (24h TTL, SHA-256 request hash via Web Crypto) and `dry_run: true` validation on all MCP write tools
+- [x] ~~Agent activity log with one-tap revert~~ (2026-12-29) - `agent_activity_log` table, `/agent-activity` API with transactional revert, and mobile `AgentActivityScreen` (`/settings/agent-activity`)
 - [ ] **"Project context" note** - `[P1]` pinned note always included in `get_project_state`
 - [ ] **Share task or note as text, copy task as Markdown** - `[P1]`
 - [ ] **Export all data as a zip of `.md` files** - `[P1]` needed because the app is open to anyone
