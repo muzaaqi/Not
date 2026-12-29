@@ -120,6 +120,8 @@ void main() {
       expect(find.text(AppStrings.navHome), findsOneWidget);
       expect(find.text('Build Home Hub'), findsOneWidget);
       expect(find.text('Design notes'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pumpAndSettle();
       expect(
         find.text(AppStrings.homeRecentAgentActivityTitle),
         findsOneWidget,
@@ -174,6 +176,28 @@ void main() {
       verify(() => searchRepository.search(query: 'hub', type: 'notes'))
           .called(1);
       expect(find.text(AppStrings.noSearchResultsTitle), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'renders cleanly at 360x800 with 1.3x text scale in light and dark',
+    (tester) async {
+      final searchRepository = _MockSearchRepository();
+      for (final theme in [NotTheme.light(), NotTheme.dark()]) {
+        await tester.pumpWidget(
+          wrap(
+            searchRepository: searchRepository,
+            activities: [sampleActivity],
+            theme: theme,
+            textScale: 1.3,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Build Home Hub'), findsOneWidget);
+        expect(find.text('Design notes'), findsOneWidget);
+      }
     },
   );
 }

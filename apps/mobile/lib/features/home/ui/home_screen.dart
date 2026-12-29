@@ -15,6 +15,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../notes/data/note_model.dart';
 import '../../notes/providers/notes_providers.dart';
+import '../../notes/ui/note_card.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../../search/data/search_repository.dart';
@@ -100,6 +101,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
+    final notColors = context.notColors;
     final textTheme = context.textTheme;
     final projects =
         ref.watch(projectsStreamProvider(includeArchived: false)).value ??
@@ -113,6 +115,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.watch(agentActivityProvider).value ?? const <AgentActivityItem>[];
     final searchAsync = ref.watch(homeSearchControllerProvider);
     final isSearching = _query.isNotEmpty;
+
+    final visibleActiveTasks = activeTasks.take(3).toList();
+    final visibleNotes = recentNotes.take(4).toList();
+    final visibleActivities = agentActivity.take(3).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,35 +224,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          label: AppStrings.statsActiveLabel,
-                          count: activeTasks.length,
-                          icon: LucideIcons.clock,
-                          onTap: () => widget.onSwitchTab?.call(2),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: _HeroStatTile(
+                            label: AppStrings.statsActiveLabel,
+                            count: activeTasks.length,
+                            icon: LucideIcons.clock,
+                            backgroundColor: notColors.tile1,
+                            foregroundColor: notColors.tileForeground,
+                            onTap: () => widget.onSwitchTab?.call(2),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: NotSpacing.sm),
-                      Expanded(
-                        child: _StatCard(
-                          label: AppStrings.statsProjectsLabel,
-                          count: projects.length,
-                          icon: LucideIcons.folderKanban,
-                          onTap: () => widget.onSwitchTab?.call(1),
+                        const SizedBox(width: NotSpacing.sm),
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: _CompactStatTile(
+                                  label: AppStrings.statsProjectsLabel,
+                                  count: projects.length,
+                                  icon: LucideIcons.folderKanban,
+                                  backgroundColor: notColors.tile2,
+                                  foregroundColor: notColors.tileForeground,
+                                  onTap: () => widget.onSwitchTab?.call(1),
+                                ),
+                              ),
+                              const SizedBox(height: NotSpacing.sm),
+                              Expanded(
+                                child: _CompactStatTile(
+                                  label: AppStrings.statsNotesLabel,
+                                  count: recentNotes.length,
+                                  icon: LucideIcons.notebookPen,
+                                  backgroundColor: notColors.tile3,
+                                  foregroundColor: notColors.tileForeground,
+                                  onTap: () => widget.onSwitchTab?.call(3),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: NotSpacing.sm),
-                      Expanded(
-                        child: _StatCard(
-                          label: AppStrings.statsNotesLabel,
-                          count: recentNotes.length,
-                          icon: LucideIcons.notebookPen,
-                          onTap: () => widget.onSwitchTab?.call(3),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: NotSpacing.xl),
                   _SectionRow(
@@ -256,11 +279,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         : null,
                     onAction: () => widget.onSwitchTab?.call(2),
                   ),
-                  const SizedBox(height: NotSpacing.sm),
-                  if (activeTasks.isEmpty)
-                    const NotCard(
+                  const SizedBox(height: NotSpacing.xs),
+                  if (visibleActiveTasks.isEmpty)
+                    NotCard(
                       size: NotCardSize.sm,
-                      child: NotEmptyState(
+                      color: scheme.surfaceContainer,
+                      borderColor: Colors.transparent,
+                      showShadow: false,
+                      child: const NotEmptyState(
                         icon: LucideIcons.listChecks,
                         mediaVariant: NotEmptyMediaVariant.icon,
                         title: AppStrings.emptyActiveTitle,
@@ -268,49 +294,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     )
                   else
-                    for (final activeTask in activeTasks.take(4)) ...[
-                      NotCard(
-                        size: NotCardSize.sm,
+                    for (
+                      var index = 0;
+                      index < visibleActiveTasks.length;
+                      index++
+                    ) ...[
+                      _ActiveTaskPreviewCard(
+                        activeTask: visibleActiveTasks[index],
                         onTap: () => showTaskDetailSheet(
                           context,
-                          projectId: activeTask.task.projectId,
-                          taskId: activeTask.task.id,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              activeTask.task.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: NotSpacing.xs),
-                            Wrap(
-                              spacing: NotSpacing.xs,
-                              runSpacing: NotSpacing.xs,
-                              children: [
-                                NotBadge(
-                                  label: activeTask.projectName,
-                                  icon: LucideIcons.folder,
-                                  variant: NotBadgeVariant.neutral,
-                                ),
-                                if (activeTask.task.createdBy == 'agent')
-                                  NotBadge(
-                                    label:
-                                        activeTask.task.createdByLabel ??
-                                        AppStrings.agentLabel,
-                                    icon: LucideIcons.bot,
-                                    variant: NotBadgeVariant.agent,
-                                  ),
-                              ],
-                            ),
-                          ],
+                          projectId: visibleActiveTasks[index].task.projectId,
+                          taskId: visibleActiveTasks[index].task.id,
                         ),
                       ),
-                      const SizedBox(height: NotSpacing.sm),
+                      if (index < visibleActiveTasks.length - 1)
+                        const SizedBox(height: NotSpacing.sm),
                     ],
-                  const SizedBox(height: NotSpacing.lg),
+                  const SizedBox(height: NotSpacing.xl),
                   _SectionRow(
                     title: AppStrings.homeRecentNotesTitle,
                     actionLabel: recentNotes.isNotEmpty
@@ -318,11 +318,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         : null,
                     onAction: () => widget.onSwitchTab?.call(3),
                   ),
-                  const SizedBox(height: NotSpacing.sm),
-                  if (recentNotes.isEmpty)
-                    const NotCard(
+                  const SizedBox(height: NotSpacing.xs),
+                  if (visibleNotes.isEmpty)
+                    NotCard(
                       size: NotCardSize.sm,
-                      child: NotEmptyState(
+                      color: scheme.surfaceContainer,
+                      borderColor: Colors.transparent,
+                      showShadow: false,
+                      child: const NotEmptyState(
                         icon: LucideIcons.notebookText,
                         mediaVariant: NotEmptyMediaVariant.icon,
                         title: AppStrings.emptyNotesTitle,
@@ -330,54 +333,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     )
                   else
-                    for (final note in recentNotes.take(4)) ...[
-                      NotCard(
-                        size: NotCardSize.sm,
-                        onTap: () {
-                          GoRouter.maybeOf(context)
-                              ?.push(AppRoutes.noteDetail(note.id));
-                        },
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                if (note.pinnedAt != null) ...[
-                                  Icon(
-                                    LucideIcons.pin,
-                                    size: NotIconSize.xs,
-                                    color: scheme.primary,
-                                  ),
-                                  const SizedBox(width: NotSpacing.xs),
-                                ],
-                                Expanded(
-                                  child: Text(
-                                    note.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleSmall,
-                                  ),
-                                ),
-                              ],
+                    NotCard(
+                      color: scheme.surfaceContainer,
+                      borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+                      showShadow: false,
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (
+                            var index = 0;
+                            index < visibleNotes.length;
+                            index++
+                          ) ...[
+                            _GroupedNoteRow(
+                              note: visibleNotes[index],
+                              onTap: () {
+                                GoRouter.maybeOf(context)?.push(
+                                  AppRoutes.noteDetail(visibleNotes[index].id),
+                                );
+                              },
                             ),
-                            if (note.bodyPreview.trim().isNotEmpty) ...[
-                              const SizedBox(height: NotSpacing.xxs),
-                              Text(
-                                note.bodyPreview.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                            if (index < visibleNotes.length - 1)
+                              Divider(
+                                height: 1,
+                                thickness: 1,
+                                indent: NotSpacing.lg,
+                                endIndent: NotSpacing.lg,
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: 0.6,
                                 ),
                               ),
-                            ],
                           ],
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: NotSpacing.sm),
-                    ],
-                  if (agentActivity.isNotEmpty) ...[
-                    const SizedBox(height: NotSpacing.lg),
+                    ),
+                  if (visibleActivities.isNotEmpty) ...[
+                    const SizedBox(height: NotSpacing.xl),
                     _SectionRow(
                       title: AppStrings.homeRecentAgentActivityTitle,
                       actionLabel: AppStrings.seeAll,
@@ -386,48 +377,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ?.push(AppRoutes.agentActivity);
                       },
                     ),
-                    const SizedBox(height: NotSpacing.sm),
-                    for (final entry in agentActivity.take(3)) ...[
-                      NotCard(
-                        size: NotCardSize.sm,
-                        onTap: () {
-                          GoRouter.maybeOf(context)
-                              ?.push(AppRoutes.agentActivity);
-                        },
-                        child: Row(
-                          children: [
-                            Icon(
-                              LucideIcons.bot,
-                              size: NotIconSize.sm,
-                              color: scheme.onSurfaceVariant,
+                    const SizedBox(height: NotSpacing.xs),
+                    NotCard(
+                      color: notColors.agentSoft,
+                      borderColor: Colors.transparent,
+                      showShadow: false,
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (
+                            var index = 0;
+                            index < visibleActivities.length;
+                            index++
+                          ) ...[
+                            _GroupedActivityRow(
+                              entry: visibleActivities[index],
+                              foregroundColor: notColors.agentSoftForeground,
+                              onTap: () {
+                                GoRouter.maybeOf(context)
+                                    ?.push(AppRoutes.agentActivity);
+                              },
                             ),
-                            const SizedBox(width: NotSpacing.sm),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _formatActivityAction(entry.action),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleSmall,
-                                  ),
-                                  Text(
-                                    DateFormat.MMMd().add_Hm().format(
-                                      entry.createdAt.toLocal(),
-                                    ),
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+                            if (index < visibleActivities.length - 1)
+                              Divider(
+                                height: 1,
+                                thickness: 1,
+                                indent: NotSpacing.lg,
+                                endIndent: NotSpacing.lg,
+                                color: notColors.agentSoftForeground.withValues(
+                                  alpha: 0.14,
+                                ),
                               ),
-                            ),
                           ],
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: NotSpacing.sm),
-                    ],
+                    ),
                   ],
                 ],
               ),
@@ -484,6 +468,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           itemBuilder: (context, index) {
             final item = results[index];
             final isTask = item.entityType == SearchEntityType.task;
+            final preview = isTask
+                ? item.preview.trim()
+                : stripMarkdownPreview(item.preview);
             return NotCard(
               size: NotCardSize.sm,
               onTap: () {
@@ -494,43 +481,55 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   router?.push(AppRoutes.noteDetail(item.id));
                 }
               },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Wrap(
-                    spacing: NotSpacing.xs,
-                    runSpacing: NotSpacing.xs,
-                    children: [
-                      NotBadge(
-                        label: isTask
-                            ? AppStrings.quickCaptureTypeTask
-                            : AppStrings.quickCaptureTypeNote,
-                        icon: isTask
-                            ? LucideIcons.listTodo
-                            : LucideIcons.notebookText,
-                        variant: NotBadgeVariant.outline,
-                      ),
-                      if (item.projectName.isNotEmpty)
-                        NotBadge(
-                          label: item.projectName,
-                          icon: LucideIcons.folder,
-                          variant: NotBadgeVariant.neutral,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: NotSpacing.xs,
+                          runSpacing: NotSpacing.xs,
+                          children: [
+                            NotBadge(
+                              label: isTask
+                                  ? AppStrings.quickCaptureTypeTask
+                                  : AppStrings.quickCaptureTypeNote,
+                              icon: isTask
+                                  ? LucideIcons.listTodo
+                                  : LucideIcons.notebookText,
+                              variant: NotBadgeVariant.outline,
+                            ),
+                            if (item.projectName.isNotEmpty)
+                              NotBadge(
+                                label: item.projectName,
+                                icon: LucideIcons.folder,
+                                variant: NotBadgeVariant.neutral,
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: NotSpacing.sm),
-                  Text(item.title, style: textTheme.titleSmall),
-                  if (item.preview.trim().isNotEmpty) ...[
-                    const SizedBox(height: NotSpacing.xxs),
-                    Text(
-                      item.preview.trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                        const SizedBox(height: NotSpacing.sm),
+                        Text(item.title, style: textTheme.titleSmall),
+                        if (preview.isNotEmpty) ...[
+                          const SizedBox(height: NotSpacing.xxs),
+                          Text(
+                            preview,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                  ),
+                  const SizedBox(width: NotSpacing.xs),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: NotIconSize.sm,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ],
               ),
             );
@@ -541,41 +540,367 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
+class _HeroStatTile extends StatelessWidget {
+  const _HeroStatTile({
     required this.label,
     required this.count,
     required this.icon,
+    required this.backgroundColor,
+    required this.foregroundColor,
     required this.onTap,
   });
 
   final String label;
   final int count;
   final IconData icon;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = context.textTheme;
+    return NotCard(
+      color: backgroundColor,
+      borderColor: Colors.transparent,
+      showShadow: false,
+      padding: const EdgeInsets.all(NotSpacing.lg),
+      onTap: onTap,
+      semanticLabel: '$count $label',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(NotSpacing.xs),
+                decoration: BoxDecoration(
+                  color: foregroundColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(NotRadius.lg),
+                ),
+                child: Icon(icon, size: NotIconSize.md, color: foregroundColor),
+              ),
+              Icon(
+                LucideIcons.chevronRight,
+                size: NotIconSize.sm,
+                color: foregroundColor.withValues(alpha: 0.72),
+              ),
+            ],
+          ),
+          const SizedBox(height: NotSpacing.xl),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$count',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.displaySmall?.copyWith(
+                  color: foregroundColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.labelLarge?.copyWith(color: foregroundColor),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactStatTile extends StatelessWidget {
+  const _CompactStatTile({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final IconData icon;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = context.textTheme;
+    return NotCard(
+      color: backgroundColor,
+      borderColor: Colors.transparent,
+      showShadow: false,
+      padding: const EdgeInsets.symmetric(
+        horizontal: NotSpacing.lg,
+        vertical: NotSpacing.md,
+      ),
+      onTap: onTap,
+      semanticLabel: '$count $label',
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '$count',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.headlineSmall?.copyWith(
+                    color: foregroundColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: foregroundColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: NotSpacing.sm),
+          Icon(
+            icon,
+            size: NotIconSize.lg,
+            color: foregroundColor.withValues(alpha: 0.8),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveTaskPreviewCard extends StatelessWidget {
+  const _ActiveTaskPreviewCard({required this.activeTask, required this.onTap});
+
+  final ActiveTask activeTask;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
+    final description = activeTask.task.description.trim();
+
     return NotCard(
       size: NotCardSize.sm,
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Icon(icon, size: NotIconSize.sm, color: scheme.primary),
-          const SizedBox(height: NotSpacing.xs),
-          Text('$count', style: textTheme.titleLarge),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  activeTask.task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleSmall,
+                ),
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: NotSpacing.xxs),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: NotSpacing.sm),
+                Wrap(
+                  spacing: NotSpacing.xs,
+                  runSpacing: NotSpacing.xs,
+                  children: [
+                    const NotBadge(
+                      label: AppStrings.statusDoing,
+                      icon: LucideIcons.clock,
+                      variant: NotBadgeVariant.doing,
+                    ),
+                    NotBadge(
+                      label: activeTask.projectName,
+                      icon: LucideIcons.folder,
+                      variant: NotBadgeVariant.neutral,
+                    ),
+                    if (activeTask.task.createdBy == 'agent')
+                      NotBadge(
+                        label:
+                            activeTask.task.createdByLabel ??
+                            AppStrings.agentLabel,
+                        icon: LucideIcons.bot,
+                        variant: NotBadgeVariant.agent,
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
+          const SizedBox(width: NotSpacing.sm),
+          Icon(
+            LucideIcons.chevronRight,
+            size: NotIconSize.sm,
+            color: scheme.onSurfaceVariant,
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _GroupedNoteRow extends StatelessWidget {
+  const _GroupedNoteRow({required this.note, required this.onTap});
+
+  final NoteSummary note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final preview = stripMarkdownPreview(note.bodyPreview);
+    final isPinned = note.pinnedAt != null;
+
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: NotSizes.minTouchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NotSpacing.lg,
+            vertical: NotSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                isPinned ? LucideIcons.pin : LucideIcons.fileText,
+                size: NotIconSize.sm,
+                color: isPinned ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: NotSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      note.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall,
+                    ),
+                    if (preview.isNotEmpty) ...[
+                      const SizedBox(height: NotSpacing.xxs),
+                      Text(
+                        preview,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: NotSpacing.sm),
+              Text(
+                DateFormat.MMMd().format(note.updatedAt.toLocal()),
+                style: textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: NotSpacing.xs),
+              Icon(
+                LucideIcons.chevronRight,
+                size: NotIconSize.xs,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupedActivityRow extends StatelessWidget {
+  const _GroupedActivityRow({
+    required this.entry,
+    required this.foregroundColor,
+    required this.onTap,
+  });
+
+  final AgentActivityItem entry;
+  final Color foregroundColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = context.textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: NotSizes.minTouchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NotSpacing.lg,
+            vertical: NotSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.bot,
+                size: NotIconSize.sm,
+                color: foregroundColor,
+              ),
+              const SizedBox(width: NotSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _formatActivityAction(entry.action),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        color: foregroundColor,
+                      ),
+                    ),
+                    Text(
+                      DateFormat.MMMd().add_Hm().format(
+                        entry.createdAt.toLocal(),
+                      ),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: foregroundColor.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: NotSpacing.sm),
+              Icon(
+                LucideIcons.chevronRight,
+                size: NotIconSize.xs,
+                color: foregroundColor.withValues(alpha: 0.72),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -590,16 +915,47 @@ class _SectionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
     final textTheme = context.textTheme;
     return Row(
       children: [
         Expanded(child: Text(title, style: textTheme.titleMedium)),
         if (actionLabel != null && onAction != null)
-          NotButton(
-            label: actionLabel!,
-            size: NotButtonSize.sm,
-            variant: NotButtonVariant.link,
-            onPressed: onAction,
+          Semantics(
+            button: true,
+            label: actionLabel,
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: onAction,
+              borderRadius: BorderRadius.circular(NotRadius.full),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: NotSizes.minTouchTarget,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NotSpacing.xs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        actionLabel!,
+                        style: textTheme.labelLarge?.copyWith(
+                          color: scheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: NotSpacing.xxs),
+                      Icon(
+                        LucideIcons.chevronRight,
+                        size: NotIconSize.xs,
+                        color: scheme.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
       ],
     );
