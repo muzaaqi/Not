@@ -43,14 +43,14 @@ class GetTasksActiveResponse200ItemsItem {
       title: json["title"] as String,
       status: GetTasksActiveResponse200ItemsItemStatus.fromJson(json["status"]),
       description: json["description"] as String,
-      position: json["position"] as int,
+      position: _readJsonInteger(json["position"]),
       createdBy: GetTasksActiveResponse200ItemsItemCreatedBy.fromJson(
         json["created_by"],
       ),
       createdByLabel: json["created_by_label"] as String?,
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
       updatedAt: DateTime.parse(json["updated_at"] as String).toUtc(),
-      version: json["version"] as int,
+      version: _readJsonInteger(json["version"]),
       projectName: json["project_name"] as String,
       projectIcon: json["project_icon"] as String?,
     );
@@ -117,4 +117,14 @@ class GetTasksActiveResponse200ItemsItem {
     "project_name": this.projectName,
     "project_icon": this.projectIcon,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

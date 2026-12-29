@@ -24,6 +24,7 @@ import 'markdown_toolbar.dart';
 import 'not_markdown_view.dart';
 import 'note_actions_sheet.dart';
 import 'note_mode_pill.dart';
+import 'note_revisions_sheet.dart';
 
 enum NoteEditorMode { read, edit, source }
 
@@ -580,6 +581,25 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       setState(() => _mode = nextMode);
                     },
                   ),
+                ),
+                NotButton(
+                  variant: NotButtonVariant.icon,
+                  icon: LucideIcons.history,
+                  semanticLabel: AppStrings.noteRevisionsTitle,
+                  onPressed: () async {
+                    final restored = await showNoteRevisionsSheet(
+                      context,
+                      noteId: note.id,
+                      currentVersion: note.version,
+                    );
+                    if (restored == true && mounted) {
+                      _initializedFromNote = false;
+                      ref.invalidate(noteDetailProvider(_activeNoteId));
+                      unawaited(
+                        _notesController?.fetchNoteDetail(_activeNoteId),
+                      );
+                    }
+                  },
                 ),
                 NotButton(
                   variant: NotButtonVariant.icon,

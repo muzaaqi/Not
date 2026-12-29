@@ -13,7 +13,7 @@ class PatchNotesByNoteIdRequest3 {
       throw ArgumentError('Unexpected JSON property.');
     }
     return PatchNotesByNoteIdRequest3(
-      expectedVersion: json["expected_version"] as int,
+      expectedVersion: _readJsonInteger(json["expected_version"]),
       title: json.containsKey("title") ? json["title"] as String : null,
       bodyMarkdown: json.containsKey("body_markdown")
           ? json["body_markdown"] as String
@@ -43,4 +43,14 @@ class PatchNotesByNoteIdRequest3 {
     if (this.bodyMarkdown != null) "body_markdown": this.bodyMarkdown,
     if (this.pinned != null) "pinned": this.pinned,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

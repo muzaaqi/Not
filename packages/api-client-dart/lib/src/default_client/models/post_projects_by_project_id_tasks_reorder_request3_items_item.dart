@@ -14,7 +14,7 @@ class PostProjectsByProjectIdTasksReorderRequest3ItemsItem {
     }
     return PostProjectsByProjectIdTasksReorderRequest3ItemsItem(
       id: json["id"] as String,
-      expectedVersion: json["expected_version"] as int,
+      expectedVersion: _readJsonInteger(json["expected_version"]),
     );
   }
 
@@ -28,4 +28,14 @@ class PostProjectsByProjectIdTasksReorderRequest3ItemsItem {
     "id": this.id,
     "expected_version": this.expectedVersion,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

@@ -30,6 +30,7 @@ class AppShell extends StatelessWidget {
       label: AppStrings.navNotes,
       icon: LucideIcons.notebookPen,
     ),
+    NotNavDestination(label: AppStrings.searchTitle, icon: LucideIcons.search),
   ];
 
   @override

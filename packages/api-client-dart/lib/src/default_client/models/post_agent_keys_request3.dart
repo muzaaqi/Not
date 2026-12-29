@@ -26,7 +26,7 @@ class PostAgentKeysRequest3 {
                         .toList(),
             )
           : null,
-      expiresInDays: json["expires_in_days"] as int,
+      expiresInDays: _readJsonInteger(json["expires_in_days"]),
     );
   }
 
@@ -52,4 +52,14 @@ class PostAgentKeysRequest3 {
       "project_ids": record.value?.map((item) => item).toList(),
     "expires_in_days": this.expiresInDays,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

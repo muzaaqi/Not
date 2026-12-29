@@ -20,6 +20,12 @@ export const notes = snakeCase.table(
 			.on(table.projectId, table.updatedAt)
 			.where(sql`${table.deletedAt} IS NULL`),
 		index('notes_global_recent_idx').on(table.updatedAt).where(sql`${table.deletedAt} IS NULL`),
+		index('notes_title_trgm_idx')
+			.using('gin', sql`${table.title} gin_trgm_ops`)
+			.where(sql`${table.deletedAt} IS NULL`),
+		index('notes_body_trgm_idx')
+			.using('gin', sql`${table.bodyMarkdown} gin_trgm_ops`)
+			.where(sql`${table.deletedAt} IS NULL`),
 		check('notes_title_non_empty', sql`length(trim(${table.title})) > 0`),
 		check('notes_version_positive', sql`${table.version} >= 1`),
 	],

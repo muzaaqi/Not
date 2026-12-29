@@ -97,9 +97,9 @@ Phase 0 and Phase 1 are the current focus.
 ### Views and navigation
 
 - [x] ~~Active view~~ (2026-12-26) - `ActiveTasksScreen` at `/active` showing top-level `Doing` tasks across active projects grouped by project, with search, `All`/`Human`/`Agent` filters, subtask/link/agent chips, bidirectional swipe and arrow status actions with Undo toast, one-tap `TaskDetailSheet`, and project header navigation to `ProjectBoardScreen` (R7)
-- [ ] **Global search** - `[P1]` tasks and notes, fuzzy matching (add `pg_trgm` / GIN index migration here)
+- [x] ~~Global search~~ (2026-12-29) - `pg_trgm` / GIN index migration and `GET /search` endpoint with mobile `/search` screen
 - [ ] **Quick switcher and recently opened** - `[P1]` jump to a project, task or note
-- [ ] **Trash with restore** - `[P1]` uses soft delete
+- [x] ~~Trash with restore~~ (2026-12-29) - human-only `/trash` API with transactional restore and mobile `/settings/trash` screen
 
 ### Capture
 
@@ -121,7 +121,7 @@ Phase 0 and Phase 1 are the current focus.
 - [ ] **Outline from headings in Read mode** - `[P1]`
 - [ ] **Note templates** - `[P1]` lecture notes, technical decision, meeting notes
 - [ ] **Pin notes** - `[P1]` (`pinned_at` column already in DB)
-- [ ] **Revision history with restore** - `[P1]` API and UI over `note_revisions` (table already in DB)
+- [x] ~~Revision history with restore~~ (2026-12-29) - cursor-paginated `/notes/:noteId/revisions` API and mobile `Version history` sheet over `note_revisions`
 - [ ] **Images in notes** - `[P1]` file storage and upload
 
 ### Agents and data
@@ -130,10 +130,10 @@ Phase 0 and Phase 1 are the current focus.
 - [x] ~~Scoped keys~~ (2026-12-29) - human-only `/agent-keys` API and mobile Settings UI supporting `read_only`/`read_write` and per-project `metadata.project_ids` scope enforcement
 - [x] ~~Idempotency keys and dry-run for bulk writes~~ (2026-12-29) - `mcp_idempotency_keys` table (24h TTL, SHA-256 request hash via Web Crypto) and `dry_run: true` validation on all MCP write tools
 - [x] ~~Agent activity log with one-tap revert~~ (2026-12-29) - `agent_activity_log` table, `/agent-activity` API with transactional revert, and mobile `AgentActivityScreen` (`/settings/agent-activity`)
-- [ ] **"Project context" note** - `[P1]` pinned note always included in `get_project_state`
+- [x] ~~"Project context" note~~ (2026-12-29) - most recently pinned active note included as bounded `context_note` in MCP `get_project_state`
 - [ ] **Share task or note as text, copy task as Markdown** - `[P1]`
-- [ ] **Export all data as a zip of `.md` files** - `[P1]` needed because the app is open to anyone
-- [ ] **Account and data deletion, rate limits per user** - `[P1]` needed once strangers can sign up
+- [x] ~~Export all data as a zip of `.md` files~~ (2026-12-29) - zero-dep Web API PKZIP export at `GET /account/export` and mobile Settings download action
+- [x] ~~Account and data deletion, rate limits per user~~ (2026-12-29) - `DELETE /account` with confirmation phrase, sole-member owner project cleanup, exact `rate_limits` deletion, and mobile Settings dialog (rate limited `3/15m`)
 
 ## Phase 5: Platforms
 

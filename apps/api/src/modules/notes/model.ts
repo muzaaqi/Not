@@ -88,6 +88,43 @@ export const DeleteNoteQuerySchema = ExpectedVersionQuerySchema
 
 export const DeletedNoteSchema = DeletedRecordSchema
 
+export const NoteRevisionSummarySchema = z.object({
+	id: z.uuid(),
+	note_id: z.uuid(),
+	revision_number: z.number().int(),
+	title: z.string(),
+	body_preview: z.string(),
+	created_by: z.enum(['human', 'agent']),
+	created_by_label: z.string().nullable(),
+	created_at: z.iso.datetime(),
+})
+
+export const NoteRevisionSchema = z.object({
+	id: z.uuid(),
+	note_id: z.uuid(),
+	revision_number: z.number().int(),
+	title: z.string(),
+	body_markdown: z.string(),
+	created_by: z.enum(['human', 'agent']),
+	created_by_label: z.string().nullable(),
+	created_at: z.iso.datetime(),
+})
+
+export const ListNoteRevisionsQuerySchema = PaginationQuerySchema
+
+export const PaginatedNoteRevisionsSchema = paginatedResponseSchema(NoteRevisionSummarySchema)
+
+export const ListNoteRevisionsResponseSchema = PaginatedNoteRevisionsSchema
+
+export const NoteRevisionParamsSchema = z.object({
+	noteId: z.uuid(),
+	revisionId: z.uuid(),
+})
+
+export const RestoreNoteRevisionBodySchema = z.object({
+	expected_version: ExpectedVersionSchema,
+})
+
 export type Note = z.infer<typeof NoteSchema>
 export type NoteSummary = z.infer<typeof NoteSummarySchema>
 export type PaginatedNoteSummaries = z.infer<typeof PaginatedNoteSummariesSchema>
@@ -99,3 +136,9 @@ export type MoveNoteBody = z.infer<typeof MoveNoteBodySchema>
 export type AppendNoteBody = z.infer<typeof AppendNoteBodySchema>
 export type DeleteNoteQuery = z.infer<typeof DeleteNoteQuerySchema>
 export type DeletedNote = z.infer<typeof DeletedNoteSchema>
+export type NoteRevisionSummary = z.infer<typeof NoteRevisionSummarySchema>
+export type NoteRevision = z.infer<typeof NoteRevisionSchema>
+export type ListNoteRevisionsQuery = z.infer<typeof ListNoteRevisionsQuerySchema>
+export type ListNoteRevisionsResponse = z.infer<typeof ListNoteRevisionsResponseSchema>
+export type PaginatedNoteRevisions = z.infer<typeof PaginatedNoteRevisionsSchema>
+export type RestoreNoteRevisionBody = z.infer<typeof RestoreNoteRevisionBodySchema>

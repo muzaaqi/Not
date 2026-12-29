@@ -5,13 +5,16 @@ import type { DbProvider } from './db/client'
 import { withDb } from './db/with-db'
 import { createNotMcpHandler } from './mcp/server'
 import { type AuthProviderOptions, UnauthorizedError, withAuthenticatedStreamingDb } from './middleware/auth'
+import { accountModule } from './modules/account'
 import { agentActivityModule } from './modules/agent-activity'
 import { agentKeysModule } from './modules/agent-keys'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
+import { searchModule } from './modules/search'
 import { tasksModule } from './modules/tasks'
+import { trashModule } from './modules/trash'
 import { createAuth } from './utils/auth'
 import { isOriginAllowed } from './utils/env'
 import { ConflictError, ForbiddenError, TooManyRequestsError, UnprocessableError } from './utils/errors'
@@ -122,6 +125,9 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			)
 		})
 		.use(publicModule())
+		.use(accountModule(acquireDb, options))
+		.use(searchModule(acquireDb, options))
+		.use(trashModule(acquireDb, options))
 		.use(agentKeysModule(acquireDb, options))
 		.use(agentActivityModule(acquireDb, options))
 		.use(projectsModule(acquireDb, options))

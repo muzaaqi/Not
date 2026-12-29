@@ -1,11 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/database/database_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/settings/theme_mode_provider.dart';
@@ -88,6 +92,97 @@ class SettingsScreen extends ConsumerWidget {
       return;
     }
     await ref.read(authControllerProvider.notifier).signOut();
+  }
+
+  Future<void> _exportData(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final bytes = await ref.read(accountRepositoryProvider).exportZip();
+      final directory = await getApplicationDocumentsDirectory();
+      final dateStamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      final filename = 'not-export-$dateStamp.zip';
+      final file = File('${directory.path}/$filename');
+      await file.writeAsBytes(bytes, flush: true);
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('${AppStrings.exportDataSuccess}: $filename'),
+            ),
+          );
+      }
+    } on ApiError catch (error) {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(error.message),
+            ),
+          );
+      }
+    } on Object {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(AppStrings.errorUnknown),
+            ),
+          );
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) => const _DeleteAccountConfirmDialog(),
+    );
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await ref
+          .read(accountRepositoryProvider)
+          .deleteAccount(AppStrings.deleteAccountConfirmPhrase);
+      try {
+        await ref.read(appDatabaseProvider).clearAllUserData();
+      } finally {
+        await ref.read(authControllerProvider.notifier).signOut();
+      }
+    } on ApiError catch (error) {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(error.message),
+            ),
+          );
+      }
+    } on Object {
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(AppStrings.errorUnknown),
+            ),
+          );
+      }
+    }
   }
 
   Future<void> _pickSwipeAction<T>({
@@ -518,8 +613,97 @@ class SettingsScreen extends ConsumerWidget {
               },
             ),
           ),
+          const SizedBox(height: NotSpacing.xl),
+          const _SectionHeader(title: AppStrings.settingsDataSection),
+          const SizedBox(height: NotSpacing.sm),
+          NotCard(
+            size: NotCardSize.sm,
+            padding: EdgeInsets.zero,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _SettingsActionRow(
+                  label: AppStrings.trashTitle,
+                  value: '',
+                  onTap: () {
+                    GoRouter.maybeOf(context)?.push(AppRoutes.trash);
+                  },
+                ),
+                const Divider(height: 1),
+                _SettingsActionRow(
+                  label: AppStrings.exportDataTitle,
+                  value: '',
+                  onTap: () => _exportData(context, ref),
+                ),
+                const Divider(height: 1),
+                _SettingsActionRow(
+                  label: AppStrings.deleteAccountTitle,
+                  value: '',
+                  onTap: () => _confirmDeleteAccount(context, ref),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _DeleteAccountConfirmDialog extends StatefulWidget {
+  const _DeleteAccountConfirmDialog();
+
+  @override
+  State<_DeleteAccountConfirmDialog> createState() =>
+      _DeleteAccountConfirmDialogState();
+}
+
+class _DeleteAccountConfirmDialogState
+    extends State<_DeleteAccountConfirmDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matches =
+        _controller.text.trim() == AppStrings.deleteAccountConfirmPhrase;
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NotRadius.xl4),
+      ),
+      title: const Text(AppStrings.deleteAccountConfirmTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(AppStrings.deleteAccountConfirmBody),
+          const SizedBox(height: NotSpacing.md),
+          TextField(
+            controller: _controller,
+            decoration: const InputDecoration(
+              hintText: AppStrings.deleteAccountHint,
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        NotButton(
+          label: AppStrings.cancel,
+          variant: NotButtonVariant.outline,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        NotButton(
+          label: AppStrings.deleteAccountTitle,
+          variant: NotButtonVariant.destructive,
+          onPressed: matches ? () => Navigator.of(context).pop(true) : null,
+        ),
+      ],
     );
   }
 }

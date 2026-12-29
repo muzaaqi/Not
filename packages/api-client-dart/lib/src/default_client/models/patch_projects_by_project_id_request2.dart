@@ -14,7 +14,7 @@ class PatchProjectsByProjectIdRequest2 {
       throw ArgumentError('Unexpected JSON property.');
     }
     return PatchProjectsByProjectIdRequest2(
-      expectedVersion: json["expected_version"] as int,
+      expectedVersion: _readJsonInteger(json["expected_version"]),
       name: json.containsKey("name") ? json["name"] as String : null,
       icon: json.containsKey("icon") ? (value: json["icon"] as String?) : null,
       pinned: json.containsKey("pinned") ? json["pinned"] as bool : null,
@@ -47,4 +47,14 @@ class PatchProjectsByProjectIdRequest2 {
     if (this.pinned != null) "pinned": this.pinned,
     if (this.archived != null) "archived": this.archived,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }

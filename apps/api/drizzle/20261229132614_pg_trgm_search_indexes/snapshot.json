@@ -1,0 +1,181 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "77ead450-2352-4a23-8d33-19121b26d1ec",
+  "prevIds": [
+    "7da2e58c-b287-4baf-8bb8-25fb0bc9d5ed"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notes",
+        "notes_title_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.notes_title_trgm_idx",
+        "n|idx|public.notes_title_trgm_idx",
+        "e|idx|public.notes_title_trgm_idx",
+        "n|rel|public.notes_title_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.notes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notes",
+        "notes_body_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.notes_body_trgm_idx",
+        "n|idx|public.notes_body_trgm_idx",
+        "e|idx|public.notes_body_trgm_idx",
+        "n|rel|public.notes_body_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.notes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tasks",
+        "tasks_title_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.tasks_title_trgm_idx",
+        "n|idx|public.tasks_title_trgm_idx",
+        "e|idx|public.tasks_title_trgm_idx",
+        "n|rel|public.tasks_title_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tasks",
+        "tasks_description_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.tasks_description_trgm_idx",
+        "n|idx|public.tasks_description_trgm_idx",
+        "e|idx|public.tasks_description_trgm_idx",
+        "n|rel|public.tasks_description_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notes",
+        "name": "notes_title_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "\"title\" gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"deleted_at\" IS NULL",
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notes",
+        "name": "notes_body_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "\"body_markdown\" gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"deleted_at\" IS NULL",
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tasks",
+        "name": "tasks_title_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "\"title\" gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"deleted_at\" IS NULL",
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tasks",
+        "name": "tasks_description_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "\"description\" gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"deleted_at\" IS NULL",
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

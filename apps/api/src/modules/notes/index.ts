@@ -13,12 +13,17 @@ import {
 	DeleteNoteQuerySchema,
 	ErrorResponseSchema,
 	ListGlobalNotesQuerySchema,
+	ListNoteRevisionsQuerySchema,
+	ListNoteRevisionsResponseSchema,
 	ListProjectNotesQuerySchema,
 	MoveNoteBodySchema,
 	NoteParamsSchema,
+	NoteRevisionParamsSchema,
+	NoteRevisionSchema,
 	NoteSchema,
 	PaginatedNoteSummariesSchema,
 	ProjectNotesParamsSchema,
+	RestoreNoteRevisionBodySchema,
 	UpdateNoteBodySchema,
 } from './model'
 import { NotesService } from './service'
@@ -229,6 +234,97 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							allowedProjectIds: actor.allowedProjectIds,
 						})
 						return NotesService.move(db, actor.userId, params.noteId, body, actor.allowedProjectIds)
+					},
+					{ permissions: PERMISSIONS.notesWrite },
+				),
+		)
+		.get(
+			'/notes/:noteId/revisions',
+			{
+				params: NoteParamsSchema,
+				query: ListNoteRevisionsQuerySchema,
+				response: {
+					200: ListNoteRevisionsResponseSchema,
+					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
+					404: ErrorResponseSchema,
+					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
+				},
+			},
+			({ params, query, request }) =>
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					async (db, actor) => {
+						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
+						assertActorProjectScope(actor, note.projectId)
+						return NotesService.listRevisions(db, actor.userId, params.noteId, {
+							cursor: query.cursor,
+							limit: query.limit,
+						})
+					},
+					{ permissions: PERMISSIONS.notesRead },
+				),
+		)
+		.get(
+			'/notes/:noteId/revisions/:revisionId',
+			{
+				params: NoteRevisionParamsSchema,
+				response: {
+					200: NoteRevisionSchema,
+					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
+					404: ErrorResponseSchema,
+					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
+				},
+			},
+			({ params, request }) =>
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					async (db, actor) => {
+						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
+						assertActorProjectScope(actor, note.projectId)
+						return NotesService.getRevisionById(db, actor.userId, params.noteId, params.revisionId)
+					},
+					{ permissions: PERMISSIONS.notesRead },
+				),
+		)
+		.post(
+			'/notes/:noteId/revisions/:revisionId/restore',
+			{
+				params: NoteRevisionParamsSchema,
+				body: RestoreNoteRevisionBodySchema,
+				response: {
+					200: NoteSchema,
+					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
+					404: ErrorResponseSchema,
+					409: ErrorResponseSchema,
+					422: ErrorResponseSchema,
+					429: ErrorResponseSchema,
+				},
+			},
+			({ params, body, request }) =>
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					async (db, actor) => {
+						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
+						assertActorProjectScope(actor, note.projectId)
+						return NotesService.restoreRevision(
+							db,
+							actor.userId,
+							params.noteId,
+							params.revisionId,
+							body.expected_version,
+							actor,
+						)
 					},
 					{ permissions: PERMISSIONS.notesWrite },
 				),

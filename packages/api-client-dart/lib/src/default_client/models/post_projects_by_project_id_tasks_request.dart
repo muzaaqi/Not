@@ -28,7 +28,9 @@ class PostProjectsByProjectIdTasksRequest {
       parentId: json.containsKey("parent_id")
           ? (value: json["parent_id"] as String?)
           : null,
-      position: json.containsKey("position") ? json["position"] as int : null,
+      position: json.containsKey("position")
+          ? _readJsonInteger(json["position"])
+          : null,
     );
   }
 
@@ -57,4 +59,14 @@ class PostProjectsByProjectIdTasksRequest {
     if (this.parentId case final record?) "parent_id": record.value,
     if (this.position != null) "position": this.position,
   };
+}
+
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
 }
