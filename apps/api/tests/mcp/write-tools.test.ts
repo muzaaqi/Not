@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'bun:test'
 import { McpServer } from '@modelcontextprotocol/server'
 import type { Db } from '../../src/db/client'
-import type { ActorContext } from '../../src/middleware/auth'
 import {
 	computeRequestHash,
 	executeIdempotentWrite,
 	type McpWriteServices,
 	registerWriteTools,
 } from '../../src/mcp/write-tools'
+import type { ActorContext } from '../../src/middleware/auth'
+import { McpIdempotencyService } from '../../src/modules/agent-activity/idempotency-service'
 import { baseRow } from '../helpers'
 
 const projectA = '11111111-1111-4111-8111-111111111111'
 const projectB = '22222222-2222-4222-8222-222222222222'
 const taskId = '33333333-3333-4333-8333-333333333333'
+const parentTaskId = '66666666-6666-4666-8666-666666666666'
 const noteId = '44444444-4444-4444-8444-444444444444'
 const linkId = '55555555-5555-4555-8555-555555555555'
 
@@ -42,6 +44,20 @@ const readOnlyAgent: ActorContext = {
 }
 
 const fakeDb = {} as unknown as Db
+const fakeTransaction = { isTransaction: true } as unknown as Db
+
+type RegisteredToolHandler = (args: Record<string, unknown>) => Promise<{
+	isError?: boolean
+	content: Array<{ text: string }>
+}>
+
+function getRegisteredTools(server: McpServer): Record<string, { handler: RegisteredToolHandler }> {
+	return (
+		server as unknown as {
+			_registeredTools: Record<string, { handler: RegisteredToolHandler }>
+		}
+	)._registeredTools
+}
 
 function makeTaskFixture(projectId = projectA, version = 1) {
 	return {
@@ -79,17 +95,20 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 	services: McpWriteServices
 	recordedActivities: Array<Record<string, unknown>>
 	idempotencyStore: Map<string, { requestHash: string; responseJson: Record<string, unknown> }>
+	observedDbHandles: Db[]
 } {
 	const recordedActivities: Array<Record<string, unknown>> = []
+	const observedDbHandles: Db[] = []
 	const idempotencyStore = new Map<
 		string,
 		{ requestHash: string; responseJson: Record<string, unknown> }
 	>()
 
 	const services: McpWriteServices = {
-		getProject: async (_db, _userId, pid) => ({
+		withTransaction: async (_db, work) => work(fakeTransaction),
+		getProject: async (_db, _userId, projectId) => ({
 			...baseRow,
-			id: pid,
+			id: projectId,
 			is_inbox: false,
 			pinned_at: null,
 			archived_at: null,
@@ -98,43 +117,59 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 			created_at: baseRow.createdAt.toISOString(),
 			updated_at: baseRow.updatedAt.toISOString(),
 		}),
-		createTask: async (_db, _userId, pid, body) => ({
-			...makeTaskFixture(pid, 1),
-			title: body.title,
-			description: body.description ?? '',
-			status: body.status ?? 'todo',
-		}),
+		createTask: async (dbHandle, _userId, projectId, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				...makeTaskFixture(projectId, 1),
+				title: body.title,
+				description: body.description ?? '',
+				status: body.status ?? 'todo',
+			}
+		},
 		getTask: async (_db, _userId, id) => ({ ...makeTaskFixture(projectA, 1), id }),
-		updateTask: async (_db, _userId, id, body) => ({
-			...makeTaskFixture(projectA, body.expected_version + 1),
-			id,
-			...(body.title ? { title: body.title } : {}),
-			...(body.status ? { status: body.status } : {}),
-		}),
-		createNote: async (_db, pid, body) => ({
-			...makeNoteFixture(pid, body.body_markdown ?? '', 1),
-			title: body.title,
-		}),
-		getNote: async (_db, _userId, id) => ({ ...makeNoteFixture(projectA, '# Hello', 1), id }),
-		appendNote: async (_db, _userId, id, body) => ({
-			note: {
-				...makeNoteFixture(projectA, `# Hello\n\n${body.content}`, body.expected_version + 1),
+		updateTask: async (dbHandle, _userId, id, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				...makeTaskFixture(projectA, body.expected_version + 1),
 				id,
-			},
-			before: { title: 'Spec note', body_markdown: '# Hello' },
-		}),
-		createLink: async (_db, body) => ({
-			id: linkId,
-			project_id: projectA,
-			task_id: body.task_id,
-			note_id: body.note_id,
-			created_by: 'agent',
-			created_by_label: 'claude-rw',
-			created_at: baseRow.createdAt.toISOString(),
-			updated_at: baseRow.updatedAt.toISOString(),
-			version: 1,
-		}),
-		recordActivity: async (_db, input) => {
+				...(body.title ? { title: body.title } : {}),
+				...(body.status ? { status: body.status } : {}),
+			}
+		},
+		createNote: async (dbHandle, projectId, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				...makeNoteFixture(projectId, body.body_markdown ?? '', 1),
+				title: body.title,
+			}
+		},
+		getNote: async (_db, _userId, id) => ({ ...makeNoteFixture(projectA, '# Hello', 1), id }),
+		appendNote: async (dbHandle, _userId, id, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				note: {
+					...makeNoteFixture(projectA, `# Hello\n\n${body.content}`, body.expected_version + 1),
+					id,
+				},
+				before: { title: 'Spec note', body_markdown: '# Hello' },
+			}
+		},
+		createLink: async (dbHandle, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				id: linkId,
+				project_id: projectA,
+				task_id: body.task_id,
+				note_id: body.note_id,
+				created_by: 'agent',
+				created_by_label: 'claude-rw',
+				created_at: baseRow.createdAt.toISOString(),
+				updated_at: baseRow.updatedAt.toISOString(),
+				version: 1,
+			}
+		},
+		recordActivity: async (dbHandle, input) => {
+			observedDbHandles.push(dbHandle)
 			recordedActivities.push(input as unknown as Record<string, unknown>)
 			return {
 				id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -150,11 +185,22 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 				created_at: baseRow.createdAt.toISOString(),
 			}
 		},
-		findIdempotency: async (_db, params) => {
+		claimIdempotency: async (dbHandle, params) => {
+			observedDbHandles.push(dbHandle)
 			const key = `${params.userId}:${params.apiKeyId}:${params.toolName}:${params.idempotencyKey}`
-			return idempotencyStore.get(key) ?? null
+			const existing = idempotencyStore.get(key)
+			if (!existing) {
+				idempotencyStore.set(key, { requestHash: params.requestHash, responseJson: {} })
+				return { status: 'proceed' as const }
+			}
+			if (existing.requestHash !== params.requestHash) {
+				const { ConflictError } = await import('../../src/utils/errors')
+				throw new ConflictError('Idempotency key was already used with different arguments')
+			}
+			return { status: 'replay' as const, responseJson: existing.responseJson }
 		},
-		saveIdempotency: async (_db, params) => {
+		completeIdempotency: async (dbHandle, params) => {
+			observedDbHandles.push(dbHandle)
 			const key = `${params.userId}:${params.apiKeyId}:${params.toolName}:${params.idempotencyKey}`
 			idempotencyStore.set(key, {
 				requestHash: params.requestHash,
@@ -164,23 +210,23 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 		...overrides,
 	}
 
-	return { services, recordedActivities, idempotencyStore }
+	return { services, recordedActivities, idempotencyStore, observedDbHandles }
 }
 
 describe('computeRequestHash', () => {
 	it('produces deterministic SHA-256 hex digest independent of object key order', async () => {
-		const a = await computeRequestHash({ b: 2, a: 1 })
-		const b = await computeRequestHash({ a: 1, b: 2 })
-		const c = await computeRequestHash({ a: 1, b: 3 })
-		expect(a).toBe(b)
-		expect(a).not.toBe(c)
-		expect(a).toHaveLength(64)
+		const firstHash = await computeRequestHash({ second: 2, first: 1 })
+		const secondHash = await computeRequestHash({ first: 1, second: 2 })
+		const thirdHash = await computeRequestHash({ first: 1, second: 3 })
+		expect(firstHash).toBe(secondHash)
+		expect(firstHash).not.toBe(thirdHash)
+		expect(firstHash).toHaveLength(64)
 	})
 })
 
 describe('executeIdempotentWrite', () => {
 	it('replays cached result for identical payload and throws ConflictError for mismatched payload', async () => {
-		const { services } = makeFakeServices()
+		const { services, observedDbHandles } = makeFakeServices()
 		let executions = 0
 
 		const first = await executeIdempotentWrite({
@@ -191,7 +237,8 @@ describe('executeIdempotentWrite', () => {
 			requestPayload: { project_id: projectA, title: 'One' },
 			dryRun: false,
 			validateDryRun: async () => ({ preview: true }),
-			execute: async () => {
+			execute: async (transaction) => {
+				expect(transaction).toBe(fakeTransaction)
 				executions += 1
 				return { id: taskId, title: 'One' }
 			},
@@ -199,6 +246,7 @@ describe('executeIdempotentWrite', () => {
 		})
 		expect(first).toEqual({ id: taskId, title: 'One' })
 		expect(executions).toBe(1)
+		expect(observedDbHandles.every((handle) => handle === fakeTransaction)).toBe(true)
 
 		const replay = await executeIdempotentWrite({
 			db: fakeDb,
@@ -232,6 +280,32 @@ describe('executeIdempotentWrite', () => {
 		).rejects.toThrow('different arguments')
 	})
 
+	it('does not call completeIdempotency if execute throws', async () => {
+		let completed = false
+		const { services } = makeFakeServices({
+			completeIdempotency: async () => {
+				completed = true
+			},
+		})
+
+		await expect(
+			executeIdempotentWrite({
+				db: fakeDb,
+				actor: readWriteAgent,
+				toolName: 'create_task',
+				idempotencyKey: 'idem-fail',
+				requestPayload: { project_id: projectA, title: 'Boom' },
+				dryRun: false,
+				validateDryRun: async () => ({ preview: true }),
+				execute: async () => {
+					throw new Error('activity insert failed')
+				},
+				services,
+			}),
+		).rejects.toThrow('activity insert failed')
+		expect(completed).toBe(false)
+	})
+
 	it('returns dry_run preview without executing mutations or storing idempotency key', async () => {
 		const { services, idempotencyStore } = makeFakeServices()
 		let executed = false
@@ -259,6 +333,11 @@ describe('executeIdempotentWrite', () => {
 			preview: { action: 'create_task', title: 'Preview' },
 		})
 	})
+
+	it('exposes claim and complete on McpIdempotencyService', () => {
+		expect(typeof McpIdempotencyService.claim).toBe('function')
+		expect(typeof McpIdempotencyService.complete).toBe('function')
+	})
 })
 
 describe('registerWriteTools', () => {
@@ -267,9 +346,7 @@ describe('registerWriteTools', () => {
 		const { services } = makeFakeServices()
 		registerWriteTools(server, fakeDb, readWriteAgent, services)
 
-		const registeredTools = (server as unknown as { _registeredTools: Record<string, unknown> })
-			._registeredTools
-		expect(Object.keys(registeredTools).sort()).toEqual([
+		expect(Object.keys(getRegisteredTools(server)).sort()).toEqual([
 			'append_to_note',
 			'create_note',
 			'create_task',
@@ -283,51 +360,147 @@ describe('registerWriteTools', () => {
 		const { services, recordedActivities } = makeFakeServices()
 		registerWriteTools(server, fakeDb, readOnlyAgent, services)
 
-		const registeredTools = (
-			server as unknown as {
-				_registeredTools: Record<
-					string,
-					{ handler: (args: Record<string, unknown>) => Promise<{ isError?: boolean; content: Array<{ text: string }> }> }
-				>
-			}
-		)._registeredTools
-
-		const res = await registeredTools.create_task!.handler({
+		const response = await getRegisteredTools(server).create_task!.handler({
 			project_id: projectA,
 			title: 'Blocked',
 		})
-		expect(res.isError).toBe(true)
-		expect(res.content[0]?.text).toBe('Forbidden')
+		expect(response.isError).toBe(true)
+		expect(response.content[0]?.text).toBe('Forbidden')
 		expect(recordedActivities).toHaveLength(0)
 	})
 
-	it('enforces project scope and records agent activity for create_task', async () => {
+	it('prevents parent_id scope oracle on create_task dry_run', async () => {
 		const server = new McpServer({ name: 'test', version: '0.1.0' })
-		const { services, recordedActivities } = makeFakeServices()
+		const { services } = makeFakeServices({
+			getTask: async (_db, _userId, id) => ({
+				...makeTaskFixture(projectB, 1),
+				id,
+			}),
+		})
 		registerWriteTools(server, fakeDb, readWriteAgent, services)
 
-		const registeredTools = (
-			server as unknown as {
-				_registeredTools: Record<
-					string,
-					{ handler: (args: Record<string, unknown>) => Promise<{ isError?: boolean; content: Array<{ text: string }> }> }
-				>
-			}
-		)._registeredTools
-
-		const denied = await registeredTools.create_task!.handler({
-			project_id: projectB,
-			title: 'Out of scope',
+		const response = await getRegisteredTools(server).create_task!.handler({
+			project_id: projectA,
+			title: 'Subtask',
+			parent_id: parentTaskId,
+			dry_run: true,
 		})
-		expect(denied.isError).toBe(true)
-		expect(denied.content[0]?.text).toContain('not scoped to this project')
+		expect(response.isError).toBe(true)
+		expect(response.content[0]?.text).toContain('not scoped to this project')
+	})
 
-		const allowed = await registeredTools.create_task!.handler({
+	it('executes all 5 handlers with bounded note outputs and version snapshots', async () => {
+		const longBody = 'x'.repeat(5000)
+		const server = new McpServer({ name: 'test', version: '0.1.0' })
+		const { services, recordedActivities, observedDbHandles } = makeFakeServices({
+			createNote: async (dbHandle, projectId, body) => {
+				observedDbHandles.push(dbHandle)
+				return {
+					...makeNoteFixture(projectId, body.body_markdown ?? '', 1),
+					title: body.title,
+				}
+			},
+			appendNote: async (dbHandle, _userId, id, body) => {
+				observedDbHandles.push(dbHandle)
+				return {
+					note: {
+						...makeNoteFixture(projectA, longBody, body.expected_version + 1),
+						id,
+					},
+					before: { title: 'Spec note', body_markdown: '# Hello' },
+				}
+			},
+		})
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+		const tools = getRegisteredTools(server)
+
+		const createdTask = await tools.create_task!.handler({
 			project_id: projectA,
 			title: 'In scope',
 		})
-		expect(allowed.isError).toBeUndefined()
-		expect(recordedActivities).toHaveLength(1)
-		expect(recordedActivities[0]?.action).toBe('create_task')
+		expect(createdTask.isError).toBeUndefined()
+
+		const updatedTask = await tools.update_task!.handler({
+			task_id: taskId,
+			expected_version: 1,
+			title: 'Updated title',
+		})
+		expect(updatedTask.isError).toBeUndefined()
+
+		const createdNote = await tools.create_note!.handler({
+			project_id: projectA,
+			title: 'Large note',
+			body_markdown: longBody,
+		})
+		expect(createdNote.isError).toBeUndefined()
+		const createdNotePayload = JSON.parse(createdNote.content[0]!.text) as {
+			note: Record<string, unknown>
+		}
+		expect(createdNotePayload.note.body_markdown).toBeUndefined()
+		expect(String(createdNotePayload.note.body_preview)).toHaveLength(240)
+		expect(createdNotePayload.note.body_length).toBe(5000)
+
+		const appendedNote = await tools.append_to_note!.handler({
+			note_id: noteId,
+			expected_version: 1,
+			content: 'Added line',
+		})
+		expect(appendedNote.isError).toBeUndefined()
+		const appendedNotePayload = JSON.parse(appendedNote.content[0]!.text) as {
+			note: Record<string, unknown>
+		}
+		expect(appendedNotePayload.note.body_markdown).toBeUndefined()
+		expect(String(appendedNotePayload.note.body_preview)).toHaveLength(240)
+		expect(appendedNotePayload.note.body_length).toBe(5000)
+
+		const createdLink = await tools.link_task_note!.handler({
+			task_id: taskId,
+			note_id: noteId,
+		})
+		expect(createdLink.isError).toBeUndefined()
+
+		expect(recordedActivities.map((entry) => entry.action)).toEqual([
+			'create_task',
+			'update_task',
+			'create_note',
+			'append_to_note',
+			'link_task_note',
+		])
+		expect((recordedActivities[1]?.afterSnapshot as Record<string, unknown>)?.version).toBe(2)
+		expect((recordedActivities[3]?.afterSnapshot as Record<string, unknown>)?.version).toBe(2)
+		expect(observedDbHandles.every((handle) => handle === fakeTransaction)).toBe(true)
+	})
+
+	it('supports dry_run on all 5 write tools without recording activity', async () => {
+		const server = new McpServer({ name: 'test', version: '0.1.0' })
+		const { services, recordedActivities } = makeFakeServices()
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+		const tools = getRegisteredTools(server)
+
+		const dryResponses = await Promise.all([
+			tools.create_task!.handler({ project_id: projectA, title: 'Dry', dry_run: true }),
+			tools.update_task!.handler({
+				task_id: taskId,
+				expected_version: 1,
+				title: 'Dry',
+				dry_run: true,
+			}),
+			tools.create_note!.handler({ project_id: projectA, title: 'Dry', dry_run: true }),
+			tools.append_to_note!.handler({
+				note_id: noteId,
+				expected_version: 1,
+				content: 'Dry',
+				dry_run: true,
+			}),
+			tools.link_task_note!.handler({ task_id: taskId, note_id: noteId, dry_run: true }),
+		])
+
+		for (const response of dryResponses) {
+			expect(response.isError).toBeUndefined()
+			const payload = JSON.parse(response.content[0]!.text) as { dry_run: boolean; valid: boolean }
+			expect(payload.dry_run).toBe(true)
+			expect(payload.valid).toBe(true)
+		}
+		expect(recordedActivities).toHaveLength(0)
 	})
 })

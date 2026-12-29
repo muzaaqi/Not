@@ -1,8 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server'
-import { and, eq, gt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../db/client'
-import { mcpIdempotencyKeys } from '../db/schema'
 import {
 	type ActorContext,
 	assertActorPermissions,
@@ -10,9 +8,17 @@ import {
 	PERMISSIONS,
 	type PermissionRequirement,
 } from '../middleware/auth'
+import {
+	computeRequestHash,
+	McpIdempotencyService,
+} from '../modules/agent-activity/idempotency-service'
 import { AgentActivityService } from '../modules/agent-activity/service'
 import { LinksService } from '../modules/links/service'
-import { MAX_NOTE_BODY_CHARS } from '../modules/notes/model'
+import {
+	MAX_NOTE_BODY_CHARS,
+	NOTE_BODY_PREVIEW_LENGTH,
+	type Note,
+} from '../modules/notes/model'
 import { buildAppendedMarkdown, NotesService } from '../modules/notes/service'
 import { ProjectsService } from '../modules/projects/service'
 import { TaskStatusSchema } from '../modules/tasks/model'
@@ -24,7 +30,8 @@ import {
 	MAX_PG_INT,
 } from '../utils/errors'
 
-const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000
+export { computeRequestHash }
+
 const IdempotencyKeySchema = z.string().trim().min(1).max(128).optional()
 
 const CreateTaskInputSchema = z.object({
@@ -73,19 +80,8 @@ const LinkTaskNoteInputSchema = z.object({
 	dry_run: z.boolean().optional(),
 })
 
-export type IdempotencyLookupParams = {
-	userId: string
-	apiKeyId: string
-	toolName: string
-	idempotencyKey: string
-}
-
-export type IdempotencySaveParams = IdempotencyLookupParams & {
-	requestHash: string
-	responseJson: Record<string, unknown>
-}
-
 export type McpWriteServices = {
+	withTransaction: <Result>(db: Db, work: (transaction: Db) => Promise<Result>) => Promise<Result>
 	getProject: typeof ProjectsService.getById
 	createTask: typeof TasksService.create
 	getTask: typeof TasksService.getById
@@ -95,14 +91,12 @@ export type McpWriteServices = {
 	appendNote: typeof NotesService.append
 	createLink: typeof LinksService.create
 	recordActivity: typeof AgentActivityService.record
-	findIdempotency: (
-		db: Db,
-		params: IdempotencyLookupParams,
-	) => Promise<{ requestHash: string; responseJson: Record<string, unknown> } | null>
-	saveIdempotency: (db: Db, params: IdempotencySaveParams) => Promise<void>
+	claimIdempotency: typeof McpIdempotencyService.claim
+	completeIdempotency: typeof McpIdempotencyService.complete
 }
 
 const defaultMcpWriteServices: McpWriteServices = {
+	withTransaction: (db, work) => db.transaction(work),
 	getProject: ProjectsService.getById,
 	createTask: TasksService.create,
 	getTask: TasksService.getById,
@@ -112,76 +106,27 @@ const defaultMcpWriteServices: McpWriteServices = {
 	appendNote: NotesService.append,
 	createLink: LinksService.create,
 	recordActivity: AgentActivityService.record,
-	findIdempotency: async (db, params) => {
-		const [row] = await db
-			.select({
-				requestHash: mcpIdempotencyKeys.requestHash,
-				responseJson: mcpIdempotencyKeys.responseJson,
-			})
-			.from(mcpIdempotencyKeys)
-			.where(
-				and(
-					eq(mcpIdempotencyKeys.userId, params.userId),
-					eq(mcpIdempotencyKeys.apiKeyId, params.apiKeyId),
-					eq(mcpIdempotencyKeys.toolName, params.toolName),
-					eq(mcpIdempotencyKeys.idempotencyKey, params.idempotencyKey),
-					gt(mcpIdempotencyKeys.expiresAt, new Date()),
-				),
-			)
-			.limit(1)
-		return row ?? null
-	},
-	saveIdempotency: async (db, params) => {
-		const now = new Date()
-		await db
-			.insert(mcpIdempotencyKeys)
-			.values({
-				userId: params.userId,
-				apiKeyId: params.apiKeyId,
-				toolName: params.toolName,
-				idempotencyKey: params.idempotencyKey,
-				requestHash: params.requestHash,
-				responseJson: params.responseJson,
-				createdAt: now,
-				expiresAt: new Date(now.getTime() + IDEMPOTENCY_TTL_MS),
-			})
-			.onConflictDoUpdate({
-				target: [
-					mcpIdempotencyKeys.userId,
-					mcpIdempotencyKeys.apiKeyId,
-					mcpIdempotencyKeys.toolName,
-					mcpIdempotencyKeys.idempotencyKey,
-				],
-				set: {
-					requestHash: params.requestHash,
-					responseJson: params.responseJson,
-					createdAt: now,
-					expiresAt: new Date(now.getTime() + IDEMPOTENCY_TTL_MS),
-				},
-				setWhere: sql`${mcpIdempotencyKeys.expiresAt} <= ${now}`,
-			})
-	},
+	claimIdempotency: McpIdempotencyService.claim,
+	completeIdempotency: McpIdempotencyService.complete,
 }
 
-function stableStringify(value: unknown): string {
-	if (Array.isArray(value)) {
-		return `[${value.map(stableStringify).join(',')}]`
+function assertUnarchivedProject(project: { archived_at: string | null }): void {
+	if (project.archived_at !== null) {
+		throw new ConflictError('Archived project is read-only; unarchive it first')
 	}
-	if (value !== null && typeof value === 'object') {
-		const entries = Object.entries(value as Record<string, unknown>)
-			.filter(([, entryValue]) => entryValue !== undefined)
-			.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-		return `{${entries.map(([key, entryValue]) => `${JSON.stringify(key)}:${stableStringify(entryValue)}`).join(',')}}`
-	}
-	return JSON.stringify(value)
 }
 
-export async function computeRequestHash(payload: unknown): Promise<string> {
-	const encoded = new TextEncoder().encode(stableStringify(payload))
-	const digest = await crypto.subtle.digest('SHA-256', encoded)
-	return Array.from(new Uint8Array(digest))
-		.map((byte) => byte.toString(16).padStart(2, '0'))
-		.join('')
+function toBoundedNoteOutput(note: Note) {
+	return {
+		id: note.id,
+		project_id: note.project_id,
+		title: note.title,
+		body_preview: note.body_markdown.slice(0, NOTE_BODY_PREVIEW_LENGTH),
+		body_length: note.body_markdown.length,
+		pinned_at: note.pinned_at,
+		version: note.version,
+		updated_at: note.updated_at,
+	}
 }
 
 function toToolSuccessResult(payload: unknown) {
@@ -216,7 +161,7 @@ export async function executeIdempotentWrite(params: {
 	requestPayload: Record<string, unknown>
 	dryRun?: boolean
 	validateDryRun: () => Promise<Record<string, unknown>>
-	execute: () => Promise<Record<string, unknown>>
+	execute: (transaction: Db) => Promise<Record<string, unknown>>
 	services: McpWriteServices
 }): Promise<Record<string, unknown>> {
 	if (params.dryRun) {
@@ -233,33 +178,33 @@ export async function executeIdempotentWrite(params: {
 		? await computeRequestHash(params.requestPayload)
 		: null
 
-	if (params.idempotencyKey && requestHash) {
-		const cached = await params.services.findIdempotency(params.db, {
-			userId: params.actor.userId,
-			apiKeyId,
-			toolName: params.toolName,
-			idempotencyKey: params.idempotencyKey,
-		})
-		if (cached) {
-			if (cached.requestHash !== requestHash) {
-				throw new ConflictError('Idempotency key was already used with different arguments')
+	return params.services.withTransaction(params.db, async (transaction) => {
+		if (params.idempotencyKey && requestHash) {
+			const claim = await params.services.claimIdempotency(transaction, {
+				userId: params.actor.userId,
+				apiKeyId,
+				toolName: params.toolName,
+				idempotencyKey: params.idempotencyKey,
+				requestHash,
+			})
+			if (claim.status === 'replay') {
+				return claim.responseJson
 			}
-			return cached.responseJson
 		}
-	}
 
-	const responseJson = await params.execute()
-	if (params.idempotencyKey && requestHash) {
-		await params.services.saveIdempotency(params.db, {
-			userId: params.actor.userId,
-			apiKeyId,
-			toolName: params.toolName,
-			idempotencyKey: params.idempotencyKey,
-			requestHash,
-			responseJson,
-		})
-	}
-	return responseJson
+		const responseJson = await params.execute(transaction)
+		if (params.idempotencyKey && requestHash) {
+			await params.services.completeIdempotency(transaction, {
+				userId: params.actor.userId,
+				apiKeyId,
+				toolName: params.toolName,
+				idempotencyKey: params.idempotencyKey,
+				requestHash,
+				responseJson,
+			})
+		}
+		return responseJson
+	})
 }
 
 async function runWriteTool(
@@ -286,7 +231,7 @@ export function registerWriteTools(
 		'create_task',
 		{
 			description:
-				'Create a task or subtask in a project. Supports dry_run validation and idempotency_key. Requires scope: tasks:write.',
+				'Create a task or subtask in a project. Title max 200 chars, description max 10000 chars. Returns { task } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scope: tasks:write.',
 			inputSchema: CreateTaskInputSchema,
 		},
 		(args) =>
@@ -308,11 +253,10 @@ export function registerWriteTools(
 					dryRun: args.dry_run,
 					services,
 					validateDryRun: async () => {
-						if (project.archived_at !== null) {
-							throw new ConflictError('Archived project is read-only; unarchive it first')
-						}
+						assertUnarchivedProject(project)
 						if (args.parent_id) {
 							const parent = await services.getTask(db, actor.userId, args.parent_id)
+							assertActorProjectScope(actor, parent.project_id)
 							if (parent.project_id !== args.project_id) {
 								throw new ConflictError('Parent task must belong to the same project')
 							}
@@ -328,9 +272,9 @@ export function registerWriteTools(
 							parent_id: args.parent_id ?? null,
 						}
 					},
-					execute: async () => {
+					execute: async (transaction) => {
 						const task = await services.createTask(
-							db,
+							transaction,
 							actor.userId,
 							args.project_id,
 							{
@@ -341,7 +285,7 @@ export function registerWriteTools(
 							},
 							actor,
 						)
-						await services.recordActivity(db, {
+						await services.recordActivity(transaction, {
 							userId: actor.userId,
 							apiKeyId: actor.apiKeyId,
 							apiKeyLabel: actor.label,
@@ -355,6 +299,7 @@ export function registerWriteTools(
 								description: task.description,
 								status: task.status,
 								position: task.position,
+								version: task.version,
 							},
 						})
 						return { task }
@@ -367,7 +312,7 @@ export function registerWriteTools(
 		'update_task',
 		{
 			description:
-				'Update a task using optimistic concurrency (expected_version). Supports dry_run and idempotency_key. Requires scope: tasks:write.',
+				'Update a task using optimistic concurrency (expected_version). Title max 200 chars, description max 10000 chars. Returns { task } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scope: tasks:write.',
 			inputSchema: UpdateTaskInputSchema,
 		},
 		(args) =>
@@ -399,9 +344,7 @@ export function registerWriteTools(
 					services,
 					validateDryRun: async () => {
 						const project = await services.getProject(db, actor.userId, existing.project_id)
-						if (project.archived_at !== null) {
-							throw new ConflictError('Archived project is read-only; unarchive it first')
-						}
+						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
 							throw new ConflictError('Version conflict')
 						}
@@ -417,21 +360,21 @@ export function registerWriteTools(
 							},
 						}
 					},
-					execute: async () => {
+					execute: async (transaction) => {
 						const beforeSnapshot = {
 							title: existing.title,
 							description: existing.description,
 							status: existing.status,
 							position: existing.position,
 						}
-						const updated = await services.updateTask(db, actor.userId, args.task_id, {
+						const updated = await services.updateTask(transaction, actor.userId, args.task_id, {
 							expected_version: args.expected_version,
 							title: args.title,
 							description: args.description,
 							status: args.status,
 							position: args.position,
 						})
-						await services.recordActivity(db, {
+						await services.recordActivity(transaction, {
 							userId: actor.userId,
 							apiKeyId: actor.apiKeyId,
 							apiKeyLabel: actor.label,
@@ -445,6 +388,7 @@ export function registerWriteTools(
 								description: updated.description,
 								status: updated.status,
 								position: updated.position,
+								version: updated.version,
 							},
 						})
 						return { task: updated }
@@ -457,7 +401,7 @@ export function registerWriteTools(
 		'create_note',
 		{
 			description:
-				'Create a Markdown note in a project. Supports dry_run and idempotency_key. Requires scope: notes:write.',
+				'Create a Markdown note in a project. Title max 200 chars, body max 200000 chars. Returns bounded { note: { id, project_id, title, body_preview (max 240 chars), body_length, pinned_at, version, updated_at } } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scope: notes:write.',
 			inputSchema: CreateNoteInputSchema,
 		},
 		(args) =>
@@ -478,18 +422,16 @@ export function registerWriteTools(
 					dryRun: args.dry_run,
 					services,
 					validateDryRun: async () => {
-						if (project.archived_at !== null) {
-							throw new ConflictError('Archived project is read-only; unarchive it first')
-						}
+						assertUnarchivedProject(project)
 						return {
 							action: 'create_note',
 							project_id: args.project_id,
 							title: args.title,
 						}
 					},
-					execute: async () => {
+					execute: async (transaction) => {
 						const note = await services.createNote(
-							db,
+							transaction,
 							args.project_id,
 							{
 								title: args.title,
@@ -498,7 +440,7 @@ export function registerWriteTools(
 							},
 							actor,
 						)
-						await services.recordActivity(db, {
+						await services.recordActivity(transaction, {
 							userId: actor.userId,
 							apiKeyId: actor.apiKeyId,
 							apiKeyLabel: actor.label,
@@ -509,9 +451,10 @@ export function registerWriteTools(
 							beforeSnapshot: null,
 							afterSnapshot: {
 								title: note.title,
+								version: note.version,
 							},
 						})
-						return { note }
+						return { note: toBoundedNoteOutput(note) }
 					},
 				})
 			}),
@@ -521,7 +464,7 @@ export function registerWriteTools(
 		'append_to_note',
 		{
 			description:
-				'Append Markdown content to an existing note while recording a revision snapshot. Supports expected_version, dry_run, and idempotency_key. Requires scope: notes:write.',
+				'Append Markdown content (max 100000 chars) to an existing note while recording a revision snapshot. Returns bounded { note: { id, project_id, title, body_preview (max 240 chars), body_length, pinned_at, version, updated_at } } or { dry_run, valid, preview }. Supports expected_version, dry_run, and idempotency_key. Requires scope: notes:write.',
 			inputSchema: AppendToNoteInputSchema,
 		},
 		(args) =>
@@ -543,9 +486,7 @@ export function registerWriteTools(
 					services,
 					validateDryRun: async () => {
 						const project = await services.getProject(db, actor.userId, existing.project_id)
-						if (project.archived_at !== null) {
-							throw new ConflictError('Archived project is read-only; unarchive it first')
-						}
+						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
 							throw new ConflictError('Version conflict')
 						}
@@ -557,9 +498,9 @@ export function registerWriteTools(
 							append_length: args.content.length,
 						}
 					},
-					execute: async () => {
+					execute: async (transaction) => {
 						const { note, before } = await services.appendNote(
-							db,
+							transaction,
 							actor.userId,
 							args.note_id,
 							{
@@ -569,7 +510,7 @@ export function registerWriteTools(
 							},
 							actor,
 						)
-						await services.recordActivity(db, {
+						await services.recordActivity(transaction, {
 							userId: actor.userId,
 							apiKeyId: actor.apiKeyId,
 							apiKeyLabel: actor.label,
@@ -581,9 +522,10 @@ export function registerWriteTools(
 							afterSnapshot: {
 								title: note.title,
 								appended_length: args.content.length,
+								version: note.version,
 							},
 						})
-						return { note }
+						return { note: toBoundedNoteOutput(note) }
 					},
 				})
 			}),
@@ -593,7 +535,7 @@ export function registerWriteTools(
 		'link_task_note',
 		{
 			description:
-				'Link a task and a note inside the same project. Supports dry_run and idempotency_key. Requires scopes: tasks:write, notes:write.',
+				'Link a task and a note inside the same project. Returns { link } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scopes: tasks:write, notes:write.',
 			inputSchema: LinkTaskNoteInputSchema,
 		},
 		(args) =>
@@ -618,9 +560,7 @@ export function registerWriteTools(
 							throw new ConflictError('Task and note must belong to the same project')
 						}
 						const project = await services.getProject(db, actor.userId, task.project_id)
-						if (project.archived_at !== null) {
-							throw new ConflictError('Archived project is read-only; unarchive it first')
-						}
+						assertUnarchivedProject(project)
 						return {
 							action: 'link_task_note',
 							project_id: task.project_id,
@@ -628,13 +568,13 @@ export function registerWriteTools(
 							note_id: note.id,
 						}
 					},
-					execute: async () => {
+					execute: async (transaction) => {
 						const link = await services.createLink(
-							db,
+							transaction,
 							{ task_id: args.task_id, note_id: args.note_id },
 							actor,
 						)
-						await services.recordActivity(db, {
+						await services.recordActivity(transaction, {
 							userId: actor.userId,
 							apiKeyId: actor.apiKeyId,
 							apiKeyLabel: actor.label,
@@ -646,6 +586,7 @@ export function registerWriteTools(
 							afterSnapshot: {
 								task_id: link.task_id,
 								note_id: link.note_id,
+								version: link.version,
 							},
 						})
 						return { link }
