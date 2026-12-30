@@ -301,8 +301,13 @@ abstract final class AppStrings {
   static const String agentActionReorderTasks = 'Reordered tasks';
   static const String agentActionDeleteTask = 'Deleted task';
   static const String agentActionCreateNote = 'Created note';
+  static const String agentActionUpdateNote = 'Updated note';
   static const String agentActionAppendNote = 'Appended to note';
+  static const String agentActionMoveNote = 'Moved note';
+  static const String agentActionRestoreNoteRevision = 'Restored note version';
+  static const String agentActionDeleteNote = 'Deleted note';
   static const String agentActionLinkTaskNote = 'Linked task and note';
+  static const String agentActionUnlinkTaskNote = 'Unlinked task and note';
   static const String searchTitle = 'Search';
   static const String searchGlobalHint = 'Search tasks and notes...';
   static const String emptySearchTitle = 'Search your workspace';

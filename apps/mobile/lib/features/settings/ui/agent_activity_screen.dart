@@ -22,8 +22,14 @@ String _formatActionLabel(AgentActivityAction action) {
     AgentActivityAction.reorderTasks => AppStrings.agentActionReorderTasks,
     AgentActivityAction.deleteTask => AppStrings.agentActionDeleteTask,
     AgentActivityAction.createNote => AppStrings.agentActionCreateNote,
+    AgentActivityAction.updateNote => AppStrings.agentActionUpdateNote,
     AgentActivityAction.appendToNote => AppStrings.agentActionAppendNote,
+    AgentActivityAction.moveNote => AppStrings.agentActionMoveNote,
+    AgentActivityAction.restoreNoteRevision =>
+      AppStrings.agentActionRestoreNoteRevision,
+    AgentActivityAction.deleteNote => AppStrings.agentActionDeleteNote,
     AgentActivityAction.linkTaskNote => AppStrings.agentActionLinkTaskNote,
+    AgentActivityAction.unlinkTaskNote => AppStrings.agentActionUnlinkTaskNote,
     AgentActivityAction.unknown => AppStrings.agentLabel,
   };
 }

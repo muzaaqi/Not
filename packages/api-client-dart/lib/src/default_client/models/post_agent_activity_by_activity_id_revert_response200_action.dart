@@ -11,8 +11,13 @@ enum PostAgentActivityByActivityIdRevertResponse200Action {
   reorderTasks("reorder_tasks"),
   deleteTask("delete_task"),
   createNote("create_note"),
+  updateNote("update_note"),
   appendToNote("append_to_note"),
-  linkTaskNote("link_task_note");
+  moveNote("move_note"),
+  restoreNoteRevision("restore_note_revision"),
+  deleteNote("delete_note"),
+  linkTaskNote("link_task_note"),
+  unlinkTaskNote("unlink_task_note");
 
   const PostAgentActivityByActivityIdRevertResponse200Action(this.value);
 

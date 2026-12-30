@@ -29,8 +29,13 @@ enum AgentActivityAction {
   reorderTasks,
   deleteTask,
   createNote,
+  updateNote,
   appendToNote,
+  moveNote,
+  restoreNoteRevision,
+  deleteNote,
   linkTaskNote,
+  unlinkTaskNote,
   unknown;
 
   static AgentActivityAction fromWire(String raw) {
@@ -45,8 +50,13 @@ enum AgentActivityAction {
       'reorder_tasks' => AgentActivityAction.reorderTasks,
       'delete_task' => AgentActivityAction.deleteTask,
       'create_note' => AgentActivityAction.createNote,
+      'update_note' => AgentActivityAction.updateNote,
       'append_to_note' => AgentActivityAction.appendToNote,
+      'move_note' => AgentActivityAction.moveNote,
+      'restore_note_revision' => AgentActivityAction.restoreNoteRevision,
+      'delete_note' => AgentActivityAction.deleteNote,
       'link_task_note' => AgentActivityAction.linkTaskNote,
+      'unlink_task_note' => AgentActivityAction.unlinkTaskNote,
       _ => AgentActivityAction.unknown,
     };
   }
