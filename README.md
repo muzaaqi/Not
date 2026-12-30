@@ -1,6 +1,12 @@
-# Not
+<p align="center">
+  <img src="apps/web/public/favicon.svg" alt="Not app icon" width="88" height="88" />
+</p>
 
-A task, note, and project manager built for humans and their AI agents. Not organizes work into projects with kanban boards, Markdown notes with Mermaid diagrams, bidirectional task-note links, and an OpenAPI and MCP interface so agents can restore project context cleanly.
+<h1 align="center">Not</h1>
+
+<p align="center">
+  A task, note, and project manager built for humans and their AI agents. Not organizes work into projects with kanban boards, Markdown notes with Mermaid diagrams, bidirectional task-note links, and an OpenAPI and MCP interface so agents can restore project context cleanly.
+</p>
 
 <p align="center">
   <a href="https://bun.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Bun.svg?logo=bun&variant=secondary&size=sm&mode=dark" /><img src="https://shieldcn.dev/badge/Bun.svg?logo=bun&variant=secondary&size=sm&mode=light" alt="Bun" /></picture></a>
