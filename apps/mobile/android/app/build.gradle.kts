@@ -1,8 +1,28 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.isFile) {
+    FileInputStream(keystorePropertiesFile).use { stream ->
+        keystoreProperties.load(stream)
+    }
+}
+val keystoreValues = mapOf(
+    "storeFile" to keystoreProperties.getProperty("storeFile"),
+    "storePassword" to keystoreProperties.getProperty("storePassword"),
+    "keyAlias" to keystoreProperties.getProperty("keyAlias"),
+    "keyPassword" to keystoreProperties.getProperty("keyPassword"),
+)
+val hasReleaseSigning = keystorePropertiesFile.isFile &&
+    keystoreValues.values.all { !it.isNullOrBlank() }
+val allowDebugSigning = project.findProperty("allowDebugSigning") == "true"
 
 android {
     namespace = "id.my.muzone.not_mobile"
@@ -29,11 +49,35 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystoreValues.getValue("storeFile")!!)
+                storePassword = keystoreValues.getValue("storePassword")
+                keyAlias = keystoreValues.getValue("keyAlias")
+                keyPassword = keystoreValues.getValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (allowDebugSigning) {
+                signingConfig = signingConfigs.getByName("debug")
+            } else {
+                gradle.taskGraph.whenReady {
+                    val isReleaseTask = allTasks.any { task ->
+                        task.name.contains("Release", ignoreCase = true)
+                    }
+                    if (isReleaseTask) {
+                        throw GradleException(
+                            "Missing release signing config in android/key.properties. Pass -PallowDebugSigning=true only for local debug-signed release tests.",
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -21,7 +21,10 @@ import '../../auth/providers/auth_controller.dart';
 import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../data/api_key_model.dart';
+import '../data/app_update_model.dart';
+import '../providers/app_update_providers.dart';
 import '../providers/settings_providers.dart';
+import 'app_update_sheet.dart';
 
 String _projectSwipeLabel(ProjectSwipeAction action) {
   return switch (action) {
@@ -699,8 +702,92 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: NotSpacing.xl),
+          const _AppUpdatesSection(),
         ],
       ),
+    );
+  }
+}
+
+class _AppUpdatesSection extends ConsumerWidget {
+  const _AppUpdatesSection();
+
+  Future<void> _handleCheck(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final release = await ref
+        .read(appUpdateControllerProvider.notifier)
+        .checkForUpdates(force: true);
+    if (!context.mounted) {
+      return;
+    }
+    if (release != null) {
+      await showAppUpdateSheet(context);
+      return;
+    }
+    final state = ref.read(appUpdateControllerProvider);
+    final message = state.phase == AppUpdatePhase.error
+        ? (state.errorMessage ?? AppStrings.updateCheckFailed)
+        : AppStrings.appUpToDate;
+    if (messenger != null && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(behavior: SnackBarBehavior.floating, content: Text(message)),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(appUpdateControllerProvider);
+    final scheme = context.colorScheme;
+    final isChecking = state.phase == AppUpdatePhase.checking;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeader(title: AppStrings.appUpdatesSection),
+        const SizedBox(height: NotSpacing.sm),
+        NotCard(
+          size: NotCardSize.sm,
+          padding: EdgeInsets.zero,
+          color: scheme.surfaceContainer,
+          borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+          showShadow: false,
+          child: Column(
+            children: [
+              _SettingsActionRow(
+                label: isChecking
+                    ? AppStrings.checkingForUpdates
+                    : AppStrings.checkForUpdates,
+                value: '${AppStrings.appVersionLabel} ${state.currentVersion}',
+                onTap: isChecking ? () {} : () => _handleCheck(context, ref),
+              ),
+              Divider(
+                height: 1,
+                indent: NotSpacing.lg,
+                endIndent: NotSpacing.lg,
+                color: scheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: NotSpacing.lg,
+                  vertical: NotSpacing.xs,
+                ),
+                title: const Text(AppStrings.includeBetaReleases),
+                subtitle: const Text(AppStrings.includeBetaReleasesSubtitle),
+                value: state.includePrereleases,
+                onChanged: (enabled) {
+                  ref
+                      .read(appUpdateControllerProvider.notifier)
+                      .setIncludePrereleases(enabled);
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
