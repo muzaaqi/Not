@@ -80,7 +80,9 @@ void main() {
     expect(find.text(AppStrings.delete), findsOneWidget);
   });
 
-  testWidgets('collapses and expands Done column', (tester) async {
+  testWidgets('shows Done tasks directly without collapse toggle', (
+    tester,
+  ) async {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
@@ -89,12 +91,8 @@ void main() {
 
     expect(find.text('Finished task'), findsOneWidget);
     expect(find.text(AppStrings.archiveAllDone), findsOneWidget);
-
-    await tester.tap(find.text(AppStrings.collapseDone));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Finished task'), findsNothing);
-    expect(find.text(AppStrings.expandDone), findsWidgets);
+    expect(find.text(AppStrings.collapseDone), findsNothing);
+    expect(find.text(AppStrings.expandDone), findsNothing);
   });
 
   testWidgets('hides selection and archive-all-done on archived project', (
