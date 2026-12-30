@@ -14,8 +14,13 @@ export const AgentActivityActionSchema = z.enum([
 	'reorder_tasks',
 	'delete_task',
 	'create_note',
+	'update_note',
 	'append_to_note',
+	'move_note',
+	'restore_note_revision',
+	'delete_note',
 	'link_task_note',
+	'unlink_task_note',
 ])
 
 export const AgentActivityEntitySchema = z.enum(['project', 'task', 'note', 'link'])
