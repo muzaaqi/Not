@@ -1878,6 +1878,24 @@
                               "null"
                             ]
                           },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "slate",
+                                  "lavender",
+                                  "sky",
+                                  "sage",
+                                  "amber",
+                                  "rose"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "is_inbox": {
                             "type": "boolean"
                           },
@@ -1924,6 +1942,7 @@
                           "id",
                           "name",
                           "icon",
+                          "color",
                           "is_inbox",
                           "pinned_at",
                           "archived_at",
@@ -2051,6 +2070,24 @@
                     ],
                     "minLength": 1,
                     "maxLength": 32
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2075,6 +2112,24 @@
                     ],
                     "minLength": 1,
                     "maxLength": 32
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2099,6 +2154,24 @@
                     ],
                     "minLength": 1,
                     "maxLength": 32
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2128,6 +2201,24 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "is_inbox": {
@@ -2176,6 +2267,7 @@
                     "id",
                     "name",
                     "icon",
+                    "color",
                     "is_inbox",
                     "pinned_at",
                     "archived_at",
@@ -2304,6 +2396,24 @@
                         "null"
                       ]
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "is_inbox": {
                       "type": "boolean"
                     },
@@ -2350,6 +2460,7 @@
                     "id",
                     "name",
                     "icon",
+                    "color",
                     "is_inbox",
                     "pinned_at",
                     "archived_at",
@@ -2499,6 +2610,24 @@
                     "minLength": 1,
                     "maxLength": 32
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pinned": {
                     "type": "boolean"
                   },
@@ -2533,6 +2662,24 @@
                     ],
                     "minLength": 1,
                     "maxLength": 32
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -2569,6 +2716,24 @@
                     "minLength": 1,
                     "maxLength": 32
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pinned": {
                     "type": "boolean"
                   },
@@ -2603,6 +2768,24 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "is_inbox": {
@@ -2651,6 +2834,7 @@
                     "id",
                     "name",
                     "icon",
+                    "color",
                     "is_inbox",
                     "pinned_at",
                     "archived_at",
@@ -3061,6 +3245,24 @@
                           "description": {
                             "type": "string"
                           },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "slate",
+                                  "lavender",
+                                  "sky",
+                                  "sage",
+                                  "amber",
+                                  "rose"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "position": {
                             "type": "integer"
                           },
@@ -3096,6 +3298,7 @@
                           "title",
                           "status",
                           "description",
+                          "color",
                           "position",
                           "created_by",
                           "created_by_label",
@@ -3256,6 +3459,24 @@
                       "done"
                     ]
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "parent_id": {
                     "type": [
                       "string",
@@ -3296,6 +3517,24 @@
                       "done"
                     ]
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "parent_id": {
                     "type": [
                       "string",
@@ -3334,6 +3573,24 @@
                       "todo",
                       "doing",
                       "done"
+                    ]
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "parent_id": {
@@ -3394,6 +3651,24 @@
                     "description": {
                       "type": "string"
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "position": {
                       "type": "integer"
                     },
@@ -3429,6 +3704,7 @@
                     "title",
                     "status",
                     "description",
+                    "color",
                     "position",
                     "created_by",
                     "created_by_label",
@@ -3625,6 +3901,24 @@
                           "description": {
                             "type": "string"
                           },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "slate",
+                                  "lavender",
+                                  "sky",
+                                  "sage",
+                                  "amber",
+                                  "rose"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "position": {
                             "type": "integer"
                           },
@@ -3669,6 +3963,7 @@
                           "title",
                           "status",
                           "description",
+                          "color",
                           "position",
                           "created_by",
                           "created_by_label",
@@ -3987,6 +4282,24 @@
                       "description": {
                         "type": "string"
                       },
+                      "color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "slate",
+                              "lavender",
+                              "sky",
+                              "sage",
+                              "amber",
+                              "rose"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "position": {
                         "type": "integer"
                       },
@@ -4022,6 +4335,7 @@
                       "title",
                       "status",
                       "description",
+                      "color",
                       "position",
                       "created_by",
                       "created_by_label",
@@ -4203,6 +4517,24 @@
                     "description": {
                       "type": "string"
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "position": {
                       "type": "integer"
                     },
@@ -4238,6 +4570,7 @@
                     "title",
                     "status",
                     "description",
+                    "color",
                     "position",
                     "created_by",
                     "created_by_label",
@@ -4389,6 +4722,24 @@
                       "done"
                     ]
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "position": {
                     "type": "integer",
                     "minimum": 0,
@@ -4427,6 +4778,24 @@
                       "done"
                     ]
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "position": {
                     "type": "integer",
                     "minimum": 0,
@@ -4463,6 +4832,24 @@
                       "todo",
                       "doing",
                       "done"
+                    ]
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "position": {
@@ -4516,6 +4903,24 @@
                     "description": {
                       "type": "string"
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "position": {
                       "type": "integer"
                     },
@@ -4551,6 +4956,7 @@
                     "title",
                     "status",
                     "description",
+                    "color",
                     "position",
                     "created_by",
                     "created_by_label",
@@ -5007,6 +5413,24 @@
                     "description": {
                       "type": "string"
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "position": {
                       "type": "integer"
                     },
@@ -5042,6 +5466,7 @@
                     "title",
                     "status",
                     "description",
+                    "color",
                     "position",
                     "created_by",
                     "created_by_label",
@@ -5222,6 +5647,24 @@
                     "description": {
                       "type": "string"
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "position": {
                       "type": "integer"
                     },
@@ -5257,6 +5700,7 @@
                     "title",
                     "status",
                     "description",
+                    "color",
                     "position",
                     "created_by",
                     "created_by_label",
@@ -5450,6 +5894,24 @@
                           "body_preview": {
                             "type": "string"
                           },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "slate",
+                                  "lavender",
+                                  "sky",
+                                  "sage",
+                                  "amber",
+                                  "rose"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "pinned_at": {
                             "type": [
                               "string",
@@ -5487,6 +5949,7 @@
                           "project_id",
                           "title",
                           "body_preview",
+                          "color",
                           "pinned_at",
                           "created_by",
                           "created_by_label",
@@ -5653,6 +6116,24 @@
                           "body_preview": {
                             "type": "string"
                           },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "slate",
+                                  "lavender",
+                                  "sky",
+                                  "sage",
+                                  "amber",
+                                  "rose"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "pinned_at": {
                             "type": [
                               "string",
@@ -5690,6 +6171,7 @@
                           "project_id",
                           "title",
                           "body_preview",
+                          "color",
                           "pinned_at",
                           "created_by",
                           "created_by_label",
@@ -5842,6 +6324,24 @@
                     "type": "string",
                     "maxLength": 200000
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pinned": {
                     "type": "boolean"
                   }
@@ -5865,6 +6365,24 @@
                     "type": "string",
                     "maxLength": 200000
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pinned": {
                     "type": "boolean"
                   }
@@ -5887,6 +6405,24 @@
                   "body_markdown": {
                     "type": "string",
                     "maxLength": 200000
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -5921,6 +6457,24 @@
                     },
                     "body_markdown": {
                       "type": "string"
+                    },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "pinned_at": {
                       "type": [
@@ -5959,6 +6513,7 @@
                     "project_id",
                     "title",
                     "body_markdown",
+                    "color",
                     "pinned_at",
                     "created_by",
                     "created_by_label",
@@ -6124,6 +6679,24 @@
                     "body_markdown": {
                       "type": "string"
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "pinned_at": {
                       "type": [
                         "string",
@@ -6161,6 +6734,7 @@
                     "project_id",
                     "title",
                     "body_markdown",
+                    "color",
                     "pinned_at",
                     "created_by",
                     "created_by_label",
@@ -6304,6 +6878,24 @@
                     "type": "string",
                     "maxLength": 200000
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pinned": {
                     "type": "boolean"
                   }
@@ -6332,6 +6924,24 @@
                     "type": "string",
                     "maxLength": 200000
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pinned": {
                     "type": "boolean"
                   }
@@ -6359,6 +6969,24 @@
                   "body_markdown": {
                     "type": "string",
                     "maxLength": 200000
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -6393,6 +7021,24 @@
                     },
                     "body_markdown": {
                       "type": "string"
+                    },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "pinned_at": {
                       "type": [
@@ -6431,6 +7077,7 @@
                     "project_id",
                     "title",
                     "body_markdown",
+                    "color",
                     "pinned_at",
                     "created_by",
                     "created_by_label",
@@ -6833,6 +7480,24 @@
                     "body_markdown": {
                       "type": "string"
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "pinned_at": {
                       "type": [
                         "string",
@@ -6870,6 +7535,7 @@
                     "project_id",
                     "title",
                     "body_markdown",
+                    "color",
                     "pinned_at",
                     "created_by",
                     "created_by_label",
@@ -7485,6 +8151,24 @@
                     "body_markdown": {
                       "type": "string"
                     },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "lavender",
+                            "sky",
+                            "sage",
+                            "amber",
+                            "rose"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "pinned_at": {
                       "type": [
                         "string",
@@ -7522,6 +8206,7 @@
                     "project_id",
                     "title",
                     "body_markdown",
+                    "color",
                     "pinned_at",
                     "created_by",
                     "created_by_label",
@@ -7926,6 +8611,24 @@
                           "body_preview": {
                             "type": "string"
                           },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "slate",
+                                  "lavender",
+                                  "sky",
+                                  "sage",
+                                  "amber",
+                                  "rose"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "pinned_at": {
                             "type": [
                               "string",
@@ -7963,6 +8666,7 @@
                           "project_id",
                           "title",
                           "body_preview",
+                          "color",
                           "pinned_at",
                           "created_by",
                           "created_by_label",
@@ -8115,6 +8819,24 @@
                     "type": "string",
                     "maxLength": 200000
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pinned": {
                     "type": "boolean"
                   }
@@ -8138,6 +8860,24 @@
                     "type": "string",
                     "maxLength": 200000
                   },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pinned": {
                     "type": "boolean"
                   }
@@ -8160,6 +8900,24 @@
                   "body_markdown": {
                     "type": "string",
                     "maxLength": 200000
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "slate",
+                          "lavender",
+                          "sky",
+                          "sage",
+                          "amber",
+                          "rose"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "pinned": {
                     "type": "boolean"
@@ -8198,6 +8956,24 @@
                         "body_markdown": {
                           "type": "string"
                         },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "slate",
+                                "lavender",
+                                "sky",
+                                "sage",
+                                "amber",
+                                "rose"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "pinned_at": {
                           "type": [
                             "string",
@@ -8235,6 +9011,7 @@
                         "project_id",
                         "title",
                         "body_markdown",
+                        "color",
                         "pinned_at",
                         "created_by",
                         "created_by_label",
@@ -8504,6 +9281,24 @@
                           "description": {
                             "type": "string"
                           },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "slate",
+                                  "lavender",
+                                  "sky",
+                                  "sage",
+                                  "amber",
+                                  "rose"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "position": {
                             "type": "integer"
                           },
@@ -8539,6 +9334,7 @@
                           "title",
                           "status",
                           "description",
+                          "color",
                           "position",
                           "created_by",
                           "created_by_label",

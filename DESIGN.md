@@ -86,14 +86,18 @@ OKLCH is the source of truth (section 2.4). Hex values are converted for Flutter
 
 **Status and agent**
 
-| Token            | Light     | Dark      |
-| ---------------- | --------- | --------- |
-| `--success`      | `#0b7643` | `#6cd092` |
-| `--success-soft` | `#cff2da` | `#0f3620` |
-| `--warning`      | `#8c5d2b` | `#f0ba59` |
-| `--warning-soft` | `#fee9be` | `#442e09` |
-| `--agent`        | `#207070` | `#65d2d2` |
-| `--agent-soft`   | `#caf1f0` | `#023536` |
+| Token                    | Light     | Dark      |
+| ------------------------ | --------- | --------- |
+| `--success`              | `#0b7643` | `#6cd092` |
+| `--success-soft`         | `#cff2da` | `#0f3620` |
+| `--warning`              | `#8c5d2b` | `#f0ba59` |
+| `--warning-soft`         | `#fee9be` | `#442e09` |
+| `--rose-soft`            | `#f6d5da` | `#432229` |
+| `--rose-soft-foreground` | `#5b1f2a` | `#f9d5db` |
+| `--agent`                | `#207070` | `#65d2d2` |
+| `--agent-soft`           | `#caf1f0` | `#023536` |
+
+User-selectable card colors are limited to the curated presets `slate` (`--tile-1`), `lavender` (`--tile-2`), `sky` (`--tile-3`), `sage` (`--success-soft`), `amber` (`--warning-soft`), and `rose` (`--rose-soft`), plus `null` for Default neutral card surface. `agent` teal (`--agent-soft`) is never user-selectable. Tinted cards render flat with no shadow and use their paired foreground token for text contrast >= 4.5:1.
 
 ### 2.4 CSS for shadcn (Tailwind v4)
 
@@ -154,6 +158,8 @@ Replace the color variables in the generated stylesheet with the block below and
 	--warning-foreground: oklch(0.99 0 0);
 	--warning-soft: oklch(0.94 0.06 85);
 	--warning-soft-foreground: oklch(0.36 0.08 65);
+	--rose-soft: oklch(0.89 0.04 12);
+	--rose-soft-foreground: oklch(0.31 0.08 14);
 	--agent: oklch(0.5 0.075 195);
 	--agent-foreground: oklch(0.99 0 0);
 	--agent-soft: oklch(0.93 0.04 195);
@@ -211,6 +217,8 @@ Replace the color variables in the generated stylesheet with the block below and
 	--warning-foreground: oklch(0.22 0.04 80);
 	--warning-soft: oklch(0.32 0.06 75);
 	--warning-soft-foreground: oklch(0.92 0.07 85);
+	--rose-soft: oklch(0.28 0.05 10);
+	--rose-soft-foreground: oklch(0.9 0.05 12);
 	--agent: oklch(0.8 0.1 195);
 	--agent-foreground: oklch(0.2 0.03 195);
 	--agent-soft: oklch(0.3 0.05 195);
@@ -253,6 +261,8 @@ Replace the color variables in the generated stylesheet with the block below and
 	--color-warning-foreground: var(--warning-foreground);
 	--color-warning-soft: var(--warning-soft);
 	--color-warning-soft-foreground: var(--warning-soft-foreground);
+	--color-rose-soft: var(--rose-soft);
+	--color-rose-soft-foreground: var(--rose-soft-foreground);
 	--color-agent: var(--agent);
 	--color-agent-foreground: var(--agent-foreground);
 	--color-agent-soft: var(--agent-soft);

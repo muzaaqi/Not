@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../../db/client'
 import { tasks } from '../../../db/schema'
 import type { ActorContext } from '../../../middleware/auth'
+import { CardColorSchema } from '../../../utils/card-color'
 import { ConflictError, MAX_PG_INT, UnprocessableError } from '../../../utils/errors'
 import { LinksService } from '../../links/service'
 import { assertProjectMember } from '../../projects/access'
@@ -70,6 +71,7 @@ export const taskMutations = {
 					title: body.title,
 					status,
 					description: body.description ?? '',
+					color: body.color ?? null,
 					position,
 					createdBy: actor.kind,
 					createdByUserId: actor.userId,
@@ -111,6 +113,7 @@ export const taskMutations = {
 			if (body.title !== undefined) patch.title = body.title
 			if (body.description !== undefined) patch.description = body.description
 			if (body.status !== undefined) patch.status = body.status
+			if (body.color !== undefined) patch.color = body.color
 			if (body.position !== undefined) patch.position = body.position
 
 			const [updated] = await transaction
@@ -315,6 +318,7 @@ export const taskMutations = {
 					title: current.title,
 					status: current.status,
 					description: current.description,
+					color: current.color,
 					position: nextPosition,
 					createdBy: actor.kind,
 					createdByUserId: actor.userId,
@@ -343,6 +347,7 @@ export const taskMutations = {
 							title: subtask.title,
 							status: subtask.status,
 							description: subtask.description,
+							color: subtask.color,
 							position: (index + 1) * POSITION_STEP,
 							createdBy: actor.kind,
 							createdByUserId: actor.userId,
@@ -482,6 +487,12 @@ export const taskMutations = {
 		if (typeof snapshot.description === 'string') patch.description = snapshot.description
 		if (snapshot.status === 'todo' || snapshot.status === 'doing' || snapshot.status === 'done') {
 			patch.status = snapshot.status
+		}
+		if ('color' in snapshot) {
+			const parsedColor = CardColorSchema.nullable().safeParse(snapshot.color)
+			if (parsedColor.success) {
+				patch.color = parsedColor.data
+			}
 		}
 		if (
 			typeof snapshot.position === 'number' &&

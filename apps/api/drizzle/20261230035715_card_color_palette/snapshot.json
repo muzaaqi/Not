@@ -1,0 +1,151 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e3eeccc6-2d33-465e-a67d-92900e326c72",
+  "prevIds": [
+    "77ead450-2352-4a23-8d33-19121b26d1ec"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "card_color"
+      ],
+      "writes": [
+        "s|enum|public.card_color",
+        "n|enum|public.card_color",
+        "e|enum|public.card_color",
+        "n|type|public.card_color"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notes",
+        "color"
+      ],
+      "writes": [
+        "s|col|public.notes.color",
+        "n|col|public.notes.color",
+        "e|col|public.notes.color"
+      ],
+      "reads": [
+        "n|tbl|public.notes",
+        "n|sch|public",
+        "n|enum|public.card_color"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "projects",
+        "color"
+      ],
+      "writes": [
+        "s|col|public.projects.color",
+        "n|col|public.projects.color",
+        "e|col|public.projects.color"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|enum|public.card_color"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tasks",
+        "color"
+      ],
+      "writes": [
+        "s|col|public.tasks.color",
+        "n|col|public.tasks.color",
+        "e|col|public.tasks.color"
+      ],
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|enum|public.card_color"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "card_color",
+        "values": [
+          "slate",
+          "lavender",
+          "sky",
+          "sage",
+          "amber",
+          "rose"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notes",
+        "name": "color",
+        "type": "card_color",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "color",
+        "type": "card_color",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tasks",
+        "name": "color",
+        "type": "card_color",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

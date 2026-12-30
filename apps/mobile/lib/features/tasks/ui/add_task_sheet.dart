@@ -56,6 +56,7 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
 
   late TaskStatus _status;
   late String _targetProjectId;
+  NotCardColor? _selectedColor;
   List<String> _subtasks = <String>[];
   List<String> _pendingBulletSubtasks = const <String>[];
   String? _matchedShortcutToken;
@@ -171,6 +172,7 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
         title: trimmedTitle,
         description: _descriptionController.text.trim(),
         status: _status,
+        color: _selectedColor,
       );
       for (final subtaskTitle in _subtasks) {
         await controller.createTask(
@@ -188,6 +190,7 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
           _titleController.clear();
           _descriptionController.clear();
           _subtaskController.clear();
+          _selectedColor = null;
           _subtasks = <String>[];
           _pendingBulletSubtasks = const <String>[];
           _matchedShortcutToken = null;
@@ -324,6 +327,12 @@ class _AddTaskSheetBodyState extends ConsumerState<_AddTaskSheetBody> {
           hintText: AppStrings.descriptionHint,
           maxLines: 3,
           onChanged: (_) => _syncDraft(),
+        ),
+        const SizedBox(height: NotSpacing.lg),
+        NotColorSwatchPicker(
+          selectedColor: _selectedColor,
+          enabled: !_isSubmitting,
+          onSelected: (color) => setState(() => _selectedColor = color),
         ),
         const SizedBox(height: NotSpacing.xl),
         Row(

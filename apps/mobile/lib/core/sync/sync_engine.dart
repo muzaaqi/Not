@@ -256,6 +256,7 @@ class SyncEngine {
             id: item.id,
             name: item.name,
             icon: item.icon,
+            color: item.color?.toJson(),
             isInbox: item.isInbox,
             pinnedAt: item.pinnedAt,
             archivedAt: item.archivedAt,
@@ -297,6 +298,7 @@ class SyncEngine {
               title: item.title,
               status: item.status.toJson(),
               description: item.description,
+              color: item.color?.toJson(),
               position: item.position,
               createdBy: item.createdBy.toJson(),
               createdByLabel: item.createdByLabel,
@@ -340,6 +342,7 @@ class SyncEngine {
             title: item.title,
             bodyPreview: item.bodyPreview,
             bodyMarkdown: cachedBody,
+            color: item.color?.toJson(),
             pinnedAt: item.pinnedAt,
             createdBy: item.createdBy.toJson(),
             createdByLabel: item.createdByLabel,
@@ -364,6 +367,17 @@ class SyncEngine {
     );
   }
 
+  ({T? value})? _parseNullableColor<T>(
+    Map<String, Object?> payload,
+    T Function(Object?) fromJson,
+  ) {
+    if (!payload.containsKey('color')) {
+      return null;
+    }
+    final raw = payload['color'];
+    return (value: raw == null ? null : fromJson(raw));
+  }
+
   Future<void> _dispatchOperation(
     OutboxOperation op,
     Map<String, Object?> payload,
@@ -376,6 +390,10 @@ class SyncEngine {
           body: PostProjectsRequest(
             name: payload['name'] as String,
             icon: hasIcon ? (value: payload['icon'] as String?) : null,
+            color: _parseNullableColor(
+              payload,
+              PostProjectsRequestColor.fromJson,
+            ),
           ),
         );
         if (generation != _sessionGeneration) {
@@ -402,6 +420,7 @@ class SyncEngine {
           id: remote.id,
           name: remote.name,
           icon: remote.icon,
+          color: remote.color?.toJson(),
           isInbox: remote.isInbox,
           pinnedAt: remote.pinnedAt,
           archivedAt: remote.archivedAt,
@@ -422,6 +441,10 @@ class SyncEngine {
             expectedVersion: version,
             name: payload['name'] as String?,
             icon: hasIcon ? (value: payload['icon'] as String?) : null,
+            color: _parseNullableColor(
+              payload,
+              PatchProjectsByProjectIdRequestColor.fromJson,
+            ),
             pinned: payload['pinned'] as bool?,
             archived: payload['archived'] as bool?,
           ),
@@ -441,6 +464,7 @@ class SyncEngine {
           id: remote.id,
           name: remote.name,
           icon: remote.icon,
+          color: remote.color?.toJson(),
           isInbox: remote.isInbox,
           pinnedAt: remote.pinnedAt,
           archivedAt: remote.archivedAt,
@@ -468,6 +492,10 @@ class SyncEngine {
             status: statusText != null
                 ? PostProjectsByProjectIdTasksRequestStatus.fromJson(statusText)
                 : null,
+            color: _parseNullableColor(
+              payload,
+              PostProjectsByProjectIdTasksRequestColor.fromJson,
+            ),
             parentId: payload.containsKey('parent_id')
                 ? (value: payload['parent_id'] as String?)
                 : null,
@@ -498,6 +526,7 @@ class SyncEngine {
           title: remote.title,
           status: remote.status.toJson(),
           description: remote.description,
+          color: remote.color?.toJson(),
           position: remote.position,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
@@ -519,6 +548,10 @@ class SyncEngine {
             status: statusText != null
                 ? PatchTasksByTaskIdRequestStatus.fromJson(statusText)
                 : null,
+            color: _parseNullableColor(
+              payload,
+              PatchTasksByTaskIdRequestColor.fromJson,
+            ),
             position: payload['position'] as int?,
           ),
         );
@@ -540,6 +573,7 @@ class SyncEngine {
           title: remote.title,
           status: remote.status.toJson(),
           description: remote.description,
+          color: remote.color?.toJson(),
           position: remote.position,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
@@ -581,6 +615,7 @@ class SyncEngine {
           title: remote.title,
           status: remote.status.toJson(),
           description: remote.description,
+          color: remote.color?.toJson(),
           position: remote.position,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
@@ -600,6 +635,7 @@ class SyncEngine {
           title: remote.title,
           status: remote.status.toJson(),
           description: remote.description,
+          color: remote.color?.toJson(),
           position: remote.position,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
@@ -648,6 +684,7 @@ class SyncEngine {
             title: item.title,
             status: item.status.toJson(),
             description: item.description,
+            color: item.color?.toJson(),
             position: item.position,
             createdBy: item.createdBy.toJson(),
             createdByLabel: item.createdByLabel,
@@ -709,6 +746,7 @@ class SyncEngine {
           title: note.title,
           bodyPreview: preview,
           bodyMarkdown: note.bodyMarkdown,
+          color: note.color?.toJson(),
           pinnedAt: note.pinnedAt,
           createdBy: note.createdBy.toJson(),
           createdByLabel: note.createdByLabel,
@@ -735,6 +773,10 @@ class SyncEngine {
           body: PostProjectsByProjectIdNotesRequest(
             title: payload['title'] as String,
             bodyMarkdown: payload['body_markdown'] as String?,
+            color: _parseNullableColor(
+              payload,
+              PostProjectsByProjectIdNotesRequestColor.fromJson,
+            ),
             pinned: payload['pinned'] as bool?,
           ),
         );
@@ -774,6 +816,9 @@ class SyncEngine {
           title: currentLocal?.title ?? remote.title,
           bodyPreview: currentLocal?.bodyPreview ?? preview,
           bodyMarkdown: currentLocal?.bodyMarkdown ?? remote.bodyMarkdown,
+          color: currentLocal != null
+              ? currentLocal.color
+              : remote.color?.toJson(),
           pinnedAt: currentLocal != null
               ? currentLocal.pinnedAt
               : remote.pinnedAt,
@@ -793,6 +838,10 @@ class SyncEngine {
             expectedVersion: version,
             title: payload['title'] as String?,
             bodyMarkdown: payload['body_markdown'] as String?,
+            color: _parseNullableColor(
+              payload,
+              PatchNotesByNoteIdRequestColor.fromJson,
+            ),
             pinned: payload['pinned'] as bool?,
           ),
         );
@@ -819,6 +868,9 @@ class SyncEngine {
           title: currentLocal?.title ?? remote.title,
           bodyPreview: currentLocal?.bodyPreview ?? preview,
           bodyMarkdown: currentLocal?.bodyMarkdown ?? remote.bodyMarkdown,
+          color: currentLocal != null
+              ? currentLocal.color
+              : remote.color?.toJson(),
           pinnedAt: currentLocal != null
               ? currentLocal.pinnedAt
               : remote.pinnedAt,
@@ -859,6 +911,7 @@ class SyncEngine {
           title: remote.title,
           bodyPreview: preview,
           bodyMarkdown: remote.bodyMarkdown,
+          color: remote.color?.toJson(),
           pinnedAt: remote.pinnedAt,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,

@@ -7,6 +7,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../../core/theme/not_card_color.dart';
 import 'task_model.dart';
 
 class TasksRepository {
@@ -59,6 +60,7 @@ class TasksRepository {
     required String title,
     String description = '',
     TaskStatus status = TaskStatus.todo,
+    NotCardColor? color,
     String? parentId,
     bool triggerSync = true,
   }) async {
@@ -96,6 +98,7 @@ class TasksRepository {
         'title': trimmed,
         'description': description,
         'status': status.name,
+        if (color != null) 'color': color.wireValue,
         'parent_id': ?parentId,
         'position': nextPosition,
       };
@@ -107,6 +110,7 @@ class TasksRepository {
         title: trimmed,
         status: status.name,
         description: description,
+        color: color?.wireValue,
         position: nextPosition,
         createdBy: 'human',
         version: 1,
@@ -133,6 +137,7 @@ class TasksRepository {
       title: trimmed,
       status: status,
       description: description,
+      color: color,
       position: nextPosition,
       createdBy: 'human',
       version: 1,
@@ -160,6 +165,8 @@ class TasksRepository {
     String? title,
     String? description,
     TaskStatus? status,
+    NotCardColor? color,
+    bool clearColor = false,
     int? position,
   }) async {
     final existing = await database.getTaskById(taskId);
@@ -177,10 +184,13 @@ class TasksRepository {
     }
 
     final now = DateTime.now().toUtc();
+    final hasColorUpdate = clearColor || color != null;
+    final nextColor = clearColor ? null : (color?.wireValue ?? existing.color);
     final payload = <String, Object?>{
       'title': ?trimmedTitle,
       'description': ?description,
       if (status != null) 'status': status.name,
+      if (hasColorUpdate) 'color': nextColor,
       'position': ?position,
     };
 
@@ -192,6 +202,7 @@ class TasksRepository {
         title: trimmedTitle ?? existing.title,
         status: status?.name ?? existing.status,
         description: description ?? existing.description,
+        color: nextColor,
         position: position ?? existing.position,
         createdBy: existing.createdBy,
         createdByLabel: existing.createdByLabel,
@@ -240,6 +251,7 @@ class TasksRepository {
           title: task.title,
           status: task.status.name,
           description: task.description,
+          color: task.color?.wireValue,
           position: nextPosition,
           createdBy: task.createdBy,
           createdByLabel: task.createdByLabel,
@@ -311,6 +323,7 @@ class TasksRepository {
           title: subtask.title,
           status: subtask.status,
           description: subtask.description,
+          color: subtask.color,
           position: subtask.position,
           createdBy: subtask.createdBy,
           createdByLabel: subtask.createdByLabel,
@@ -327,6 +340,7 @@ class TasksRepository {
         title: existing.title,
         status: status?.name ?? existing.status,
         description: existing.description,
+        color: existing.color,
         position: position ?? existing.position,
         createdBy: existing.createdBy,
         createdByLabel: existing.createdByLabel,
@@ -405,6 +419,7 @@ class TasksRepository {
       title: row.title,
       status: TaskStatus.fromWire(row.status),
       description: row.description,
+      color: NotCardColor.fromWire(row.color),
       position: row.position,
       createdBy: row.createdBy,
       createdByLabel: row.createdByLabel,

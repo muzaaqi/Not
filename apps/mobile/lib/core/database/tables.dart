@@ -8,6 +8,7 @@ class LocalProjects extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
   TextColumn get icon => text().nullable()();
+  TextColumn get color => text().nullable()();
   BoolColumn get isInbox => boolean().withDefault(const Constant(false))();
   DateTimeColumn get pinnedAt => dateTime().nullable()();
   DateTimeColumn get archivedAt => dateTime().nullable()();
@@ -30,6 +31,7 @@ class LocalTasks extends Table {
   TextColumn get title => text()();
   TextColumn get status => text()();
   TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get color => text().nullable()();
   IntColumn get position => integer().withDefault(const Constant(1024))();
   TextColumn get createdBy => text()();
   TextColumn get createdByLabel => text().nullable()();
@@ -49,6 +51,7 @@ class LocalNotes extends Table {
   TextColumn get title => text()();
   TextColumn get bodyPreview => text().withDefault(const Constant(''))();
   TextColumn get bodyMarkdown => text().nullable()();
+  TextColumn get color => text().nullable()();
   DateTimeColumn get pinnedAt => dateTime().nullable()();
   TextColumn get createdBy => text()();
   TextColumn get createdByLabel => text().nullable()();

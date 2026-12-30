@@ -263,6 +263,29 @@ class _TaskActionsSheetBody extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NotSpacing.sm,
+            vertical: NotSpacing.xs,
+          ),
+          child: NotColorSwatchPicker(
+            selectedColor: task.color,
+            onSelected: (color) async {
+              final controller = ref.read(tasksControllerProvider.notifier);
+              Navigator.of(context).pop();
+              try {
+                await controller.updateTask(
+                  taskId: task.id,
+                  color: color,
+                  clearColor: color == null && task.color != null,
+                );
+              } on Object catch (error) {
+                _showMessage(_mapError(error));
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: NotSpacing.xs),
         if (task.status != TaskStatus.todo)
           _ActionRow(
             icon: LucideIcons.arrowLeft,

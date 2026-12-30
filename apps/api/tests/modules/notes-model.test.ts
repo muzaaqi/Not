@@ -23,6 +23,12 @@ describe('notes schemas', () => {
 		expect(
 			CreateNoteBodySchema.safeParse({ title: 'Huge', body_markdown: 'a'.repeat(200_001) }).success,
 		).toBe(false)
+		expect(CreateNoteBodySchema.parse({ title: 'Ok', color: 'rose' })).toEqual({
+			title: 'Ok',
+			color: 'rose',
+		})
+		expect(CreateNoteBodySchema.safeParse({ title: 'Ok', color: 'teal' }).success).toBe(false)
+		expect(CreateNoteBodySchema.safeParse({ title: 'Ok', color: '#ff0000' }).success).toBe(false)
 	})
 
 	it('validates UpdateNoteBodySchema bounds, rejects no-op patches, and preserves markdown', () => {
@@ -34,12 +40,18 @@ describe('notes schemas', () => {
 			body_markdown: rawMarkdown,
 			pinned: true,
 		})
+		expect(UpdateNoteBodySchema.parse({ expected_version: 2, color: null })).toEqual({
+			expected_version: 2,
+			color: null,
+		})
 		expect(UpdateNoteBodySchema.safeParse({ expected_version: 1 }).success).toBe(false)
 		expect(UpdateNoteBodySchema.safeParse({ expected_version: 0, title: 'X' }).success).toBe(false)
 		expect(UpdateNoteBodySchema.safeParse({ expected_version: 2_147_483_647, title: 'X' }).success).toBe(
 			false,
 		)
 		expect(UpdateNoteBodySchema.safeParse({ expected_version: 1, title: '   ' }).success).toBe(false)
+		expect(UpdateNoteBodySchema.safeParse({ expected_version: 1, color: 'teal' }).success).toBe(false)
+		expect(UpdateNoteBodySchema.safeParse({ expected_version: 1, color: '' }).success).toBe(false)
 	})
 
 	it('validates MoveNoteBodySchema, DeleteNoteQuerySchema, and ListGlobalNotesQuerySchema', () => {
@@ -73,6 +85,7 @@ describe('notes schemas', () => {
 				project_id: PROJECT_ID,
 				title: 'Title',
 				body_preview: 'short',
+				color: null,
 				pinned_at: null,
 				created_by: 'human',
 				created_by_label: null,

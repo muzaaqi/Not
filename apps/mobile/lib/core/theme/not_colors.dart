@@ -17,6 +17,8 @@ class NotColors extends ThemeExtension<NotColors> {
     required this.warningForeground,
     required this.warningSoft,
     required this.warningSoftForeground,
+    required this.roseSoft,
+    required this.roseSoftForeground,
     required this.agent,
     required this.agentForeground,
     required this.agentSoft,
@@ -37,6 +39,8 @@ class NotColors extends ThemeExtension<NotColors> {
   final Color warningForeground;
   final Color warningSoft;
   final Color warningSoftForeground;
+  final Color roseSoft;
+  final Color roseSoftForeground;
   final Color agent;
   final Color agentForeground;
   final Color agentSoft;
@@ -57,6 +61,8 @@ class NotColors extends ThemeExtension<NotColors> {
     warningForeground: Color(0xFFFCFCFC),
     warningSoft: Color(0xFFFEE9BE),
     warningSoftForeground: Color(0xFF5D3A14),
+    roseSoft: Color(0xFFF6D5DA),
+    roseSoftForeground: Color(0xFF5B1F2A),
     agent: Color(0xFF207070),
     agentForeground: Color(0xFFFCFCFC),
     agentSoft: Color(0xFFCAF1F0),
@@ -78,6 +84,8 @@ class NotColors extends ThemeExtension<NotColors> {
     warningForeground: Color(0xFF241806),
     warningSoft: Color(0xFF442E09),
     warningSoftForeground: Color(0xFFFBE0A6),
+    roseSoft: Color(0xFF432229),
+    roseSoftForeground: Color(0xFFF9D5DB),
     agent: Color(0xFF65D2D2),
     agentForeground: Color(0xFF071A1A),
     agentSoft: Color(0xFF023536),
@@ -170,6 +178,8 @@ class NotColors extends ThemeExtension<NotColors> {
     Color? warningForeground,
     Color? warningSoft,
     Color? warningSoftForeground,
+    Color? roseSoft,
+    Color? roseSoftForeground,
     Color? agent,
     Color? agentForeground,
     Color? agentSoft,
@@ -193,6 +203,8 @@ class NotColors extends ThemeExtension<NotColors> {
       warningSoft: warningSoft ?? this.warningSoft,
       warningSoftForeground:
           warningSoftForeground ?? this.warningSoftForeground,
+      roseSoft: roseSoft ?? this.roseSoft,
+      roseSoftForeground: roseSoftForeground ?? this.roseSoftForeground,
       agent: agent ?? this.agent,
       agentForeground: agentForeground ?? this.agentForeground,
       agentSoft: agentSoft ?? this.agentSoft,
@@ -238,6 +250,12 @@ class NotColors extends ThemeExtension<NotColors> {
       warningSoftForeground: Color.lerp(
         warningSoftForeground,
         other.warningSoftForeground,
+        t,
+      )!,
+      roseSoft: Color.lerp(roseSoft, other.roseSoft, t)!,
+      roseSoftForeground: Color.lerp(
+        roseSoftForeground,
+        other.roseSoftForeground,
         t,
       )!,
       agent: Color.lerp(agent, other.agent, t)!,

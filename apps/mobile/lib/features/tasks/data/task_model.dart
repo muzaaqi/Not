@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../core/theme/not_card_color.dart';
+
 part 'task_model.freezed.dart';
 
 enum TaskStatus {
@@ -42,6 +44,7 @@ sealed class Task with _$Task {
     required String title,
     required TaskStatus status,
     required String description,
+    NotCardColor? color,
     required int position,
     required String createdBy,
     String? createdByLabel,

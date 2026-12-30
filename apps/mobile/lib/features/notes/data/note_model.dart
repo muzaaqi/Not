@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../core/theme/not_card_color.dart';
+
 part 'note_model.freezed.dart';
 
 @freezed
@@ -9,6 +11,7 @@ sealed class NoteSummary with _$NoteSummary {
     required String projectId,
     required String title,
     required String bodyPreview,
+    NotCardColor? color,
     DateTime? pinnedAt,
     required String createdBy,
     String? createdByLabel,
@@ -27,6 +30,7 @@ sealed class NoteDetail with _$NoteDetail {
     required String projectId,
     required String title,
     required String bodyMarkdown,
+    NotCardColor? color,
     DateTime? pinnedAt,
     required String createdBy,
     String? createdByLabel,

@@ -146,9 +146,16 @@ class NoteCard extends StatelessWidget {
         hasDiagram ||
         linkedTasksCount > 0 ||
         note.createdBy == 'agent';
+    final tint = resolveCardColors(context, note.color);
+    final isTinted = tint.background != null;
+    final titleColor = tint.foreground ?? scheme.onSurface;
+    final previewColor = tint.mutedForeground ?? scheme.onSurfaceVariant;
 
     final card = NotCard(
       size: NotCardSize.sm,
+      color: tint.background,
+      showShadow: !isTinted,
+      borderColor: isTinted ? Colors.transparent : null,
       onTap: onTap,
       onLongPress: onLongPress,
       child: Row(
@@ -165,7 +172,7 @@ class NoteCard extends StatelessWidget {
                   note.title.isEmpty ? AppStrings.untitledNote : note.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium,
+                  style: textTheme.titleMedium?.copyWith(color: titleColor),
                 ),
                 if (hasPreview) ...[
                   const SizedBox(height: NotSpacing.xxs),
@@ -173,9 +180,7 @@ class NoteCard extends StatelessWidget {
                     preview,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: textTheme.bodySmall?.copyWith(color: previewColor),
                   ),
                 ],
                 if (hasBadges) ...[

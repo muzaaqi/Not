@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CardColorSchema, NullableCardColorInputSchema } from '../../utils/card-color'
 import { DeletedRecordSchema, ExpectedVersionQuerySchema, MAX_EXPECTED_VERSION } from '../../utils/errors'
 import { PaginationQuerySchema, paginatedResponseSchema } from '../../utils/pagination'
 
@@ -11,6 +12,7 @@ export const ProjectSchema = z.object({
 	id: z.uuid(),
 	name: z.string(),
 	icon: z.string().nullable(),
+	color: CardColorSchema.nullable(),
 	is_inbox: z.boolean(),
 	pinned_at: z.iso.datetime().nullable(),
 	archived_at: z.iso.datetime().nullable(),
@@ -35,6 +37,7 @@ export const ListProjectsQuerySchema = z.object({
 export const CreateProjectBodySchema = z.object({
 	name: ProjectNameSchema,
 	icon: ProjectIconSchema,
+	color: NullableCardColorInputSchema,
 })
 
 export const UpdateProjectBodySchema = z
@@ -42,6 +45,7 @@ export const UpdateProjectBodySchema = z
 		expected_version: z.number().int().min(1).max(MAX_EXPECTED_VERSION),
 		name: ProjectNameSchema.optional(),
 		icon: ProjectIconSchema,
+		color: NullableCardColorInputSchema,
 		pinned: z.boolean().optional(),
 		archived: z.boolean().optional(),
 	})
@@ -49,6 +53,7 @@ export const UpdateProjectBodySchema = z
 		(payload) =>
 			payload.name !== undefined ||
 			payload.icon !== undefined ||
+			payload.color !== undefined ||
 			payload.pinned !== undefined ||
 			payload.archived !== undefined,
 		{ message: 'At least one field must be provided for update' },

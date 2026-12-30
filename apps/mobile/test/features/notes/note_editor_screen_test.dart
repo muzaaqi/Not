@@ -48,6 +48,8 @@ class _FakeNotesController extends NotesController {
     required String noteId,
     String? title,
     String? bodyMarkdown,
+    NotCardColor? color,
+    bool clearColor = false,
     bool? pinned,
   }) async {
     _log.updates.add((

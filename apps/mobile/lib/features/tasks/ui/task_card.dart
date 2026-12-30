@@ -58,10 +58,18 @@ class TaskCard extends StatelessWidget {
     final hasDescription = description.isNotEmpty;
     final hasBadges =
         totalSubtasks > 0 || linkedNotesCount > 0 || task.createdBy == 'agent';
+    final tint = resolveCardColors(context, task.color);
+    final isTinted = tint.background != null;
+    final titleColor = tint.foreground ?? scheme.onSurface;
+    final descriptionColor = tint.mutedForeground ?? scheme.onSurfaceVariant;
 
     final card = NotCard(
       size: NotCardSize.sm,
-      borderColor: isSelected ? scheme.primary : null,
+      color: tint.background,
+      showShadow: !isTinted,
+      borderColor: isSelected
+          ? scheme.primary
+          : (isTinted ? Colors.transparent : null),
       onTap: onTap,
       onLongPress: onLongPress,
       child: Row(
@@ -73,7 +81,9 @@ class TaskCard extends StatelessWidget {
             Icon(
               isSelected ? LucideIcons.circleCheck : LucideIcons.circle,
               size: NotIconSize.lg,
-              color: isSelected ? scheme.primary : scheme.onSurfaceVariant,
+              color: isSelected
+                  ? scheme.primary
+                  : (tint.mutedForeground ?? scheme.onSurfaceVariant),
             ),
             const SizedBox(width: NotSpacing.sm),
           ] else if (dragHandle != null) ...[
@@ -89,7 +99,7 @@ class TaskCard extends StatelessWidget {
                   task.title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium,
+                  style: textTheme.titleMedium?.copyWith(color: titleColor),
                 ),
                 if (hasDescription) ...[
                   const SizedBox(height: NotSpacing.xxs),
@@ -98,7 +108,7 @@ class TaskCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                      color: descriptionColor,
                     ),
                   ),
                 ],

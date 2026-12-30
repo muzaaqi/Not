@@ -117,6 +117,7 @@ void main() {
               id: 'proj_1',
               name: 'Local Name',
               icon: null,
+              color: null,
               isInbox: false,
               pinnedAt: null,
               archivedAt: null,
@@ -138,6 +139,7 @@ void main() {
           id: 'proj_1',
           name: 'Renamed',
           icon: null,
+          color: null,
           isInbox: false,
           pinnedAt: null,
           archivedAt: null,
@@ -226,6 +228,7 @@ void main() {
           title: 'Server edit',
           status: GetTasksByTaskIdResponse200Status.doing,
           description: '',
+          color: null,
           position: 1024,
           createdBy: GetTasksByTaskIdResponse200CreatedBy.human,
           createdByLabel: null,
@@ -244,6 +247,7 @@ void main() {
           id: 'proj_1',
           name: 'Fresh',
           icon: null,
+          color: null,
           isInbox: false,
           pinnedAt: null,
           archivedAt: null,
@@ -318,6 +322,7 @@ void main() {
               id: 'proj_pending',
               name: 'Stale Server Name',
               icon: null,
+              color: null,
               isInbox: false,
               pinnedAt: null,
               archivedAt: null,
@@ -344,6 +349,7 @@ void main() {
               id: 'proj_clean',
               name: 'From Server',
               icon: null,
+              color: null,
               isInbox: false,
               pinnedAt: null,
               archivedAt: null,
@@ -476,6 +482,7 @@ void main() {
           id: 'srv_proj',
           name: 'Offline Proj',
           icon: null,
+          color: null,
           isInbox: false,
           pinnedAt: null,
           archivedAt: null,
@@ -496,6 +503,7 @@ void main() {
           id: 'srv_proj',
           name: 'Renamed Proj',
           icon: null,
+          color: null,
           isInbox: false,
           pinnedAt: null,
           archivedAt: null,
@@ -519,6 +527,7 @@ void main() {
           title: 'Child task',
           status: PostProjectsByProjectIdTasksResponse201Status.todo,
           description: '',
+          color: null,
           position: 1024,
           createdBy: PostProjectsByProjectIdTasksResponse201CreatedBy.human,
           createdByLabel: null,
@@ -591,6 +600,7 @@ void main() {
               ? PatchTasksByTaskIdResponse200Status.doing
               : PatchTasksByTaskIdResponse200Status.done,
           description: '',
+          color: null,
           position: 1024,
           createdBy: PatchTasksByTaskIdResponse200CreatedBy.human,
           createdByLabel: null,
@@ -704,6 +714,7 @@ void main() {
             id: 'proj_user_a',
             name: 'User A Private',
             icon: null,
+            color: null,
             isInbox: false,
             pinnedAt: null,
             archivedAt: null,
@@ -721,5 +732,69 @@ void main() {
     await syncEngine.pullAll();
 
     expect(await database.getProjectById('proj_user_a'), isNull);
+  });
+
+  test('pushOutbox distinguishes explicit null color clear from omitted color on PATCH', () async {
+    final capturedBodies = <PatchProjectsByProjectIdRequest>[];
+    when(
+      () => apiClient.patchProjectsByProjectId(
+        projectId: 'proj_color',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((invocation) async {
+      final body =
+          invocation.namedArguments[#body] as PatchProjectsByProjectIdRequest;
+      capturedBodies.add(body);
+      return PatchProjectsByProjectIdResponse200(
+        id: 'proj_color',
+        name: 'Color Proj',
+        icon: null,
+        color: body.color?.value == null
+            ? null
+            : PatchProjectsByProjectIdResponse200Color.fromJson(
+                body.color!.value!.toJson(),
+              ),
+        isInbox: false,
+        pinnedAt: null,
+        archivedAt: null,
+        createdBy: PatchProjectsByProjectIdResponse200CreatedBy.human,
+        createdByLabel: null,
+        createdAt: now,
+        updatedAt: now,
+        version: body.expectedVersion + 1,
+      );
+    });
+
+    await database.enqueueOutbox(
+      entityType: 'projects',
+      entityId: 'proj_color',
+      operation: 'update',
+      expectedVersion: 1,
+      payloadJson: jsonEncode({'color': 'sky'}),
+      createdAt: now,
+    );
+    await database.enqueueOutbox(
+      entityType: 'projects',
+      entityId: 'proj_color',
+      operation: 'update',
+      expectedVersion: 2,
+      payloadJson: jsonEncode({'name': 'Renamed'}),
+      createdAt: now.add(const Duration(seconds: 1)),
+    );
+    await database.enqueueOutbox(
+      entityType: 'projects',
+      entityId: 'proj_color',
+      operation: 'update',
+      expectedVersion: 3,
+      payloadJson: jsonEncode({'color': null}),
+      createdAt: now.add(const Duration(seconds: 2)),
+    );
+
+    await syncEngine.pushOutbox();
+
+    expect(capturedBodies, hasLength(3));
+    expect(capturedBodies[0].toJson(), {'expected_version': 1, 'color': 'sky'});
+    expect(capturedBodies[1].toJson().containsKey('color'), isFalse);
+    expect(capturedBodies[2].toJson(), {'expected_version': 3, 'color': null});
   });
 }

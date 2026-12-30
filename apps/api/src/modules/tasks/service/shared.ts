@@ -29,6 +29,7 @@ export type TaskWireRow = Pick<
 	| 'title'
 	| 'status'
 	| 'description'
+	| 'color'
 	| 'position'
 	| 'createdBy'
 	| 'createdByLabel'
@@ -55,6 +56,7 @@ export const taskSelect = {
 	title: tasks.title,
 	status: tasks.status,
 	description: tasks.description,
+	color: tasks.color,
 	position: tasks.position,
 	createdBy: tasks.createdBy,
 	createdByLabel: tasks.createdByLabel,
@@ -77,6 +79,7 @@ export function toTask(row: TaskWireRow): Task {
 		title: row.title,
 		status: row.status,
 		description: row.description,
+		color: row.color,
 		position: row.position,
 		created_by: row.createdBy,
 		created_by_label: row.createdByLabel,

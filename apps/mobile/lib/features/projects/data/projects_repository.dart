@@ -7,6 +7,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../../core/theme/not_card_color.dart';
 import 'project_model.dart';
 import 'project_task_counts.dart';
 
@@ -34,6 +35,7 @@ class ProjectsRepository {
   Future<Project> createProject({
     required String name,
     String? icon,
+    NotCardColor? color,
     bool triggerSync = true,
   }) async {
     final trimmed = name.trim();
@@ -42,13 +44,18 @@ class ProjectsRepository {
     }
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
-    final payload = <String, Object?>{'name': trimmed, 'icon': ?icon};
+    final payload = <String, Object?>{
+      'name': trimmed,
+      'icon': ?icon,
+      if (color != null) 'color': color.wireValue,
+    };
 
     await database.transaction(() async {
       await database.upsertProject(
         id: id,
         name: trimmed,
         icon: icon,
+        color: color?.wireValue,
         isInbox: false,
         createdBy: 'human',
         version: 1,
@@ -72,6 +79,7 @@ class ProjectsRepository {
       id: id,
       name: trimmed,
       icon: icon,
+      color: color,
       isInbox: false,
       createdBy: 'human',
       version: 1,
@@ -85,6 +93,8 @@ class ProjectsRepository {
     required String projectId,
     String? name,
     ({String? value})? icon,
+    NotCardColor? color,
+    bool clearColor = false,
     bool? pinned,
     bool? archived,
   }) async {
@@ -106,6 +116,8 @@ class ProjectsRepository {
 
     final now = DateTime.now().toUtc();
     final nextIcon = icon != null ? icon.value : existing.icon;
+    final hasColorUpdate = clearColor || color != null;
+    final nextColor = clearColor ? null : (color?.wireValue ?? existing.color);
     final nextPinnedAt = pinned == null
         ? existing.pinnedAt
         : (pinned ? (existing.pinnedAt ?? now) : null);
@@ -116,6 +128,7 @@ class ProjectsRepository {
     final payload = <String, Object?>{
       'name': ?trimmedName,
       if (icon != null) 'icon': icon.value,
+      if (hasColorUpdate) 'color': nextColor,
       'pinned': ?pinned,
       'archived': ?archived,
     };
@@ -125,6 +138,7 @@ class ProjectsRepository {
         id: existing.id,
         name: trimmedName ?? existing.name,
         icon: nextIcon,
+        color: nextColor,
         isInbox: existing.isInbox,
         pinnedAt: nextPinnedAt,
         archivedAt: nextArchivedAt,
@@ -178,6 +192,7 @@ class ProjectsRepository {
       id: row.id,
       name: row.name,
       icon: row.icon,
+      color: NotCardColor.fromWire(row.color),
       isInbox: row.isInbox,
       pinnedAt: row.pinnedAt,
       archivedAt: row.archivedAt,

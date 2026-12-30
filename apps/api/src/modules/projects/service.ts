@@ -36,6 +36,7 @@ type ProjectWireRow = Pick<
 	| 'id'
 	| 'name'
 	| 'icon'
+	| 'color'
 	| 'isInbox'
 	| 'pinnedAt'
 	| 'archivedAt'
@@ -54,6 +55,7 @@ const projectSelect = {
 	id: projects.id,
 	name: projects.name,
 	icon: projects.icon,
+	color: projects.color,
 	isInbox: projects.isInbox,
 	pinnedAt: projects.pinnedAt,
 	archivedAt: projects.archivedAt,
@@ -115,6 +117,7 @@ export function toProject(row: ProjectWireRow): Project {
 		id: row.id,
 		name: row.name,
 		icon: row.icon,
+		color: row.color,
 		is_inbox: row.isInbox,
 		pinned_at: row.pinnedAt ? row.pinnedAt.toISOString() : null,
 		archived_at: row.archivedAt ? row.archivedAt.toISOString() : null,
@@ -204,6 +207,7 @@ export const ProjectsService = {
 				.values({
 					name: body.name,
 					icon: body.icon ?? null,
+					color: body.color ?? null,
 					createdBy: actor.kind,
 					createdByUserId: actor.userId,
 					createdByApiKeyId: actor.apiKeyId,
@@ -246,6 +250,7 @@ export const ProjectsService = {
 			}
 			if (body.name !== undefined) patch.name = body.name
 			if (body.icon !== undefined) patch.icon = body.icon
+			if (body.color !== undefined) patch.color = body.color
 			if (body.pinned !== undefined) patch.pinnedAt = body.pinned ? (existing.pinnedAt ?? now) : null
 			if (body.archived !== undefined) patch.archivedAt = body.archived ? (existing.archivedAt ?? now) : null
 

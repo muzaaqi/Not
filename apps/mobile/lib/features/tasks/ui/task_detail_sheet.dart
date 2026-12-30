@@ -580,6 +580,28 @@ class _TaskDetailSheetBodyState extends ConsumerState<_TaskDetailSheetBody> {
           maxLines: 3,
           onChanged: (_) => _scheduleAutoSave(),
         ),
+        if (!effectiveReadOnly) ...[
+          const SizedBox(height: NotSpacing.lg),
+          NotColorSwatchPicker(
+            selectedColor: currentTask.color,
+            onSelected: (color) {
+              unawaited(
+                ref
+                    .read(tasksControllerProvider.notifier)
+                    .updateTask(
+                      taskId: currentTask.id,
+                      color: color,
+                      clearColor: color == null && currentTask.color != null,
+                    )
+                    .catchError((Object error) {
+                      if (mounted) {
+                        setState(() => _saveError = _mapError(error));
+                      }
+                    }),
+              );
+            },
+          ),
+        ],
         if (_saveError != null) ...[
           const SizedBox(height: NotSpacing.xs),
           Text(

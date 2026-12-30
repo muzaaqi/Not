@@ -4,6 +4,7 @@ import { getTableConfig } from 'drizzle-orm/pg-core'
 import {
 	accounts,
 	apikeys,
+	cardColor,
 	noteRevisions,
 	notes,
 	projectMembers,
@@ -133,5 +134,18 @@ describe('schema invariants', () => {
 		expect(revColumnNames).toContain('created_by_label')
 		expect(revUnique?.config.unique).toBe(true)
 		expect(revCheckNames).toContain('note_revisions_number_positive')
+	})
+
+	it('defines card_color enum without teal and nullable color columns on projects, tasks, and notes', () => {
+		expect(cardColor.enumValues).toEqual(['slate', 'lavender', 'sky', 'sage', 'amber', 'rose'])
+		expect(cardColor.enumValues).not.toContain('teal')
+
+		for (const table of [projects, tasks, notes]) {
+			const columns = getColumns(table)
+			expect(columns.color).toBeDefined()
+			expect(columns.color.name).toBe('color')
+			expect(columns.color.notNull).toBe(false)
+			expect(columns.color.enumValues).toEqual(['slate', 'lavender', 'sky', 'sage', 'amber', 'rose'])
+		}
 	})
 })

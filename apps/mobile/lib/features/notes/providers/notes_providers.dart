@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/api/api_providers.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/sync/sync_providers.dart';
+import '../../../core/theme/not_card_color.dart';
 import '../data/note_model.dart';
 import '../data/notes_repository.dart';
 
@@ -78,6 +79,7 @@ class NotesController extends _$NotesController {
     required String projectId,
     required String title,
     String bodyMarkdown = '',
+    NotCardColor? color,
     bool pinned = false,
   }) {
     return ref
@@ -86,6 +88,7 @@ class NotesController extends _$NotesController {
           projectId: projectId,
           title: title,
           bodyMarkdown: bodyMarkdown,
+          color: color,
           pinned: pinned,
         );
   }
@@ -110,6 +113,8 @@ class NotesController extends _$NotesController {
     required String noteId,
     String? title,
     String? bodyMarkdown,
+    NotCardColor? color,
+    bool clearColor = false,
     bool? pinned,
   }) {
     return ref
@@ -118,6 +123,8 @@ class NotesController extends _$NotesController {
           noteId: noteId,
           title: title,
           bodyMarkdown: bodyMarkdown,
+          color: color,
+          clearColor: clearColor,
           pinned: pinned,
         );
   }

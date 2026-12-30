@@ -28,13 +28,18 @@ class _FakeProjectsController extends ProjectsController {
   FutureOr<void> build() {}
 
   @override
-  Future<Project> createProject({required String name, String? icon}) async {
+  Future<Project> createProject({
+    required String name,
+    String? icon,
+    NotCardColor? color,
+  }) async {
     _log.createdName = name;
     final now = DateTime.utc(2026, 12, 26, 7, 0);
     return Project(
       id: 'proj_new',
       name: name,
       icon: icon,
+      color: color,
       isInbox: false,
       createdBy: 'human',
       version: 1,
@@ -48,6 +53,8 @@ class _FakeProjectsController extends ProjectsController {
     required String projectId,
     String? name,
     ({String? value})? icon,
+    NotCardColor? color,
+    bool clearColor = false,
     bool? pinned,
     bool? archived,
   }) async {

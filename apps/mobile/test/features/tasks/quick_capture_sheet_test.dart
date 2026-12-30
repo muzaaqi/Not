@@ -34,6 +34,7 @@ class _FakeNotesController extends NotesController {
     required String projectId,
     required String title,
     String bodyMarkdown = '',
+    NotCardColor? color,
     bool pinned = false,
   }) async {
     _log.lastNoteProjectId = projectId;
@@ -66,6 +67,7 @@ class _FakeTasksController extends TasksController {
     required String title,
     String description = '',
     TaskStatus status = TaskStatus.todo,
+    NotCardColor? color,
     String? parentId,
   }) async {
     _log.lastProjectId = projectId;

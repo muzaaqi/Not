@@ -170,6 +170,7 @@ export function registerReadTools(
 							title: rawContextNote.title,
 							body_markdown: truncateUtf16Safe(rawContextNote.body_markdown, MAX_MCP_CONTEXT_NOTE_CHARS),
 							body_truncated: rawContextNote.body_markdown.length > MAX_MCP_CONTEXT_NOTE_CHARS,
+							color: rawContextNote.color,
 							pinned_at: rawContextNote.pinned_at,
 							updated_at: rawContextNote.updated_at,
 							version: rawContextNote.version,

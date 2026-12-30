@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, index, snakeCase, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import { baseColumns } from './base'
+import { baseColumns, cardColor } from './base'
 import { projects } from './projects'
 
 export const notes = snakeCase.table(
@@ -12,6 +12,7 @@ export const notes = snakeCase.table(
 			.references(() => projects.id),
 		title: text().notNull(),
 		bodyMarkdown: text().notNull().default(''),
+		color: cardColor(),
 		pinnedAt: timestamp({ withTimezone: true }),
 	},
 	(table) => [

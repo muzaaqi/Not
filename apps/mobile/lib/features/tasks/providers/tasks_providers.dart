@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/sync/sync_providers.dart';
+import '../../../core/theme/not_card_color.dart';
 import '../data/task_model.dart';
 import '../data/tasks_repository.dart';
 
@@ -56,6 +57,7 @@ class TasksController extends _$TasksController {
     required String title,
     String description = '',
     TaskStatus status = TaskStatus.todo,
+    NotCardColor? color,
     String? parentId,
   }) {
     return ref
@@ -65,6 +67,7 @@ class TasksController extends _$TasksController {
           title: title,
           description: description,
           status: status,
+          color: color,
           parentId: parentId,
         );
   }
@@ -94,6 +97,8 @@ class TasksController extends _$TasksController {
     String? title,
     String? description,
     TaskStatus? status,
+    NotCardColor? color,
+    bool clearColor = false,
     int? position,
   }) {
     return ref
@@ -103,6 +108,8 @@ class TasksController extends _$TasksController {
           title: title,
           description: description,
           status: status,
+          color: color,
+          clearColor: clearColor,
           position: position,
         );
   }

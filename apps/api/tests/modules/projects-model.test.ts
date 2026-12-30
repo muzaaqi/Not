@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	CreateProjectBodySchema,
 	DeleteProjectQuerySchema,
 	ListProjectsQuerySchema,
 	UpdateProjectBodySchema,
@@ -23,6 +24,14 @@ describe('projects schemas', () => {
 			expected_version: 4,
 			archived: false,
 		})
+		expect(UpdateProjectBodySchema.parse({ expected_version: 5, color: 'lavender' })).toEqual({
+			expected_version: 5,
+			color: 'lavender',
+		})
+		expect(UpdateProjectBodySchema.parse({ expected_version: 6, color: null })).toEqual({
+			expected_version: 6,
+			color: null,
+		})
 	})
 
 	it('rejects missing or invalid expected_version, no-op patches, and whitespace fields', () => {
@@ -34,6 +43,11 @@ describe('projects schemas', () => {
 		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1 }).success).toBe(false)
 		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1, name: '   ' }).success).toBe(false)
 		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1, icon: '   ' }).success).toBe(false)
+		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1, color: 'teal' }).success).toBe(false)
+		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1, color: '#ff0000' }).success).toBe(false)
+		expect(UpdateProjectBodySchema.safeParse({ expected_version: 1, color: '' }).success).toBe(false)
+		expect(CreateProjectBodySchema.safeParse({ name: 'Ok', color: 'teal' }).success).toBe(false)
+		expect(CreateProjectBodySchema.safeParse({ name: 'Ok', color: '#ff0000' }).success).toBe(false)
 	})
 
 	it('coerces DeleteProjectQuerySchema expected_version to a positive integer', () => {

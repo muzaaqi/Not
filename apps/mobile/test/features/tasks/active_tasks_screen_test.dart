@@ -29,6 +29,8 @@ class _FakeTasksController extends TasksController {
     String? title,
     String? description,
     TaskStatus? status,
+    NotCardColor? color,
+    bool clearColor = false,
     int? position,
   }) async {
     _log.updates.add((taskId: taskId, status: status));

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, snakeCase, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { users } from './auth'
-import { baseColumns, memberRole } from './base'
+import { baseColumns, cardColor, memberRole } from './base'
 
 export const projects = snakeCase.table(
 	'projects',
@@ -9,6 +9,7 @@ export const projects = snakeCase.table(
 		...baseColumns,
 		name: text().notNull(),
 		icon: text(),
+		color: cardColor(),
 		isInbox: boolean().notNull().default(false),
 		pinnedAt: timestamp({ withTimezone: true }),
 		archivedAt: timestamp({ withTimezone: true }),

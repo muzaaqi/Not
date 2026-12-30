@@ -3,6 +3,7 @@ export 'not_bottom_sheet.dart';
 export 'not_brand_mark.dart';
 export 'not_button.dart';
 export 'not_card.dart';
+export 'not_color_swatch_picker.dart';
 export 'not_empty_state.dart';
 export 'not_filter_bar.dart';
 export 'not_floating_nav.dart';

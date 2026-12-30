@@ -3,6 +3,7 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import type { Db, DbProvider } from '../src/db/client'
 import { projectMembers, projects, taskNoteLinks, tasks } from '../src/db/schema'
 import type { ActorContext } from '../src/middleware/auth'
+import type { CardColor } from '../src/utils/card-color'
 
 const pgDialect = new PgDialect()
 
@@ -17,6 +18,7 @@ export type FakeProjectRow = {
 	id: string
 	name: string
 	icon: string | null
+	color: CardColor | null
 	isInbox: boolean
 	pinnedAt: Date | null
 	archivedAt: Date | null
@@ -34,6 +36,7 @@ export const baseRow: FakeProjectRow = {
 	id: '3f2b8c1e-0b5a-4f0e-9d49-6f1c1f0a0001',
 	name: 'Basis Data',
 	icon: null,
+	color: null,
 	isInbox: false,
 	pinnedAt: null,
 	archivedAt: null,
@@ -173,6 +176,7 @@ export function fakeProvider(
 					...baseRow,
 					name: String(value.name),
 					icon: (value.icon as string | null | undefined) ?? null,
+					color: (value.color as CardColor | null | undefined) ?? null,
 					createdBy: (value.createdBy as 'human' | 'agent' | undefined) ?? 'human',
 					createdByUserId: String(value.createdByUserId ?? 'user-1'),
 					createdByApiKeyId: (value.createdByApiKeyId as string | null | undefined) ?? null,
@@ -212,6 +216,7 @@ export function fakeProvider(
 								}
 								if ('name' in values && typeof values.name === 'string') row.name = values.name
 								if ('icon' in values) row.icon = (values.icon as string | null) ?? null
+								if ('color' in values) row.color = (values.color as CardColor | null) ?? null
 								if ('pinnedAt' in values) row.pinnedAt = (values.pinnedAt as Date | null) ?? null
 								if ('archivedAt' in values) row.archivedAt = (values.archivedAt as Date | null) ?? null
 								if ('deletedAt' in values) row.deletedAt = (values.deletedAt as Date | null) ?? null
@@ -273,6 +278,7 @@ export type FakeTaskRow = {
 	title: string
 	status: 'todo' | 'doing' | 'done'
 	description: string
+	color: CardColor | null
 	position: number
 	createdBy: 'human' | 'agent'
 	createdByUserId: string
@@ -306,6 +312,7 @@ export const baseTaskRow: FakeTaskRow = {
 	title: 'Read chapter 3',
 	status: 'todo',
 	description: 'Focus on normalization',
+	color: null,
 	position: 1024,
 	createdBy: 'human',
 	createdByUserId: 'user-1',
@@ -565,6 +572,7 @@ export function createTasksFakeProvider(options: {
 							title: String(item.title),
 							status: (item.status as FakeTaskRow['status'] | undefined) ?? 'todo',
 							description: (item.description as string | undefined) ?? '',
+							color: (item.color as CardColor | null | undefined) ?? null,
 							position: typeof item.position === 'number' ? item.position : 1024,
 							createdBy: (item.createdBy as 'human' | 'agent' | undefined) ?? 'human',
 							createdByUserId: String(item.createdByUserId ?? 'user-1'),
@@ -633,6 +641,7 @@ export function createTasksFakeProvider(options: {
 								if ('title' in values && typeof values.title === 'string') row.title = values.title
 								if ('description' in values && typeof values.description === 'string')
 									row.description = values.description
+								if ('color' in values) row.color = (values.color as CardColor | null) ?? null
 								if ('status' in values && typeof values.status === 'string')
 									row.status = values.status as FakeTaskRow['status']
 								if ('position' in values && typeof values.position === 'number')

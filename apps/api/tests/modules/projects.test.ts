@@ -13,6 +13,7 @@ describe('toProject', () => {
 			id: baseRow.id,
 			name: 'Basis Data',
 			icon: null,
+			color: null,
 			is_inbox: false,
 			pinned_at: null,
 			archived_at: null,
@@ -49,6 +50,7 @@ describe('projects routes', () => {
 		expect(Object.keys(body.items[0]).sort()).toEqual(
 			[
 				'archived_at',
+				'color',
 				'created_at',
 				'created_by',
 				'created_by_label',
@@ -717,5 +719,64 @@ describe('ProjectsService', () => {
 		expect((await noReadAgentApp.handle(new Request(`http://localhost/projects/${baseRow.id}`))).status).toBe(
 			403,
 		)
+	})
+
+	it('persists, preserves when omitted, clears to null, rejects teal with 422, and rejects archived color updates with 409', async () => {
+		const { provider } = fakeProvider([{ ...baseRow, color: 'lavender', version: 1 }])
+		const app = createApp(provider, { resolveActorOverride: async () => baseActor })
+
+		const createdResponse = await app.handle(
+			new Request('http://localhost/projects', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ name: 'Colored', color: 'lavender' }),
+			}),
+		)
+		expect(createdResponse.status).toBe(201)
+		const created = await createdResponse.json()
+		expect(created.color).toBe('lavender')
+
+		const renamedResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 1, name: 'Renamed' }),
+			}),
+		)
+		expect(renamedResponse.status).toBe(200)
+		const renamed = await renamedResponse.json()
+		expect(renamed.color).toBe('lavender')
+
+		const clearedResponse = await app.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: renamed.version, color: null }),
+			}),
+		)
+		expect(clearedResponse.status).toBe(200)
+		expect((await clearedResponse.json()).color).toBeNull()
+
+		const invalidColorResponse = await app.handle(
+			new Request('http://localhost/projects', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ name: 'Teal', color: 'teal' }),
+			}),
+		)
+		expect(invalidColorResponse.status).toBe(422)
+
+		const archivedFake = fakeProvider([
+			{ ...baseRow, color: 'lavender', archivedAt: new Date('2026-12-22T00:00:00.000Z'), version: 2 },
+		])
+		const archivedApp = createApp(archivedFake.provider, { resolveActorOverride: async () => baseActor })
+		const archivedResponse = await archivedApp.handle(
+			new Request(`http://localhost/projects/${baseRow.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ expected_version: 2, color: 'rose' }),
+			}),
+		)
+		expect(archivedResponse.status).toBe(409)
 	})
 })
