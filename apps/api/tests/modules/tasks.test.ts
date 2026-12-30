@@ -43,6 +43,7 @@ describe('toTask', () => {
 			title: 'Read chapter 3',
 			status: 'todo',
 			description: 'Focus on normalization',
+			color: null,
 			position: 1024,
 			created_by: 'human',
 			created_by_label: null,
@@ -1046,5 +1047,25 @@ describe('tasks routes', () => {
 		expect(
 			(await noReadAgentApp.handle(new Request(`http://localhost/tasks/${baseTaskRow.id}`))).status,
 		).toBe(403)
+	})
+
+	it('copies color when duplicating a task and preserves or clears color on update', async () => {
+		const fake = createTasksFakeProvider({
+			tasks: [{ ...baseTaskRow, color: 'amber' }],
+		})
+		const duplicated = await TasksService.duplicate(fake.db, 'user-1', baseTaskRow.id, baseActor)
+		expect(duplicated.color).toBe('amber')
+
+		const updatedTitle = await TasksService.update(fake.db, 'user-1', baseTaskRow.id, {
+			expected_version: 1,
+			title: 'Updated title',
+		})
+		expect(updatedTitle.color).toBe('amber')
+
+		const cleared = await TasksService.update(fake.db, 'user-1', baseTaskRow.id, {
+			expected_version: updatedTitle.version,
+			color: null,
+		})
+		expect(cleared.color).toBeNull()
 	})
 })

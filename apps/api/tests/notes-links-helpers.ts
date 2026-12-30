@@ -2,6 +2,7 @@ import type { SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import type { Db, DbProvider } from '../src/db/client'
 import { notes, projectMembers, taskNoteLinks, tasks } from '../src/db/schema'
+import type { CardColor } from '../src/utils/card-color'
 import {
 	baseRow,
 	baseTaskRow,
@@ -18,6 +19,7 @@ export type FakeNoteRow = {
 	projectId: string
 	title: string
 	bodyMarkdown: string
+	color: CardColor | null
 	pinnedAt: Date | null
 	createdBy: 'human' | 'agent'
 	createdByUserId: string
@@ -34,6 +36,7 @@ export const baseNoteRow: FakeNoteRow = {
 	projectId: baseRow.id,
 	title: 'Database Design Notes',
 	bodyMarkdown: '# Schema\n\n```mermaid\nerDiagram\n  TASK ||--o{ LINK : has\n```\n',
+	color: null,
 	pinnedAt: null,
 	createdBy: 'human',
 	createdByUserId: 'user-1',
@@ -297,6 +300,7 @@ export function createNotesLinksFakeProvider(options: {
 					projectId: note.projectId,
 					title: note.title,
 					bodyPreview: note.bodyMarkdown.slice(0, 240),
+					color: note.color,
 					pinnedAt: note.pinnedAt,
 					createdBy: note.createdBy,
 					createdByLabel: note.createdByLabel,
@@ -387,6 +391,7 @@ export function createNotesLinksFakeProvider(options: {
 								projectId: String(item.projectId),
 								title: String(item.title),
 								bodyMarkdown: (item.bodyMarkdown as string | undefined) ?? '',
+								color: (item.color as CardColor | null | undefined) ?? null,
 								pinnedAt: (item.pinnedAt as Date | null | undefined) ?? null,
 								createdBy: (item.createdBy as 'human' | 'agent' | undefined) ?? 'human',
 								createdByUserId: String(item.createdByUserId ?? 'user-1'),
@@ -498,6 +503,7 @@ export function createNotesLinksFakeProvider(options: {
 								if ('title' in values && typeof values.title === 'string') note.title = values.title
 								if ('bodyMarkdown' in values && typeof values.bodyMarkdown === 'string')
 									note.bodyMarkdown = values.bodyMarkdown
+								if ('color' in values) note.color = (values.color as CardColor | null) ?? null
 								if ('pinnedAt' in values) note.pinnedAt = values.pinnedAt as Date | null
 								if ('deletedAt' in values) note.deletedAt = values.deletedAt as Date | null
 								if (values.updatedAt instanceof Date) note.updatedAt = values.updatedAt

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CardColorSchema, NullableCardColorInputSchema } from '../../utils/card-color'
 import {
 	DeletedRecordSchema,
 	ExpectedVersionQuerySchema,
@@ -23,6 +24,7 @@ export const TaskSchema = z.object({
 	title: z.string(),
 	status: TaskStatusSchema,
 	description: z.string(),
+	color: CardColorSchema.nullable(),
 	position: z.number().int(),
 	created_by: z.enum(['human', 'agent']),
 	created_by_label: z.string().nullable(),
@@ -60,6 +62,7 @@ export const CreateTaskBodySchema = z.object({
 	title: TaskTitleSchema,
 	description: TaskDescriptionSchema.optional(),
 	status: TaskStatusSchema.optional(),
+	color: NullableCardColorInputSchema,
 	parent_id: z.uuid().nullable().optional(),
 	position: PositionSchema.optional(),
 })
@@ -70,6 +73,7 @@ export const UpdateTaskBodySchema = z
 		title: TaskTitleSchema.optional(),
 		description: z.string().max(10_000).optional(),
 		status: TaskStatusSchema.optional(),
+		color: NullableCardColorInputSchema,
 		position: PositionSchema.optional(),
 	})
 	.refine(
@@ -77,6 +81,7 @@ export const UpdateTaskBodySchema = z
 			payload.title !== undefined ||
 			payload.description !== undefined ||
 			payload.status !== undefined ||
+			payload.color !== undefined ||
 			payload.position !== undefined,
 		{ message: 'At least one field must be provided for update' },
 	)

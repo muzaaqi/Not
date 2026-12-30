@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CardColorSchema, NullableCardColorInputSchema } from '../../utils/card-color'
 import { DeletedRecordSchema, ExpectedVersionQuerySchema, MAX_EXPECTED_VERSION } from '../../utils/errors'
 import { PaginationQuerySchema, paginatedResponseSchema } from '../../utils/pagination'
 
@@ -16,6 +17,7 @@ export const NoteSchema = z.object({
 	project_id: z.uuid(),
 	title: z.string(),
 	body_markdown: z.string(),
+	color: CardColorSchema.nullable(),
 	pinned_at: z.iso.datetime().nullable(),
 	created_by: z.enum(['human', 'agent']),
 	created_by_label: z.string().nullable(),
@@ -29,6 +31,7 @@ export const NoteSummarySchema = z.object({
 	project_id: z.uuid(),
 	title: z.string(),
 	body_preview: z.string(),
+	color: CardColorSchema.nullable(),
 	pinned_at: z.iso.datetime().nullable(),
 	created_by: z.enum(['human', 'agent']),
 	created_by_label: z.string().nullable(),
@@ -57,6 +60,7 @@ export const ListProjectNotesQuerySchema = PaginationQuerySchema
 export const CreateNoteBodySchema = z.object({
 	title: NoteTitleSchema,
 	body_markdown: NoteBodyMarkdownSchema.optional(),
+	color: NullableCardColorInputSchema,
 	pinned: z.boolean().optional(),
 })
 
@@ -65,11 +69,15 @@ export const UpdateNoteBodySchema = z
 		expected_version: ExpectedVersionSchema,
 		title: NoteTitleSchema.optional(),
 		body_markdown: NoteBodyMarkdownSchema.optional(),
+		color: NullableCardColorInputSchema,
 		pinned: z.boolean().optional(),
 	})
 	.refine(
 		(payload) =>
-			payload.title !== undefined || payload.body_markdown !== undefined || payload.pinned !== undefined,
+			payload.title !== undefined ||
+			payload.body_markdown !== undefined ||
+			payload.color !== undefined ||
+			payload.pinned !== undefined,
 		{ message: 'At least one field must be provided for update' },
 	)
 

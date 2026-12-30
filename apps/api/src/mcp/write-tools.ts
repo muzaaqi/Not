@@ -16,6 +16,7 @@ import { buildAppendedMarkdown, NotesService } from '../modules/notes/service'
 import { ProjectsService } from '../modules/projects/service'
 import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
+import { NullableCardColorInputSchema } from '../utils/card-color'
 import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
 
 export { computeRequestHash }
@@ -27,6 +28,7 @@ const CreateTaskInputSchema = z.object({
 	title: z.string().trim().min(1).max(200),
 	description: z.string().trim().max(10_000).optional(),
 	status: TaskStatusSchema.optional(),
+	color: NullableCardColorInputSchema,
 	parent_id: z.uuid().nullable().optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
@@ -38,6 +40,7 @@ const UpdateTaskInputSchema = z.object({
 	title: z.string().trim().min(1).max(200).optional(),
 	description: z.string().max(10_000).optional(),
 	status: TaskStatusSchema.optional(),
+	color: NullableCardColorInputSchema,
 	position: z.number().int().min(0).max(MAX_PG_INT).optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
@@ -47,6 +50,7 @@ const CreateNoteInputSchema = z.object({
 	project_id: z.uuid(),
 	title: z.string().trim().min(1).max(200),
 	body_markdown: z.string().max(MAX_NOTE_BODY_CHARS).optional(),
+	color: NullableCardColorInputSchema,
 	pinned: z.boolean().optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
@@ -111,6 +115,7 @@ function toBoundedNoteOutput(note: Note) {
 		title: note.title,
 		body_preview: note.body_markdown.slice(0, NOTE_BODY_PREVIEW_LENGTH),
 		body_length: note.body_markdown.length,
+		color: note.color,
 		pinned_at: note.pinned_at,
 		version: note.version,
 		updated_at: note.updated_at,
@@ -234,6 +239,7 @@ export function registerWriteTools(
 						title: args.title,
 						description: args.description,
 						status: args.status,
+						color: args.color,
 						parent_id: args.parent_id,
 					},
 					dryRun: args.dry_run,
@@ -255,6 +261,7 @@ export function registerWriteTools(
 							project_id: args.project_id,
 							title: args.title,
 							status: args.status ?? 'todo',
+							color: args.color ?? null,
 							parent_id: args.parent_id ?? null,
 						}
 					},
@@ -267,6 +274,7 @@ export function registerWriteTools(
 								title: args.title,
 								description: args.description,
 								status: args.status,
+								color: args.color,
 								parent_id: args.parent_id,
 							},
 							actor,
@@ -307,6 +315,7 @@ export function registerWriteTools(
 					args.title === undefined &&
 					args.description === undefined &&
 					args.status === undefined &&
+					args.color === undefined &&
 					args.position === undefined
 				) {
 					throw new ConflictError('At least one field must be provided for update')
@@ -324,6 +333,7 @@ export function registerWriteTools(
 						title: args.title,
 						description: args.description,
 						status: args.status,
+						color: args.color,
 						position: args.position,
 					},
 					dryRun: args.dry_run,
@@ -342,6 +352,7 @@ export function registerWriteTools(
 								...(args.title !== undefined ? { title: args.title } : {}),
 								...(args.description !== undefined ? { description: args.description } : {}),
 								...(args.status !== undefined ? { status: args.status } : {}),
+								...(args.color !== undefined ? { color: args.color } : {}),
 								...(args.position !== undefined ? { position: args.position } : {}),
 							},
 						}
@@ -362,6 +373,7 @@ export function registerWriteTools(
 								title: args.title,
 								description: args.description,
 								status: args.status,
+								color: args.color,
 								position: args.position,
 							},
 							actor.allowedProjectIds,
@@ -409,6 +421,7 @@ export function registerWriteTools(
 						project_id: args.project_id,
 						title: args.title,
 						body_markdown: args.body_markdown,
+						color: args.color,
 						pinned: args.pinned,
 					},
 					dryRun: args.dry_run,
@@ -419,6 +432,7 @@ export function registerWriteTools(
 							action: 'create_note',
 							project_id: args.project_id,
 							title: args.title,
+							color: args.color ?? null,
 						}
 					},
 					execute: async (transaction) => {
@@ -428,6 +442,7 @@ export function registerWriteTools(
 							{
 								title: args.title,
 								body_markdown: args.body_markdown,
+								color: args.color,
 								pinned: args.pinned,
 							},
 							actor,

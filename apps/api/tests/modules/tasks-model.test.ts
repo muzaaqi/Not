@@ -35,6 +35,12 @@ describe('tasks schemas', () => {
 		expect(CreateTaskBodySchema.safeParse({ title: '   ' }).success).toBe(false)
 		expect(CreateTaskBodySchema.safeParse({ title: 'Ok', position: -1 }).success).toBe(false)
 		expect(CreateTaskBodySchema.safeParse({ title: 'Ok', status: 'archived' }).success).toBe(false)
+		expect(CreateTaskBodySchema.parse({ title: 'Ok', color: 'sky' })).toEqual({
+			title: 'Ok',
+			color: 'sky',
+		})
+		expect(CreateTaskBodySchema.safeParse({ title: 'Ok', color: 'teal' }).success).toBe(false)
+		expect(CreateTaskBodySchema.safeParse({ title: 'Ok', color: '#ff0000' }).success).toBe(false)
 	})
 
 	it('validates UpdateTaskBodySchema bounds and rejects no-op patches', () => {
@@ -46,12 +52,22 @@ describe('tasks schemas', () => {
 			expected_version: 2,
 			description: '',
 		})
+		expect(UpdateTaskBodySchema.parse({ expected_version: 3, color: null })).toEqual({
+			expected_version: 3,
+			color: null,
+		})
+		expect(UpdateTaskBodySchema.parse({ expected_version: 4, color: 'sage' })).toEqual({
+			expected_version: 4,
+			color: 'sage',
+		})
 		expect(UpdateTaskBodySchema.safeParse({ expected_version: 1 }).success).toBe(false)
 		expect(UpdateTaskBodySchema.safeParse({ expected_version: 0, title: 'X' }).success).toBe(false)
 		expect(UpdateTaskBodySchema.safeParse({ expected_version: 2_147_483_647, title: 'X' }).success).toBe(
 			false,
 		)
 		expect(UpdateTaskBodySchema.safeParse({ expected_version: 1, title: '   ' }).success).toBe(false)
+		expect(UpdateTaskBodySchema.safeParse({ expected_version: 1, color: 'teal' }).success).toBe(false)
+		expect(UpdateTaskBodySchema.safeParse({ expected_version: 1, color: '' }).success).toBe(false)
 	})
 
 	it('validates MoveTaskBodySchema', () => {
@@ -125,6 +141,7 @@ describe('tasks schemas', () => {
 				title: 'Task',
 				status: 'doing',
 				description: '',
+				color: 'amber',
 				position: 1024,
 				created_by: 'human',
 				created_by_label: null,

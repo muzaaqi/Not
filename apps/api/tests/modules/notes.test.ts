@@ -21,6 +21,7 @@ describe('toNote', () => {
 			project_id: baseRow.id,
 			title: baseNoteRow.title,
 			body_markdown: baseNoteRow.bodyMarkdown,
+			color: null,
 			pinned_at: null,
 			created_by: 'human',
 			created_by_label: null,
@@ -743,5 +744,32 @@ describe('notes routes', () => {
 		expect(
 			(await noReadAgentApp.handle(new Request(`http://localhost/notes/${baseNoteRow.id}`))).status,
 		).toBe(403)
+	})
+
+	it('persists, preserves when omitted, and clears note color', async () => {
+		const fake = createNotesLinksFakeProvider({
+			projects: [baseRow],
+			members: [{ projectId: baseRow.id, userId: 'user-1', role: 'owner' }],
+			notes: [],
+		})
+		const created = await NotesService.create(
+			fake.db,
+			baseRow.id,
+			{ title: 'Colored note', color: 'rose' },
+			baseActor,
+		)
+		expect(created.color).toBe('rose')
+
+		const renamed = await NotesService.update(fake.db, 'user-1', created.id, {
+			expected_version: created.version,
+			title: 'Renamed note',
+		})
+		expect(renamed.color).toBe('rose')
+
+		const cleared = await NotesService.update(fake.db, 'user-1', created.id, {
+			expected_version: renamed.version,
+			color: null,
+		})
+		expect(cleared.color).toBeNull()
 	})
 })

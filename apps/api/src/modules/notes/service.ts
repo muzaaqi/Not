@@ -80,6 +80,7 @@ type NoteBaseWireRow = Pick<
 	| 'id'
 	| 'projectId'
 	| 'title'
+	| 'color'
 	| 'pinnedAt'
 	| 'createdBy'
 	| 'createdByLabel'
@@ -99,6 +100,7 @@ const noteBaseSelect = {
 	id: notes.id,
 	projectId: notes.projectId,
 	title: notes.title,
+	color: notes.color,
 	pinnedAt: notes.pinnedAt,
 	createdBy: notes.createdBy,
 	createdByLabel: notes.createdByLabel,
@@ -125,6 +127,7 @@ export function toNote(row: NoteWireRow): Note {
 		project_id: row.projectId,
 		title: row.title,
 		body_markdown: row.bodyMarkdown,
+		color: row.color,
 		pinned_at: row.pinnedAt ? row.pinnedAt.toISOString() : null,
 		created_by: row.createdBy,
 		created_by_label: row.createdByLabel,
@@ -140,6 +143,7 @@ function toNoteSummary(row: NoteSummaryWireRow): NoteSummary {
 		project_id: row.projectId,
 		title: row.title,
 		body_preview: row.bodyPreview,
+		color: row.color,
 		pinned_at: row.pinnedAt ? row.pinnedAt.toISOString() : null,
 		created_by: row.createdBy,
 		created_by_label: row.createdByLabel,
@@ -213,6 +217,7 @@ async function insertNoteRow(
 			projectId,
 			title: body.title,
 			bodyMarkdown: body.body_markdown ?? '',
+			color: body.color ?? null,
 			pinnedAt: body.pinned ? now : null,
 			createdBy: actor.kind,
 			createdByUserId: actor.userId,
@@ -376,6 +381,7 @@ export const NotesService = {
 			}
 			if (body.title !== undefined) patch.title = body.title
 			if (body.body_markdown !== undefined) patch.bodyMarkdown = body.body_markdown
+			if (body.color !== undefined) patch.color = body.color
 			if (body.pinned !== undefined) patch.pinnedAt = body.pinned ? (existing.pinnedAt ?? now) : null
 
 			const [updated] = await transaction

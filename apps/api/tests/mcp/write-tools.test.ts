@@ -83,6 +83,7 @@ function makeTaskFixture(projectId = projectA, version = 1) {
 		title: 'Draft PRD',
 		status: 'todo' as const,
 		description: 'Initial',
+		color: null,
 		position: 1024,
 		created_by: 'agent' as const,
 		created_by_label: 'claude-rw',
@@ -98,6 +99,7 @@ function makeNoteFixture(projectId = projectA, body = '# Hello', version = 1) {
 		project_id: projectId,
 		title: 'Spec note',
 		body_markdown: body,
+		color: null,
 		pinned_at: null,
 		created_by: 'agent' as const,
 		created_by_label: 'claude-rw',
@@ -137,6 +139,7 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 				title: body.title,
 				description: body.description ?? '',
 				status: body.status ?? 'todo',
+				color: body.color ?? null,
 			}
 		},
 		getTask: async (_db, _userId, id) => ({ ...makeTaskFixture(projectA, 1), id }),
@@ -147,6 +150,7 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 				id,
 				...(body.title ? { title: body.title } : {}),
 				...(body.status ? { status: body.status } : {}),
+				...(body.color !== undefined ? { color: body.color } : {}),
 			}
 		},
 		createNote: async (dbHandle, projectId, body) => {
@@ -154,6 +158,7 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 			return {
 				...makeNoteFixture(projectId, body.body_markdown ?? '', 1),
 				title: body.title,
+				color: body.color ?? null,
 			}
 		},
 		getNote: async (_db, _userId, id) => ({ ...makeNoteFixture(projectA, '# Hello', 1), id }),
@@ -559,5 +564,44 @@ describe('registerWriteTools', () => {
 			expect(payload.valid).toBe(true)
 		}
 		expect(recordedActivities).toHaveLength(0)
+	})
+
+	it('supports curated card colors on create_task, update_task, and create_note', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const taskRes = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Tinted task',
+			color: 'sky',
+		})
+		expect(taskRes.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(taskRes)).task.color).toBe('sky')
+
+		const updateRes = await getRegisteredTool(
+			server,
+			'update_task',
+		)({
+			task_id: taskId,
+			expected_version: 1,
+			color: null,
+		})
+		expect(updateRes.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(updateRes)).task.color).toBeNull()
+
+		const noteRes = await getRegisteredTool(
+			server,
+			'create_note',
+		)({
+			project_id: projectA,
+			title: 'Tinted note',
+			color: 'sage',
+		})
+		expect(noteRes.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(noteRes)).note.color).toBe('sage')
 	})
 })
