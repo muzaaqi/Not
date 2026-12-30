@@ -1460,6 +1460,7 @@
                           "entity_type": {
                             "type": "string",
                             "enum": [
+                              "project",
                               "task",
                               "note",
                               "link"
@@ -1472,8 +1473,15 @@
                           "action": {
                             "type": "string",
                             "enum": [
+                              "create_project",
+                              "update_project",
+                              "delete_project",
                               "create_task",
                               "update_task",
+                              "move_task",
+                              "duplicate_task",
+                              "reorder_tasks",
+                              "delete_task",
                               "create_note",
                               "append_to_note",
                               "link_task_note"
@@ -1648,6 +1656,7 @@
                     "entity_type": {
                       "type": "string",
                       "enum": [
+                        "project",
                         "task",
                         "note",
                         "link"
@@ -1660,8 +1669,15 @@
                     "action": {
                       "type": "string",
                       "enum": [
+                        "create_project",
+                        "update_project",
+                        "delete_project",
                         "create_task",
                         "update_task",
+                        "move_task",
+                        "duplicate_task",
+                        "reorder_tasks",
+                        "delete_task",
                         "create_note",
                         "append_to_note",
                         "link_task_note"

@@ -12,8 +12,15 @@ import '../providers/settings_providers.dart';
 
 String _formatActionLabel(AgentActivityAction action) {
   return switch (action) {
+    AgentActivityAction.createProject => AppStrings.agentActionCreateProject,
+    AgentActivityAction.updateProject => AppStrings.agentActionUpdateProject,
+    AgentActivityAction.deleteProject => AppStrings.agentActionDeleteProject,
     AgentActivityAction.createTask => AppStrings.agentActionCreateTask,
     AgentActivityAction.updateTask => AppStrings.agentActionUpdateTask,
+    AgentActivityAction.moveTask => AppStrings.agentActionMoveTask,
+    AgentActivityAction.duplicateTask => AppStrings.agentActionDuplicateTask,
+    AgentActivityAction.reorderTasks => AppStrings.agentActionReorderTasks,
+    AgentActivityAction.deleteTask => AppStrings.agentActionDeleteTask,
     AgentActivityAction.createNote => AppStrings.agentActionCreateNote,
     AgentActivityAction.appendToNote => AppStrings.agentActionAppendNote,
     AgentActivityAction.linkTaskNote => AppStrings.agentActionLinkTaskNote,

@@ -38,8 +38,20 @@ const entityId = '22222222-2222-4222-8222-222222222222'
 
 function makeActivityEntry(
 	overrides: Partial<{
-		action: 'create_task' | 'update_task' | 'create_note' | 'append_to_note' | 'link_task_note'
-		entityType: 'task' | 'note' | 'link'
+		action:
+			| 'create_project'
+			| 'update_project'
+			| 'delete_project'
+			| 'create_task'
+			| 'update_task'
+			| 'move_task'
+			| 'duplicate_task'
+			| 'reorder_tasks'
+			| 'delete_task'
+			| 'create_note'
+			| 'append_to_note'
+			| 'link_task_note'
+		entityType: 'project' | 'task' | 'note' | 'link'
 		beforeSnapshot: Record<string, unknown> | null
 		afterSnapshot: Record<string, unknown> | null
 		revertedAt: Date | null
@@ -157,6 +169,23 @@ describe('AgentActivityService.revert delegation', () => {
 			softDeleteTask: async () => {
 				calls.push('softDeleteTask')
 			},
+			softDeleteProject: async () => {
+				calls.push('softDeleteProject')
+			},
+			restoreProject: async (
+				_transaction: Db,
+				_projectId: string,
+				_snapshot: Record<string, unknown>,
+				expectedAfterVersion: number | undefined,
+			) => {
+				calls.push(`restoreProject:${expectedAfterVersion}`)
+			},
+			restoreDeletedProject: async () => {
+				calls.push('restoreDeletedProject')
+			},
+			restoreDeletedTask: async () => {
+				calls.push('restoreDeletedTask')
+			},
 			restoreTask: async (
 				_transaction: Db,
 				_projectId: string,
@@ -241,6 +270,76 @@ describe('AgentActivityService.revert delegation', () => {
 			'softDeleteLink',
 		])
 
+		calls.length = 0
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'create_project', entityType: 'project' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(
+				makeActivityEntry({
+					action: 'update_project',
+					entityType: 'project',
+					beforeSnapshot: { name: 'Old' },
+					afterSnapshot: { name: 'New', version: 2 },
+				}),
+			),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'delete_project', entityType: 'project' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'duplicate_task', entityType: 'task' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'delete_task', entityType: 'task' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		expect(calls).toEqual([
+			'softDeleteProject',
+			'restoreProject:2',
+			'restoreDeletedProject',
+			'softDeleteTask',
+			'restoreDeletedTask',
+		])
+
+		await expect(
+			AgentActivityService.revert(
+				makeRevertDb(makeActivityEntry({ action: 'move_task', entityType: 'task' })),
+				'user-1',
+				activityId,
+				humanActor,
+				dependencies,
+			),
+		).rejects.toThrow('not supported')
+		await expect(
+			AgentActivityService.revert(
+				makeRevertDb(makeActivityEntry({ action: 'reorder_tasks', entityType: 'task' })),
+				'user-1',
+				activityId,
+				humanActor,
+				dependencies,
+			),
+		).rejects.toThrow('not supported')
+
 		await expect(
 			AgentActivityService.revert(
 				makeRevertDb(
@@ -256,6 +355,23 @@ describe('AgentActivityService.revert delegation', () => {
 				humanActor,
 				{
 					...dependencies,
+					softDeleteProject: async () => {
+						calls.push('softDeleteProject')
+					},
+					restoreProject: async (
+						_transaction: Db,
+						_projectId: string,
+						_snapshot: Record<string, unknown>,
+						expectedAfterVersion: number | undefined,
+					) => {
+						calls.push(`restoreProject:${expectedAfterVersion}`)
+					},
+					restoreDeletedProject: async () => {
+						calls.push('restoreDeletedProject')
+					},
+					restoreDeletedTask: async () => {
+						calls.push('restoreDeletedTask')
+					},
 					restoreTask: async () => {
 						throw new ConflictError('Entity was modified after this agent action')
 					},

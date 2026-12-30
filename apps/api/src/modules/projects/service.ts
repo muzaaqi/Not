@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
+import { CardColorSchema } from '../../utils/card-color'
 import { ConflictError } from '../../utils/errors'
 import {
 	buildPinnedUpdatedIdCursorCondition,
@@ -325,5 +326,113 @@ export const ProjectsService = {
 				version: deleted.version,
 			}
 		})
+	},
+
+	softDeleteForRevert: async (transaction: Db, projectId: string, now: Date): Promise<void> => {
+		const [deletedProject] = await transaction
+			.update(projects)
+			.set({
+				deletedAt: now,
+				updatedAt: now,
+				version: sql`${projects.version} + 1`,
+			})
+			.where(and(eq(projects.id, projectId), isNull(projects.deletedAt), eq(projects.isInbox, false)))
+			.returning({ id: projects.id })
+		if (!deletedProject) {
+			throw new ConflictError('Project is no longer available to revert')
+		}
+		await transaction
+			.update(projectMembers)
+			.set({
+				deletedAt: now,
+				updatedAt: now,
+				version: sql`${projectMembers.version} + 1`,
+			})
+			.where(and(eq(projectMembers.projectId, projectId), isNull(projectMembers.deletedAt)))
+	},
+
+	restoreSnapshotForRevert: async (
+		transaction: Db,
+		projectId: string,
+		snapshot: Record<string, unknown>,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		const [currentProject] = await transaction
+			.select({ id: projects.id, version: projects.version, isInbox: projects.isInbox })
+			.from(projects)
+			.where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentProject) {
+			throw new ConflictError('Project is no longer available to revert')
+		}
+		if (expectedAfterVersion !== undefined && currentProject.version !== expectedAfterVersion) {
+			throw new ConflictError('Project was modified after this agent action')
+		}
+		const patch: Omit<Partial<typeof projects.$inferInsert>, 'version'> & {
+			version: ReturnType<typeof sql>
+		} = {
+			updatedAt: now,
+			version: sql`${projects.version} + 1`,
+		}
+		if (typeof snapshot.name === 'string' && snapshot.name.trim().length > 0) {
+			patch.name = snapshot.name
+		}
+		if ('icon' in snapshot) {
+			patch.icon = typeof snapshot.icon === 'string' ? snapshot.icon : null
+		}
+		if ('color' in snapshot) {
+			const parsedColor = CardColorSchema.nullable().safeParse(snapshot.color)
+			if (parsedColor.success) {
+				patch.color = parsedColor.data
+			}
+		}
+		if ('pinned_at' in snapshot) {
+			patch.pinnedAt = typeof snapshot.pinned_at === 'string' ? new Date(snapshot.pinned_at) : null
+		}
+		if ('archived_at' in snapshot && !currentProject.isInbox) {
+			patch.archivedAt = typeof snapshot.archived_at === 'string' ? new Date(snapshot.archived_at) : null
+		}
+		await transaction
+			.update(projects)
+			.set(patch)
+			.where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+	},
+
+	restoreDeletedForRevert: async (
+		transaction: Db,
+		userId: string,
+		projectId: string,
+		now: Date,
+	): Promise<void> => {
+		const [membership] = await transaction
+			.select({ id: projectMembers.id })
+			.from(projectMembers)
+			.where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
+			.limit(1)
+		if (!membership) {
+			throw new ConflictError('Project membership is no longer available to revert')
+		}
+		const [restored] = await transaction
+			.update(projects)
+			.set({
+				deletedAt: null,
+				updatedAt: now,
+				version: sql`${projects.version} + 1`,
+			})
+			.where(eq(projects.id, projectId))
+			.returning({ id: projects.id })
+		if (!restored) {
+			throw new ConflictError('Project is no longer available to revert')
+		}
+		await transaction
+			.update(projectMembers)
+			.set({
+				deletedAt: null,
+				updatedAt: now,
+				version: sql`${projectMembers.version} + 1`,
+			})
+			.where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
 	},
 }

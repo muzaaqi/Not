@@ -15,6 +15,7 @@ import { LinksService } from '../links/service'
 import { NOTE_BODY_PREVIEW_LENGTH } from '../notes/model'
 import { NotesService } from '../notes/service'
 import { assertProjectMember } from '../projects/access'
+import { ProjectsService } from '../projects/service'
 import { TasksService } from '../tasks/service'
 import {
 	ActivityCursorSchema,
@@ -46,8 +47,12 @@ export type RecordAgentActivityInput = {
 
 export type AgentActivityRevertDependencies = {
 	assertMember: typeof assertProjectMember
+	softDeleteProject: typeof ProjectsService.softDeleteForRevert
+	restoreProject: typeof ProjectsService.restoreSnapshotForRevert
+	restoreDeletedProject: typeof ProjectsService.restoreDeletedForRevert
 	softDeleteTask: typeof TasksService.softDeleteForRevert
 	restoreTask: typeof TasksService.restoreSnapshotForRevert
+	restoreDeletedTask: typeof TasksService.restoreDeletedForRevert
 	softDeleteNote: typeof NotesService.softDeleteForRevert
 	restoreNote: typeof NotesService.restoreSnapshotForRevert
 	softDeleteLink: typeof LinksService.softDeleteForRevert
@@ -55,8 +60,12 @@ export type AgentActivityRevertDependencies = {
 
 const defaultRevertDependencies: AgentActivityRevertDependencies = {
 	assertMember: assertProjectMember,
+	softDeleteProject: ProjectsService.softDeleteForRevert,
+	restoreProject: ProjectsService.restoreSnapshotForRevert,
+	restoreDeletedProject: ProjectsService.restoreDeletedForRevert,
 	softDeleteTask: TasksService.softDeleteForRevert,
 	restoreTask: TasksService.restoreSnapshotForRevert,
+	restoreDeletedTask: TasksService.restoreDeletedForRevert,
 	softDeleteNote: NotesService.softDeleteForRevert,
 	restoreNote: NotesService.restoreSnapshotForRevert,
 	softDeleteLink: LinksService.softDeleteForRevert,
@@ -198,15 +207,30 @@ export const AgentActivityService = {
 				throw new ConflictError('Activity entry was already reverted')
 			}
 
-			await dependencies.assertMember(transaction, userId, entry.projectId, {
-				lock: 'share',
-				requireUnarchived: true,
-			})
+			if (entry.action !== 'delete_project') {
+				await dependencies.assertMember(transaction, userId, entry.projectId, {
+					lock: 'share',
+					requireUnarchived: entry.action !== 'update_project',
+				})
+			}
 
 			const expectedAfterVersion = readVersionField(entry.afterSnapshot ?? null)
 
 			switch (entry.action) {
+				case 'create_project':
+					await dependencies.softDeleteProject(transaction, entry.projectId, now)
+					break
+				case 'update_project': {
+					const before = entry.beforeSnapshot
+					if (!before) throw new ConflictError('Missing snapshot for revert')
+					await dependencies.restoreProject(transaction, entry.projectId, before, expectedAfterVersion, now)
+					break
+				}
+				case 'delete_project':
+					await dependencies.restoreDeletedProject(transaction, userId, entry.projectId, now)
+					break
 				case 'create_task':
+				case 'duplicate_task':
 					await dependencies.softDeleteTask(transaction, entry.projectId, entry.entityId, now)
 					break
 				case 'update_task': {
@@ -222,6 +246,12 @@ export const AgentActivityService = {
 					)
 					break
 				}
+				case 'delete_task':
+					await dependencies.restoreDeletedTask(transaction, entry.projectId, entry.entityId, now)
+					break
+				case 'move_task':
+				case 'reorder_tasks':
+					throw new ConflictError(`Reverting ${entry.action} is not supported automatically`)
 				case 'create_note':
 					await dependencies.softDeleteNote(transaction, entry.projectId, entry.entityId, now)
 					break

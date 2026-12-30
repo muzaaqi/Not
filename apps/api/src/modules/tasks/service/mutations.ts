@@ -507,4 +507,20 @@ export const taskMutations = {
 			.set(patch)
 			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
 	},
+
+	restoreDeletedForRevert: async (
+		transaction: Db,
+		projectId: string,
+		taskId: string,
+		now: Date,
+	): Promise<void> => {
+		const [restoredTask] = await transaction
+			.update(tasks)
+			.set({ deletedAt: null, updatedAt: now, version: sql`${tasks.version} + 1` })
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId)))
+			.returning({ id: tasks.id })
+		if (!restoredTask) {
+			throw new ConflictError('Task is no longer available in this project to revert')
+		}
+	},
 }

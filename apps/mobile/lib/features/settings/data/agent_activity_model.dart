@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 enum AgentActivityEntityType {
+  project,
   task,
   note,
   link,
@@ -8,6 +9,7 @@ enum AgentActivityEntityType {
 
   static AgentActivityEntityType fromWire(String raw) {
     return switch (raw) {
+      'project' => AgentActivityEntityType.project,
       'task' => AgentActivityEntityType.task,
       'note' => AgentActivityEntityType.note,
       'link' => AgentActivityEntityType.link,
@@ -17,8 +19,15 @@ enum AgentActivityEntityType {
 }
 
 enum AgentActivityAction {
+  createProject,
+  updateProject,
+  deleteProject,
   createTask,
   updateTask,
+  moveTask,
+  duplicateTask,
+  reorderTasks,
+  deleteTask,
   createNote,
   appendToNote,
   linkTaskNote,
@@ -26,8 +35,15 @@ enum AgentActivityAction {
 
   static AgentActivityAction fromWire(String raw) {
     return switch (raw) {
+      'create_project' => AgentActivityAction.createProject,
+      'update_project' => AgentActivityAction.updateProject,
+      'delete_project' => AgentActivityAction.deleteProject,
       'create_task' => AgentActivityAction.createTask,
       'update_task' => AgentActivityAction.updateTask,
+      'move_task' => AgentActivityAction.moveTask,
+      'duplicate_task' => AgentActivityAction.duplicateTask,
+      'reorder_tasks' => AgentActivityAction.reorderTasks,
+      'delete_task' => AgentActivityAction.deleteTask,
       'create_note' => AgentActivityAction.createNote,
       'append_to_note' => AgentActivityAction.appendToNote,
       'link_task_note' => AgentActivityAction.linkTaskNote,

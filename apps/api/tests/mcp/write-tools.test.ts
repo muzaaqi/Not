@@ -759,10 +759,7 @@ describe('registerWriteTools', () => {
 			{ ...unscopedProjectsWriter, allowedProjectIds: [projectA] },
 			services,
 		)
-		const scopedCreate = await getRegisteredTool(
-			scopedServer,
-			'create_project',
-		)({ name: 'Blocked' })
+		const scopedCreate = await getRegisteredTool(scopedServer, 'create_project')({ name: 'Blocked' })
 		expect(scopedCreate.isError).toBe(true)
 		expect(readToolText(scopedCreate)).toContain('Project-scoped API keys cannot create projects')
 
@@ -847,10 +844,7 @@ describe('registerWriteTools', () => {
 		expect(forbiddenMove.isError).toBe(true)
 		expect(readToolText(forbiddenMove)).toContain('not scoped to this project')
 
-		const duplicateResponse = await getRegisteredTool(
-			server,
-			'duplicate_task',
-		)({ task_id: taskId })
+		const duplicateResponse = await getRegisteredTool(server, 'duplicate_task')({ task_id: taskId })
 		expect(duplicateResponse.isError).toBeUndefined()
 		expect(JSON.parse(readToolText(duplicateResponse)).task.color).toBe('amber')
 
