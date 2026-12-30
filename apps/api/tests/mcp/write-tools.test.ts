@@ -132,6 +132,48 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 			created_at: baseRow.createdAt.toISOString(),
 			updated_at: baseRow.updatedAt.toISOString(),
 		}),
+		createProject: async (dbHandle, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				id: projectA,
+				name: body.name,
+				icon: body.icon ?? null,
+				color: body.color ?? null,
+				is_inbox: false,
+				pinned_at: null,
+				archived_at: null,
+				created_by: 'agent',
+				created_by_label: 'claude-rw',
+				created_at: baseRow.createdAt.toISOString(),
+				updated_at: baseRow.updatedAt.toISOString(),
+				version: 1,
+			}
+		},
+		updateProject: async (dbHandle, _userId, projectId, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				id: projectId,
+				name: body.name ?? baseRow.name,
+				icon: body.icon !== undefined ? body.icon : null,
+				color: body.color !== undefined ? body.color : null,
+				is_inbox: false,
+				pinned_at: body.pinned ? baseRow.updatedAt.toISOString() : null,
+				archived_at: body.archived ? baseRow.updatedAt.toISOString() : null,
+				created_by: 'human',
+				created_by_label: null,
+				created_at: baseRow.createdAt.toISOString(),
+				updated_at: baseRow.updatedAt.toISOString(),
+				version: body.expected_version + 1,
+			}
+		},
+		removeProject: async (dbHandle, _userId, projectId, expectedVersion) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				id: projectId,
+				deleted_at: baseRow.updatedAt.toISOString(),
+				version: expectedVersion + 1,
+			}
+		},
 		createTask: async (dbHandle, _userId, projectId, body) => {
 			observedDbHandles.push(dbHandle)
 			return {
@@ -170,6 +212,40 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 					id,
 				},
 				before: { title: 'Spec note', body_markdown: '# Hello' },
+			}
+		},
+		moveTask: async (dbHandle, _userId, id, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				...makeTaskFixture(body.target_project_id, body.expected_version + 1),
+				id,
+				...(body.status ? { status: body.status } : {}),
+				...(body.position !== undefined ? { position: body.position } : {}),
+			}
+		},
+		duplicateTask: async (dbHandle, _userId, _id) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				...makeTaskFixture(projectA, 1),
+				id: parentTaskId,
+				color: 'amber',
+			}
+		},
+		reorderTasks: async (dbHandle, _userId, projectId, body) => {
+			observedDbHandles.push(dbHandle)
+			return body.items.map((item, index) => ({
+				...makeTaskFixture(projectId, item.expected_version + 1),
+				id: item.id,
+				status: body.status,
+				position: (index + 1) * 1024,
+			}))
+		},
+		removeTask: async (dbHandle, _userId, id, expectedVersion) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				id,
+				deleted_at: baseRow.updatedAt.toISOString(),
+				version: expectedVersion + 1,
 			}
 		},
 		createLink: async (dbHandle, body) => {
@@ -359,7 +435,7 @@ describe('executeIdempotentWrite', () => {
 })
 
 describe('registerWriteTools', () => {
-	it('registers exactly the 5 write tools with zero delete tools', () => {
+	it('registers all 12 write tools including soft-delete project and task tools', () => {
 		const server = new McpServer({ name: 'test', version: '0.1.0' })
 		const { services } = makeFakeServices()
 		registerWriteTools(server, fakeDb, readWriteAgent, services)
@@ -367,8 +443,15 @@ describe('registerWriteTools', () => {
 		expect(Object.keys(getRegisteredTools(server)).sort()).toEqual([
 			'append_to_note',
 			'create_note',
+			'create_project',
 			'create_task',
+			'delete_project',
+			'delete_task',
+			'duplicate_task',
 			'link_task_note',
+			'move_task',
+			'reorder_tasks',
+			'update_project',
 			'update_task',
 		])
 	})
@@ -609,5 +692,196 @@ describe('registerWriteTools', () => {
 		expect((recordedActivities[1]?.beforeSnapshot as Record<string, unknown> | undefined)?.color).toBeNull()
 		expect((recordedActivities[1]?.afterSnapshot as Record<string, unknown> | undefined)?.color).toBeNull()
 		expect((recordedActivities[2]?.afterSnapshot as Record<string, unknown> | undefined)?.color).toBe('sage')
+	})
+
+	it('registers project write tools with scope, General protection, dry_run, and activity snapshots', async () => {
+		const unscopedProjectsWriter: ActorContext = {
+			userId: 'user-1',
+			kind: 'agent',
+			apiKeyId: 'key-proj',
+			label: 'claude-proj',
+			permissions: { projects: ['read', 'write'] },
+		}
+		const { services, recordedActivities } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, unscopedProjectsWriter, services)
+
+		const createdResponse = await getRegisteredTool(
+			server,
+			'create_project',
+		)({
+			name: 'Not App',
+			color: 'lavender',
+		})
+		expect(createdResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(createdResponse)).project.name).toBe('Not App')
+
+		const dryCreate = await getRegisteredTool(
+			server,
+			'create_project',
+		)({
+			name: 'Dry Project',
+			dry_run: true,
+		})
+		expect(dryCreate.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(dryCreate)).dry_run).toBe(true)
+
+		const updatedResponse = await getRegisteredTool(
+			server,
+			'update_project',
+		)({
+			project_id: projectA,
+			expected_version: 3,
+			name: 'Renamed App',
+			color: 'sky',
+		})
+		expect(updatedResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(updatedResponse)).project.name).toBe('Renamed App')
+
+		const deletedResponse = await getRegisteredTool(
+			server,
+			'delete_project',
+		)({
+			project_id: projectA,
+			expected_version: 3,
+		})
+		expect(deletedResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(deletedResponse)).deleted.id).toBe(projectA)
+		expect(recordedActivities).toHaveLength(3)
+		expect(recordedActivities[0]?.action).toBe('create_project')
+		expect(recordedActivities[1]?.action).toBe('update_project')
+		expect(recordedActivities[2]?.action).toBe('delete_project')
+
+		const scopedServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(
+			scopedServer,
+			fakeDb,
+			{ ...unscopedProjectsWriter, allowedProjectIds: [projectA] },
+			services,
+		)
+		const scopedCreate = await getRegisteredTool(
+			scopedServer,
+			'create_project',
+		)({ name: 'Blocked' })
+		expect(scopedCreate.isError).toBe(true)
+		expect(readToolText(scopedCreate)).toContain('Project-scoped API keys cannot create projects')
+
+		const inboxServices = makeFakeServices({
+			getProject: async (_db, _userId, projectId) => ({
+				...baseRow,
+				id: projectId,
+				is_inbox: true,
+				pinned_at: null,
+				archived_at: null,
+				created_by: 'human',
+				created_by_label: null,
+				created_at: baseRow.createdAt.toISOString(),
+				updated_at: baseRow.updatedAt.toISOString(),
+			}),
+		}).services
+		const inboxServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(inboxServer, fakeDb, unscopedProjectsWriter, inboxServices)
+		const archiveInbox = await getRegisteredTool(
+			inboxServer,
+			'update_project',
+		)({ project_id: projectA, expected_version: 3, archived: true, dry_run: true })
+		expect(archiveInbox.isError).toBe(true)
+		const deleteInbox = await getRegisteredTool(
+			inboxServer,
+			'delete_project',
+		)({ project_id: projectA, expected_version: 3, dry_run: true })
+		expect(deleteInbox.isError).toBe(true)
+
+		const readOnlyServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(readOnlyServer, fakeDb, readOnlyAgent, services)
+		expect((await getRegisteredTool(readOnlyServer, 'create_project')({ name: 'No' })).isError).toBe(true)
+		expect(
+			(
+				await getRegisteredTool(
+					readOnlyServer,
+					'update_project',
+				)({ project_id: projectA, expected_version: 1, name: 'No' })
+			).isError,
+		).toBe(true)
+		expect(
+			(
+				await getRegisteredTool(
+					readOnlyServer,
+					'delete_project',
+				)({ project_id: projectA, expected_version: 1 })
+			).isError,
+		).toBe(true)
+	})
+
+	it('registers task move, duplicate, reorder, and delete tools with scope and dry_run checks', async () => {
+		const multiProjectActor: ActorContext = {
+			...readWriteAgent,
+			allowedProjectIds: [projectA, projectB],
+		}
+		const { services, recordedActivities } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, multiProjectActor, services)
+
+		const moveResponse = await getRegisteredTool(
+			server,
+			'move_task',
+		)({
+			task_id: taskId,
+			expected_version: 1,
+			target_project_id: projectB,
+			status: 'doing',
+		})
+		expect(moveResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(moveResponse)).task.project_id).toBe(projectB)
+
+		const singleScopeServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(singleScopeServer, fakeDb, readWriteAgent, services)
+		const forbiddenMove = await getRegisteredTool(
+			singleScopeServer,
+			'move_task',
+		)({
+			task_id: taskId,
+			expected_version: 1,
+			target_project_id: projectB,
+		})
+		expect(forbiddenMove.isError).toBe(true)
+		expect(readToolText(forbiddenMove)).toContain('not scoped to this project')
+
+		const duplicateResponse = await getRegisteredTool(
+			server,
+			'duplicate_task',
+		)({ task_id: taskId })
+		expect(duplicateResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(duplicateResponse)).task.color).toBe('amber')
+
+		const reorderResponse = await getRegisteredTool(
+			server,
+			'reorder_tasks',
+		)({
+			project_id: projectA,
+			status: 'todo',
+			items: [
+				{ id: taskId, expected_version: 1 },
+				{ id: parentTaskId, expected_version: 2 },
+			],
+		})
+		expect(reorderResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(reorderResponse)).tasks).toHaveLength(2)
+
+		const deleteResponse = await getRegisteredTool(
+			server,
+			'delete_task',
+		)({
+			task_id: taskId,
+			expected_version: 1,
+		})
+		expect(deleteResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(deleteResponse)).deleted.id).toBe(taskId)
+		expect(recordedActivities.map((entry) => entry.action)).toEqual([
+			'move_task',
+			'duplicate_task',
+			'reorder_tasks',
+			'delete_task',
+		])
 	})
 })

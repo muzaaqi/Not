@@ -247,13 +247,21 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		expect(tools.sort()).toEqual([
 			'append_to_note',
 			'create_note',
+			'create_project',
 			'create_task',
+			'delete_project',
+			'delete_task',
+			'duplicate_task',
 			'get_note',
 			'get_project_state',
 			'get_task',
 			'link_task_note',
+			'list_active_tasks',
 			'list_projects',
 			'list_tasks',
+			'move_task',
+			'reorder_tasks',
+			'update_project',
 			'update_task',
 		])
 		expect(releaseCount()).toBe(2)

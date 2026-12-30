@@ -18,10 +18,12 @@ import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
 import { NullableCardColorInputSchema } from '../utils/card-color'
 import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
+import { registerProjectWriteTools } from './project-write-tools'
+import { registerExtraTaskWriteTools } from './task-write-tools'
 
 export { computeRequestHash }
 
-const IdempotencyKeySchema = z.string().trim().min(1).max(128).optional()
+export const IdempotencyKeySchema = z.string().trim().min(1).max(128).optional()
 
 const CreateTaskInputSchema = z.object({
 	project_id: z.uuid(),
@@ -75,9 +77,16 @@ const LinkTaskNoteInputSchema = z.object({
 export type McpWriteServices = {
 	withTransaction: <Result>(db: Db, work: (transaction: Db) => Promise<Result>) => Promise<Result>
 	getProject: typeof ProjectsService.getById
+	createProject: typeof ProjectsService.create
+	updateProject: typeof ProjectsService.update
+	removeProject: typeof ProjectsService.remove
 	createTask: typeof TasksService.create
 	getTask: typeof TasksService.getById
 	updateTask: typeof TasksService.update
+	moveTask: typeof TasksService.move
+	duplicateTask: typeof TasksService.duplicate
+	reorderTasks: typeof TasksService.reorder
+	removeTask: typeof TasksService.remove
 	createNote: typeof NotesService.create
 	getNote: typeof NotesService.getById
 	appendNote: typeof NotesService.append
@@ -90,9 +99,16 @@ export type McpWriteServices = {
 const defaultMcpWriteServices: McpWriteServices = {
 	withTransaction: (db, work) => db.transaction(work),
 	getProject: ProjectsService.getById,
+	createProject: ProjectsService.create,
+	updateProject: ProjectsService.update,
+	removeProject: ProjectsService.remove,
 	createTask: TasksService.create,
 	getTask: TasksService.getById,
 	updateTask: TasksService.update,
+	moveTask: TasksService.move,
+	duplicateTask: TasksService.duplicate,
+	reorderTasks: TasksService.reorder,
+	removeTask: TasksService.remove,
 	createNote: NotesService.create,
 	getNote: NotesService.getById,
 	appendNote: NotesService.append,
@@ -102,7 +118,7 @@ const defaultMcpWriteServices: McpWriteServices = {
 	completeIdempotency: McpIdempotencyService.complete,
 }
 
-function assertUnarchivedProject(project: { archived_at: string | null }): void {
+export function assertUnarchivedProject(project: { archived_at: string | null }): void {
 	if (project.archived_at !== null) {
 		throw new ConflictError('Archived project is read-only; unarchive it first')
 	}
@@ -198,7 +214,7 @@ export async function executeIdempotentWrite(params: {
 	})
 }
 
-async function runWriteTool(
+export async function runWriteTool(
 	actor: ActorContext,
 	required: PermissionRequirement[],
 	work: () => Promise<unknown>,
@@ -218,6 +234,8 @@ export function registerWriteTools(
 	actor: ActorContext,
 	services: McpWriteServices = defaultMcpWriteServices,
 ): void {
+	registerProjectWriteTools(server, db, actor, services)
+	registerExtraTaskWriteTools(server, db, actor, services)
 	server.registerTool(
 		'create_task',
 		{
