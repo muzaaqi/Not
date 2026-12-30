@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, snakeCase, text, unique, uuid } from 'drizzle-orm/pg-core'
-import { baseColumns, taskStatus } from './base'
+import { baseColumns, cardColor, taskStatus } from './base'
 import { projects } from './projects'
 
 export const tasks = snakeCase.table(
@@ -14,6 +14,7 @@ export const tasks = snakeCase.table(
 		title: text().notNull(),
 		status: taskStatus().notNull().default('todo'),
 		description: text().notNull().default(''),
+		color: cardColor(),
 		position: integer().notNull().default(0),
 	},
 	(table) => [
