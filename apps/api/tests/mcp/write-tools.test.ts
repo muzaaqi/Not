@@ -566,12 +566,12 @@ describe('registerWriteTools', () => {
 		expect(recordedActivities).toHaveLength(0)
 	})
 
-	it('supports curated card colors on create_task, update_task, and create_note', async () => {
-		const { services } = makeFakeServices()
+	it('supports curated card colors on create_task, update_task, and create_note and records activity snapshots', async () => {
+		const { services, recordedActivities } = makeFakeServices()
 		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
 		registerWriteTools(server, fakeDb, readWriteAgent, services)
 
-		const taskRes = await getRegisteredTool(
+		const taskResponse = await getRegisteredTool(
 			server,
 			'create_task',
 		)({
@@ -579,10 +579,10 @@ describe('registerWriteTools', () => {
 			title: 'Tinted task',
 			color: 'sky',
 		})
-		expect(taskRes.isError).toBeUndefined()
-		expect(JSON.parse(readToolText(taskRes)).task.color).toBe('sky')
+		expect(taskResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(taskResponse)).task.color).toBe('sky')
 
-		const updateRes = await getRegisteredTool(
+		const updateResponse = await getRegisteredTool(
 			server,
 			'update_task',
 		)({
@@ -590,10 +590,10 @@ describe('registerWriteTools', () => {
 			expected_version: 1,
 			color: null,
 		})
-		expect(updateRes.isError).toBeUndefined()
-		expect(JSON.parse(readToolText(updateRes)).task.color).toBeNull()
+		expect(updateResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(updateResponse)).task.color).toBeNull()
 
-		const noteRes = await getRegisteredTool(
+		const noteResponse = await getRegisteredTool(
 			server,
 			'create_note',
 		)({
@@ -601,7 +601,13 @@ describe('registerWriteTools', () => {
 			title: 'Tinted note',
 			color: 'sage',
 		})
-		expect(noteRes.isError).toBeUndefined()
-		expect(JSON.parse(readToolText(noteRes)).note.color).toBe('sage')
+		expect(noteResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(noteResponse)).note.color).toBe('sage')
+
+		expect(recordedActivities).toHaveLength(3)
+		expect((recordedActivities[0]?.afterSnapshot as Record<string, unknown> | undefined)?.color).toBe('sky')
+		expect((recordedActivities[1]?.beforeSnapshot as Record<string, unknown> | undefined)?.color).toBeNull()
+		expect((recordedActivities[1]?.afterSnapshot as Record<string, unknown> | undefined)?.color).toBeNull()
+		expect((recordedActivities[2]?.afterSnapshot as Record<string, unknown> | undefined)?.color).toBe('sage')
 	})
 })

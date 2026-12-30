@@ -292,6 +292,7 @@ export function registerWriteTools(
 								title: task.title,
 								description: task.description,
 								status: task.status,
+								color: task.color,
 								position: task.position,
 								version: task.version,
 							},
@@ -362,6 +363,7 @@ export function registerWriteTools(
 							title: existing.title,
 							description: existing.description,
 							status: existing.status,
+							color: existing.color,
 							position: existing.position,
 						}
 						const updated = await services.updateTask(
@@ -391,6 +393,7 @@ export function registerWriteTools(
 								title: updated.title,
 								description: updated.description,
 								status: updated.status,
+								color: updated.color,
 								position: updated.position,
 								version: updated.version,
 							},
@@ -405,7 +408,7 @@ export function registerWriteTools(
 		'create_note',
 		{
 			description:
-				'Create a Markdown note in a project. Title max 200 chars, body max 200000 chars. Returns bounded { note: { id, project_id, title, body_preview (max 240 chars), body_length, pinned_at, version, updated_at } } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scope: notes:write.',
+				'Create a Markdown note in a project. Title max 200 chars, body max 200000 chars. Returns bounded { note: { id, project_id, title, body_preview (max 240 chars), body_length, color, pinned_at, version, updated_at } } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scope: notes:write.',
 			inputSchema: CreateNoteInputSchema,
 		},
 		(args) =>
@@ -458,6 +461,7 @@ export function registerWriteTools(
 							beforeSnapshot: null,
 							afterSnapshot: {
 								title: note.title,
+								color: note.color,
 								version: note.version,
 							},
 						})

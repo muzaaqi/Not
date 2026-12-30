@@ -148,11 +148,25 @@ Future<void> showNoteActionsSheet(
                 selectedColor: note.color,
                 onSelected: (color) async {
                   Navigator.of(sheetContext).pop();
-                  await controller.updateNote(
-                    noteId: note.id,
-                    color: color,
-                    clearColor: color == null && note.color != null,
-                  );
+                  try {
+                    await controller.updateNote(
+                      noteId: note.id,
+                      color: color,
+                      clearColor: color == null && note.color != null,
+                    );
+                  } on Object {
+                    if (messenger != null && messenger.mounted) {
+                      messenger
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            behavior: SnackBarBehavior.floating,
+                            duration: NotDuration.toast,
+                            content: Text(AppStrings.errorUnknown),
+                          ),
+                        );
+                    }
+                  }
                 },
               ),
             ),

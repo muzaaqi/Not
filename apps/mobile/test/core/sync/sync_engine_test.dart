@@ -733,4 +733,68 @@ void main() {
 
     expect(await database.getProjectById('proj_user_a'), isNull);
   });
+
+  test('pushOutbox distinguishes explicit null color clear from omitted color on PATCH', () async {
+    final capturedBodies = <PatchProjectsByProjectIdRequest>[];
+    when(
+      () => apiClient.patchProjectsByProjectId(
+        projectId: 'proj_color',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((invocation) async {
+      final body =
+          invocation.namedArguments[#body] as PatchProjectsByProjectIdRequest;
+      capturedBodies.add(body);
+      return PatchProjectsByProjectIdResponse200(
+        id: 'proj_color',
+        name: 'Color Proj',
+        icon: null,
+        color: body.color?.value == null
+            ? null
+            : PatchProjectsByProjectIdResponse200Color.fromJson(
+                body.color!.value!.toJson(),
+              ),
+        isInbox: false,
+        pinnedAt: null,
+        archivedAt: null,
+        createdBy: PatchProjectsByProjectIdResponse200CreatedBy.human,
+        createdByLabel: null,
+        createdAt: now,
+        updatedAt: now,
+        version: body.expectedVersion + 1,
+      );
+    });
+
+    await database.enqueueOutbox(
+      entityType: 'projects',
+      entityId: 'proj_color',
+      operation: 'update',
+      expectedVersion: 1,
+      payloadJson: jsonEncode({'color': 'sky'}),
+      createdAt: now,
+    );
+    await database.enqueueOutbox(
+      entityType: 'projects',
+      entityId: 'proj_color',
+      operation: 'update',
+      expectedVersion: 2,
+      payloadJson: jsonEncode({'name': 'Renamed'}),
+      createdAt: now.add(const Duration(seconds: 1)),
+    );
+    await database.enqueueOutbox(
+      entityType: 'projects',
+      entityId: 'proj_color',
+      operation: 'update',
+      expectedVersion: 3,
+      payloadJson: jsonEncode({'color': null}),
+      createdAt: now.add(const Duration(seconds: 2)),
+    );
+
+    await syncEngine.pushOutbox();
+
+    expect(capturedBodies, hasLength(3));
+    expect(capturedBodies[0].toJson(), {'expected_version': 1, 'color': 'sky'});
+    expect(capturedBodies[1].toJson().containsKey('color'), isFalse);
+    expect(capturedBodies[2].toJson(), {'expected_version': 3, 'color': null});
+  });
 }

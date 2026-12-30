@@ -367,6 +367,17 @@ class SyncEngine {
     );
   }
 
+  ({T? value})? _parseNullableColor<T>(
+    Map<String, Object?> payload,
+    T Function(Object?) fromJson,
+  ) {
+    if (!payload.containsKey('color')) {
+      return null;
+    }
+    final raw = payload['color'];
+    return (value: raw == null ? null : fromJson(raw));
+  }
+
   Future<void> _dispatchOperation(
     OutboxOperation op,
     Map<String, Object?> payload,
@@ -375,19 +386,14 @@ class SyncEngine {
     switch ((op.entityType, op.operation)) {
       case ('projects', 'create'):
         final hasIcon = payload.containsKey('icon');
-        final hasColor = payload.containsKey('color');
-        final colorValue = payload['color'] as String?;
         final remote = await apiClient.postProjects(
           body: PostProjectsRequest(
             name: payload['name'] as String,
             icon: hasIcon ? (value: payload['icon'] as String?) : null,
-            color: hasColor
-                ? (
-                    value: colorValue == null
-                        ? null
-                        : PostProjectsRequestColor.fromJson(colorValue),
-                  )
-                : null,
+            color: _parseNullableColor(
+              payload,
+              PostProjectsRequestColor.fromJson,
+            ),
           ),
         );
         if (generation != _sessionGeneration) {
@@ -429,23 +435,16 @@ class SyncEngine {
         final version =
             op.expectedVersion ?? (payload['expected_version'] as int);
         final hasIcon = payload.containsKey('icon');
-        final hasColor = payload.containsKey('color');
-        final colorValue = payload['color'] as String?;
         final remote = await apiClient.patchProjectsByProjectId(
           projectId: op.entityId,
           body: PatchProjectsByProjectIdRequest(
             expectedVersion: version,
             name: payload['name'] as String?,
             icon: hasIcon ? (value: payload['icon'] as String?) : null,
-            color: hasColor
-                ? (
-                    value: colorValue == null
-                        ? null
-                        : PatchProjectsByProjectIdRequestColor.fromJson(
-                            colorValue,
-                          ),
-                  )
-                : null,
+            color: _parseNullableColor(
+              payload,
+              PatchProjectsByProjectIdRequestColor.fromJson,
+            ),
             pinned: payload['pinned'] as bool?,
             archived: payload['archived'] as bool?,
           ),
@@ -485,8 +484,6 @@ class SyncEngine {
         );
       case ('tasks', 'create'):
         final statusText = payload['status'] as String?;
-        final hasColor = payload.containsKey('color');
-        final colorValue = payload['color'] as String?;
         final remote = await apiClient.postProjectsByProjectIdTasks(
           projectId: payload['project_id'] as String,
           body: PostProjectsByProjectIdTasksRequest(
@@ -495,15 +492,10 @@ class SyncEngine {
             status: statusText != null
                 ? PostProjectsByProjectIdTasksRequestStatus.fromJson(statusText)
                 : null,
-            color: hasColor
-                ? (
-                    value: colorValue == null
-                        ? null
-                        : PostProjectsByProjectIdTasksRequestColor.fromJson(
-                            colorValue,
-                          ),
-                  )
-                : null,
+            color: _parseNullableColor(
+              payload,
+              PostProjectsByProjectIdTasksRequestColor.fromJson,
+            ),
             parentId: payload.containsKey('parent_id')
                 ? (value: payload['parent_id'] as String?)
                 : null,
@@ -547,8 +539,6 @@ class SyncEngine {
         final version =
             op.expectedVersion ?? (payload['expected_version'] as int);
         final statusText = payload['status'] as String?;
-        final hasColor = payload.containsKey('color');
-        final colorValue = payload['color'] as String?;
         final remote = await apiClient.patchTasksByTaskId(
           taskId: op.entityId,
           body: PatchTasksByTaskIdRequest(
@@ -558,13 +548,10 @@ class SyncEngine {
             status: statusText != null
                 ? PatchTasksByTaskIdRequestStatus.fromJson(statusText)
                 : null,
-            color: hasColor
-                ? (
-                    value: colorValue == null
-                        ? null
-                        : PatchTasksByTaskIdRequestColor.fromJson(colorValue),
-                  )
-                : null,
+            color: _parseNullableColor(
+              payload,
+              PatchTasksByTaskIdRequestColor.fromJson,
+            ),
             position: payload['position'] as int?,
           ),
         );
@@ -781,22 +768,15 @@ class SyncEngine {
           syncState: SyncState.synced,
         );
       case ('notes', 'create'):
-        final hasColor = payload.containsKey('color');
-        final colorValue = payload['color'] as String?;
         final remote = await apiClient.postProjectsByProjectIdNotes(
           projectId: payload['project_id'] as String,
           body: PostProjectsByProjectIdNotesRequest(
             title: payload['title'] as String,
             bodyMarkdown: payload['body_markdown'] as String?,
-            color: hasColor
-                ? (
-                    value: colorValue == null
-                        ? null
-                        : PostProjectsByProjectIdNotesRequestColor.fromJson(
-                            colorValue,
-                          ),
-                  )
-                : null,
+            color: _parseNullableColor(
+              payload,
+              PostProjectsByProjectIdNotesRequestColor.fromJson,
+            ),
             pinned: payload['pinned'] as bool?,
           ),
         );
@@ -852,21 +832,16 @@ class SyncEngine {
       case ('notes', 'update'):
         final version =
             op.expectedVersion ?? (payload['expected_version'] as int);
-        final hasColor = payload.containsKey('color');
-        final colorValue = payload['color'] as String?;
         final remote = await apiClient.patchNotesByNoteId(
           noteId: op.entityId,
           body: PatchNotesByNoteIdRequest(
             expectedVersion: version,
             title: payload['title'] as String?,
             bodyMarkdown: payload['body_markdown'] as String?,
-            color: hasColor
-                ? (
-                    value: colorValue == null
-                        ? null
-                        : PatchNotesByNoteIdRequestColor.fromJson(colorValue),
-                  )
-                : null,
+            color: _parseNullableColor(
+              payload,
+              PatchNotesByNoteIdRequestColor.fromJson,
+            ),
             pinned: payload['pinned'] as bool?,
           ),
         );

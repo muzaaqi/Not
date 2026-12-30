@@ -105,14 +105,14 @@ class _ColorSwatchOption extends StatelessWidget {
           child: Center(
             child: AnimatedContainer(
               duration: NotDuration.fast,
-              width: 34,
-              height: 34,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
                 color: fillColor,
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: borderColor,
-                  width: isSelected ? 2 : NotBorder.width,
+                  width: isSelected ? NotBorder.focusWidth : NotBorder.width,
                 ),
               ),
               child: isSelected

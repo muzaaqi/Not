@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../../db/client'
 import { tasks } from '../../../db/schema'
 import type { ActorContext } from '../../../middleware/auth'
+import { CardColorSchema } from '../../../utils/card-color'
 import { ConflictError, MAX_PG_INT, UnprocessableError } from '../../../utils/errors'
 import { LinksService } from '../../links/service'
 import { assertProjectMember } from '../../projects/access'
@@ -486,6 +487,12 @@ export const taskMutations = {
 		if (typeof snapshot.description === 'string') patch.description = snapshot.description
 		if (snapshot.status === 'todo' || snapshot.status === 'doing' || snapshot.status === 'done') {
 			patch.status = snapshot.status
+		}
+		if ('color' in snapshot) {
+			const parsedColor = CardColorSchema.nullable().safeParse(snapshot.color)
+			if (parsedColor.success) {
+				patch.color = parsedColor.data
+			}
 		}
 		if (
 			typeof snapshot.position === 'number' &&

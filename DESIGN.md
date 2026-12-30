@@ -158,6 +158,8 @@ Replace the color variables in the generated stylesheet with the block below and
 	--warning-foreground: oklch(0.99 0 0);
 	--warning-soft: oklch(0.94 0.06 85);
 	--warning-soft-foreground: oklch(0.36 0.08 65);
+	--rose-soft: oklch(0.89 0.04 12);
+	--rose-soft-foreground: oklch(0.31 0.08 14);
 	--agent: oklch(0.5 0.075 195);
 	--agent-foreground: oklch(0.99 0 0);
 	--agent-soft: oklch(0.93 0.04 195);
@@ -215,6 +217,8 @@ Replace the color variables in the generated stylesheet with the block below and
 	--warning-foreground: oklch(0.22 0.04 80);
 	--warning-soft: oklch(0.32 0.06 75);
 	--warning-soft-foreground: oklch(0.92 0.07 85);
+	--rose-soft: oklch(0.28 0.05 10);
+	--rose-soft-foreground: oklch(0.9 0.05 12);
 	--agent: oklch(0.8 0.1 195);
 	--agent-foreground: oklch(0.2 0.03 195);
 	--agent-soft: oklch(0.3 0.05 195);
@@ -257,6 +261,8 @@ Replace the color variables in the generated stylesheet with the block below and
 	--color-warning-foreground: var(--warning-foreground);
 	--color-warning-soft: var(--warning-soft);
 	--color-warning-soft-foreground: var(--warning-soft-foreground);
+	--color-rose-soft: var(--rose-soft);
+	--color-rose-soft-foreground: var(--rose-soft-foreground);
 	--color-agent: var(--agent);
 	--color-agent-foreground: var(--agent-foreground);
 	--color-agent-soft: var(--agent-soft);

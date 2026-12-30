@@ -7,16 +7,18 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   test('migrates Drift database from schemaVersion 1 to 2 preserving rows with null color', () async {
-    final tempDir = await Directory.systemTemp.createTemp('not_drift_v1_v2_');
+    final tempDirectory = await Directory.systemTemp.createTemp(
+      'not_drift_v1_v2_',
+    );
     addTearDown(() async {
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
+      if (await tempDirectory.exists()) {
+        await tempDirectory.delete(recursive: true);
       }
     });
-    final dbFile = File('${tempDir.path}/not_offline.sqlite');
+    final databaseFile = File('${tempDirectory.path}/not_offline.sqlite');
 
-    final raw = sqlite.sqlite3.open(dbFile.path);
-    raw.execute('''
+    final rawDatabase = sqlite.sqlite3.open(databaseFile.path);
+    rawDatabase.execute('''
       CREATE TABLE local_projects (
         id TEXT NOT NULL PRIMARY KEY,
         name TEXT NOT NULL,
@@ -90,19 +92,20 @@ void main() {
       );
       PRAGMA user_version = 1;
     ''');
-    final nowSec = DateTime.utc(2026, 12, 20).millisecondsSinceEpoch ~/ 1000;
-    raw.execute(
-      "INSERT INTO local_projects (id, name, created_by, created_at, updated_at) VALUES ('p1', 'General', 'human', $nowSec, $nowSec)",
+    final nowSeconds =
+        DateTime.utc(2026, 12, 20).millisecondsSinceEpoch ~/ 1000;
+    rawDatabase.execute(
+      "INSERT INTO local_projects (id, name, created_by, created_at, updated_at) VALUES ('p1', 'General', 'human', $nowSeconds, $nowSeconds)",
     );
-    raw.execute(
-      "INSERT INTO local_tasks (id, project_id, title, status, created_by, created_at, updated_at) VALUES ('t1', 'p1', 'Task 1', 'todo', 'human', $nowSec, $nowSec)",
+    rawDatabase.execute(
+      "INSERT INTO local_tasks (id, project_id, title, status, created_by, created_at, updated_at) VALUES ('t1', 'p1', 'Task 1', 'todo', 'human', $nowSeconds, $nowSeconds)",
     );
-    raw.execute(
-      "INSERT INTO local_notes (id, project_id, title, created_by, created_at, updated_at) VALUES ('n1', 'p1', 'Note 1', 'human', $nowSec, $nowSec)",
+    rawDatabase.execute(
+      "INSERT INTO local_notes (id, project_id, title, created_by, created_at, updated_at) VALUES ('n1', 'p1', 'Note 1', 'human', $nowSeconds, $nowSeconds)",
     );
-    raw.close();
+    rawDatabase.close();
 
-    final db = AppDatabase(NativeDatabase(dbFile));
+    final db = AppDatabase(NativeDatabase(databaseFile));
     addTearDown(db.close);
 
     expect(db.schemaVersion, 2);
