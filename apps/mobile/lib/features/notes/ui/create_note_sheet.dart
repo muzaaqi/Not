@@ -51,6 +51,7 @@ class _CreateNoteSheetBody extends ConsumerStatefulWidget {
 class _CreateNoteSheetBodyState extends ConsumerState<_CreateNoteSheetBody> {
   final TextEditingController _titleController = TextEditingController();
   String? _selectedProjectId;
+  NotCardColor? _selectedColor;
   NoteTemplateKind _template = NoteTemplateKind.blank;
   String? _errorText;
   bool _isSubmitting = false;
@@ -103,6 +104,7 @@ class _CreateNoteSheetBodyState extends ConsumerState<_CreateNoteSheetBody> {
             projectId: targetProjectId,
             title: trimmed,
             bodyMarkdown: buildNoteTemplateMarkdown(_template),
+            color: _selectedColor,
           );
       if (!mounted) {
         return;
@@ -157,6 +159,12 @@ class _CreateNoteSheetBodyState extends ConsumerState<_CreateNoteSheetBody> {
             }
           },
           onSubmitted: (_) => _submit(selectedProjectId),
+        ),
+        const SizedBox(height: NotSpacing.lg),
+        NotColorSwatchPicker(
+          selectedColor: _selectedColor,
+          enabled: !_isSubmitting,
+          onSelected: (color) => setState(() => _selectedColor = color),
         ),
         const SizedBox(height: NotSpacing.lg),
         Text(AppStrings.noteTemplateLabel, style: textTheme.labelLarge),

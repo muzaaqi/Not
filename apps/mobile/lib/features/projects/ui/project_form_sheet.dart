@@ -38,6 +38,7 @@ class _ProjectFormSheetBody extends ConsumerStatefulWidget {
 
 class _ProjectFormSheetBodyState extends ConsumerState<_ProjectFormSheetBody> {
   late final TextEditingController _nameController;
+  NotCardColor? _selectedColor;
   String? _errorText;
   bool _isSubmitting = false;
 
@@ -49,6 +50,7 @@ class _ProjectFormSheetBodyState extends ConsumerState<_ProjectFormSheetBody> {
     _nameController = TextEditingController(
       text: widget.existingProject?.name ?? '',
     );
+    _selectedColor = widget.existingProject?.color;
   }
 
   @override
@@ -78,6 +80,9 @@ class _ProjectFormSheetBodyState extends ConsumerState<_ProjectFormSheetBody> {
         await controller.updateProject(
           projectId: widget.existingProject!.id,
           name: trimmed,
+          color: _selectedColor,
+          clearColor:
+              _selectedColor == null && widget.existingProject!.color != null,
         );
         if (!mounted) {
           return;
@@ -86,7 +91,10 @@ class _ProjectFormSheetBodyState extends ConsumerState<_ProjectFormSheetBody> {
         return;
       }
 
-      final created = await controller.createProject(name: trimmed);
+      final created = await controller.createProject(
+        name: trimmed,
+        color: _selectedColor,
+      );
       if (!mounted) {
         return;
       }
@@ -121,6 +129,12 @@ class _ProjectFormSheetBodyState extends ConsumerState<_ProjectFormSheetBody> {
             }
           },
           onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: NotSpacing.lg),
+        NotColorSwatchPicker(
+          selectedColor: _selectedColor,
+          enabled: !_isSubmitting,
+          onSelected: (color) => setState(() => _selectedColor = color),
         ),
         const SizedBox(height: NotSpacing.xl),
         Row(

@@ -139,6 +139,24 @@ Future<void> showNoteActionsSheet(
           ),
           const SizedBox(height: NotSpacing.sm),
           if (!isReadOnly) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NotSpacing.sm,
+                vertical: NotSpacing.xs,
+              ),
+              child: NotColorSwatchPicker(
+                selectedColor: note.color,
+                onSelected: (color) async {
+                  Navigator.of(sheetContext).pop();
+                  await controller.updateNote(
+                    noteId: note.id,
+                    color: color,
+                    clearColor: color == null && note.color != null,
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: NotSpacing.xs),
             ListTile(
               minTileHeight: NotSizes.minTouchTarget,
               leading: Icon(

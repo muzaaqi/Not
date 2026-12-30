@@ -34,10 +34,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.addColumn(localProjects, localProjects.color);
+        await migrator.addColumn(localTasks, localTasks.color);
+        await migrator.addColumn(localNotes, localNotes.color);
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
@@ -80,6 +87,7 @@ class AppDatabase extends _$AppDatabase {
     required String id,
     required String name,
     String? icon,
+    String? color,
     required bool isInbox,
     DateTime? pinnedAt,
     DateTime? archivedAt,
@@ -96,6 +104,7 @@ class AppDatabase extends _$AppDatabase {
         id: id,
         name: name,
         icon: Value(icon),
+        color: Value(color),
         isInbox: Value(isInbox),
         pinnedAt: Value(pinnedAt),
         archivedAt: Value(archivedAt),
@@ -219,6 +228,7 @@ class AppDatabase extends _$AppDatabase {
     required String title,
     required String status,
     required String description,
+    String? color,
     required int position,
     required String createdBy,
     String? createdByLabel,
@@ -236,6 +246,7 @@ class AppDatabase extends _$AppDatabase {
         title: title,
         status: status,
         description: Value(description),
+        color: Value(color),
         position: Value(position),
         createdBy: createdBy,
         createdByLabel: Value(createdByLabel),
@@ -306,6 +317,7 @@ class AppDatabase extends _$AppDatabase {
     required String title,
     required String bodyPreview,
     String? bodyMarkdown,
+    String? color,
     DateTime? pinnedAt,
     required String createdBy,
     String? createdByLabel,
@@ -322,6 +334,7 @@ class AppDatabase extends _$AppDatabase {
         title: title,
         bodyPreview: Value(bodyPreview),
         bodyMarkdown: Value(bodyMarkdown),
+        color: Value(color),
         pinnedAt: Value(pinnedAt),
         createdBy: createdBy,
         createdByLabel: Value(createdByLabel),

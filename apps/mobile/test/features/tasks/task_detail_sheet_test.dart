@@ -37,6 +37,8 @@ class _FakeTasksController extends TasksController {
     String? title,
     String? description,
     TaskStatus? status,
+    NotCardColor? color,
+    bool clearColor = false,
     int? position,
   }) async {
     _log.updates.add((
@@ -53,6 +55,7 @@ class _FakeTasksController extends TasksController {
     required String title,
     String description = '',
     TaskStatus status = TaskStatus.todo,
+    NotCardColor? color,
     String? parentId,
   }) async {
     _log.creates.add((projectId: projectId, title: title, parentId: parentId));

@@ -453,9 +453,18 @@ class _ProjectCard extends ConsumerWidget {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
     final hasCustomIcon = project.icon != null && project.icon!.isNotEmpty;
+    final tint = resolveCardColors(context, project.color);
+    final isTinted = tint.background != null;
+    final titleColor = tint.foreground ?? scheme.onSurface;
+    final iconColor =
+        tint.foreground ??
+        (project.isInbox ? scheme.primary : scheme.onSurfaceVariant);
 
     final card = NotCard(
       size: NotCardSize.sm,
+      color: tint.background,
+      showShadow: !isTinted,
+      borderColor: isTinted ? Colors.transparent : null,
       onTap: () {
         GoRouter.maybeOf(context)?.go(AppRoutes.projectBoard(project.id));
       },
@@ -469,7 +478,9 @@ class _ProjectCard extends ConsumerWidget {
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
+                    color: isTinted
+                        ? titleColor.withValues(alpha: 0.12)
+                        : scheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(NotRadius.lg),
                   ),
                   child: Padding(
@@ -482,9 +493,7 @@ class _ProjectCard extends ConsumerWidget {
                                   ? LucideIcons.inbox
                                   : LucideIcons.folderKanban,
                               size: NotIconSize.md,
-                              color: project.isInbox
-                                  ? scheme.primary
-                                  : scheme.onSurfaceVariant,
+                              color: iconColor,
                             ),
                     ),
                   ),
@@ -496,7 +505,7 @@ class _ProjectCard extends ConsumerWidget {
                   project.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium,
+                  style: textTheme.titleMedium?.copyWith(color: titleColor),
                 ),
               ),
               if (project.pinnedAt != null) ...[
@@ -506,7 +515,7 @@ class _ProjectCard extends ConsumerWidget {
                   child: Icon(
                     LucideIcons.pin,
                     size: NotIconSize.sm,
-                    color: scheme.primary,
+                    color: tint.foreground ?? scheme.primary,
                   ),
                 ),
               ],

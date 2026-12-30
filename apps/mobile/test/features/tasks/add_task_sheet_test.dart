@@ -38,6 +38,7 @@ class _FakeTasksController extends TasksController {
     required String title,
     String description = '',
     TaskStatus status = TaskStatus.todo,
+    NotCardColor? color,
     String? parentId,
   }) async {
     _counter += 1;

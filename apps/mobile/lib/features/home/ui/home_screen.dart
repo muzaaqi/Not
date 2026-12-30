@@ -782,9 +782,16 @@ class _ActiveTaskPreviewCard extends StatelessWidget {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
     final description = activeTask.task.description.trim();
+    final tint = resolveCardColors(context, activeTask.task.color);
+    final isTinted = tint.background != null;
+    final titleColor = tint.foreground ?? scheme.onSurface;
+    final mutedColor = tint.mutedForeground ?? scheme.onSurfaceVariant;
 
     return NotCard(
       size: NotCardSize.sm,
+      color: tint.background,
+      showShadow: !isTinted,
+      borderColor: isTinted ? Colors.transparent : null,
       onTap: onTap,
       child: Row(
         children: [
@@ -796,7 +803,7 @@ class _ActiveTaskPreviewCard extends StatelessWidget {
                   activeTask.task.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall,
+                  style: textTheme.titleSmall?.copyWith(color: titleColor),
                 ),
                 if (description.isNotEmpty) ...[
                   const SizedBox(height: NotSpacing.xxs),
@@ -804,9 +811,7 @@ class _ActiveTaskPreviewCard extends StatelessWidget {
                     description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: textTheme.bodySmall?.copyWith(color: mutedColor),
                   ),
                 ],
                 const SizedBox(height: NotSpacing.sm),
@@ -841,7 +846,7 @@ class _ActiveTaskPreviewCard extends StatelessWidget {
           Icon(
             LucideIcons.chevronRight,
             size: NotIconSize.sm,
-            color: scheme.onSurfaceVariant,
+            color: mutedColor,
           ),
         ],
       ),

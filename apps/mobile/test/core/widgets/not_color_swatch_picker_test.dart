@@ -5,44 +5,45 @@ import 'package:not_mobile/core/theme/theme.dart';
 import 'package:not_mobile/core/widgets/widgets.dart';
 
 void main() {
-  testWidgets('renders 7 swatches with 48dp targets and checkmark on selected', (
-    tester,
-  ) async {
-    NotCardColor? lastSelected = NotCardColor.slate;
+  testWidgets(
+    'renders 7 swatches with 48dp targets and checkmark on selected',
+    (tester) async {
+      NotCardColor? lastSelected = NotCardColor.slate;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: NotTheme.light(),
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) {
-              return NotColorSwatchPicker(
-                selectedColor: lastSelected,
-                onSelected: (next) => setState(() => lastSelected = next),
-              );
-            },
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NotTheme.light(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return NotColorSwatchPicker(
+                  selectedColor: lastSelected,
+                  onSelected: (next) => setState(() => lastSelected = next),
+                );
+              },
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.byIcon(LucideIcons.check), findsOneWidget);
-    expect(find.bySemanticsLabel('Default'), findsOneWidget);
-    expect(find.bySemanticsLabel('Lavender'), findsOneWidget);
-    expect(find.bySemanticsLabel('Rose'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
+      expect(find.bySemanticsLabel('Default'), findsOneWidget);
+      expect(find.bySemanticsLabel('Lavender'), findsOneWidget);
+      expect(find.bySemanticsLabel('Rose'), findsOneWidget);
 
-    final size = tester.getSize(find.bySemanticsLabel('Lavender'));
-    expect(size.width, greaterThanOrEqualTo(48));
-    expect(size.height, greaterThanOrEqualTo(48));
+      final size = tester.getSize(find.bySemanticsLabel('Lavender'));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
 
-    await tester.tap(find.bySemanticsLabel('Lavender'));
-    await tester.pump();
-    expect(lastSelected, NotCardColor.lavender);
+      await tester.tap(find.bySemanticsLabel('Lavender'));
+      await tester.pump();
+      expect(lastSelected, NotCardColor.lavender);
 
-    await tester.tap(find.bySemanticsLabel('Default'));
-    await tester.pump();
-    expect(lastSelected, isNull);
-  });
+      await tester.tap(find.bySemanticsLabel('Default'));
+      await tester.pump();
+      expect(lastSelected, isNull);
+    },
+  );
 
   testWidgets('renders without overflow at 360x800 and 1.3x text scale', (
     tester,

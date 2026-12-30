@@ -10,6 +10,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../../core/theme/not_card_color.dart';
 import 'note_model.dart';
 
 class NotesRepository {
@@ -88,6 +89,7 @@ class NotesRepository {
           title: local.title,
           bodyPreview: local.bodyPreview,
           bodyMarkdown: remote.bodyMarkdown,
+          color: local.color,
           pinnedAt: local.pinnedAt,
           createdBy: local.createdBy,
           createdByLabel: local.createdByLabel,
@@ -104,6 +106,7 @@ class NotesRepository {
         title: remote.title,
         bodyPreview: preview,
         bodyMarkdown: remote.bodyMarkdown,
+        color: remote.color?.toJson(),
         pinnedAt: remote.pinnedAt,
         createdBy: remote.createdBy.toJson(),
         createdByLabel: remote.createdByLabel,
@@ -117,6 +120,7 @@ class NotesRepository {
         projectId: remote.projectId,
         title: remote.title,
         bodyMarkdown: remote.bodyMarkdown,
+        color: NotCardColor.fromWire(remote.color?.toJson()),
         pinnedAt: remote.pinnedAt,
         createdBy: remote.createdBy.toJson(),
         createdByLabel: remote.createdByLabel,
@@ -140,6 +144,7 @@ class NotesRepository {
     required String projectId,
     required String title,
     String bodyMarkdown = '',
+    NotCardColor? color,
     bool pinned = false,
   }) async {
     final trimmed = title.trim();
@@ -164,6 +169,7 @@ class NotesRepository {
         title: trimmed,
         bodyPreview: preview,
         bodyMarkdown: bodyMarkdown,
+        color: color?.wireValue,
         pinnedAt: pinned ? now : null,
         createdBy: 'human',
         version: 1,
@@ -179,6 +185,7 @@ class NotesRepository {
           'project_id': projectId,
           'title': trimmed,
           'body_markdown': bodyMarkdown,
+          if (color != null) 'color': color.wireValue,
           'pinned': pinned,
         }),
         createdAt: now,
@@ -191,6 +198,7 @@ class NotesRepository {
       projectId: projectId,
       title: trimmed,
       bodyMarkdown: bodyMarkdown,
+      color: color,
       pinnedAt: pinned ? now : null,
       createdBy: 'human',
       version: 1,
@@ -299,6 +307,8 @@ class NotesRepository {
     required String noteId,
     String? title,
     String? bodyMarkdown,
+    NotCardColor? color,
+    bool clearColor = false,
     bool? pinned,
   }) async {
     final existing = await database.getNoteById(noteId);
@@ -315,6 +325,8 @@ class NotesRepository {
     }
 
     final now = DateTime.now().toUtc();
+    final hasColorUpdate = clearColor || color != null;
+    final nextColor = clearColor ? null : (color?.wireValue ?? existing.color);
     final nextBody = bodyMarkdown ?? existing.bodyMarkdown;
     final nextPreview = bodyMarkdown != null
         ? _previewFromMarkdown(bodyMarkdown)
@@ -330,6 +342,7 @@ class NotesRepository {
         title: trimmedTitle ?? existing.title,
         bodyPreview: nextPreview,
         bodyMarkdown: nextBody,
+        color: nextColor,
         pinnedAt: nextPinnedAt,
         createdBy: existing.createdBy,
         createdByLabel: existing.createdByLabel,
@@ -346,6 +359,7 @@ class NotesRepository {
         payloadJson: jsonEncode({
           'title': ?trimmedTitle,
           'body_markdown': ?bodyMarkdown,
+          if (hasColorUpdate) 'color': nextColor,
           'pinned': ?pinned,
         }),
         createdAt: now,
@@ -387,6 +401,7 @@ class NotesRepository {
         title: existing.title,
         bodyPreview: existing.bodyPreview,
         bodyMarkdown: existing.bodyMarkdown,
+        color: existing.color,
         pinnedAt: existing.pinnedAt,
         createdBy: existing.createdBy,
         createdByLabel: existing.createdByLabel,
@@ -505,6 +520,7 @@ class NotesRepository {
         title: existing.title,
         bodyPreview: existing.bodyPreview,
         bodyMarkdown: existing.bodyMarkdown,
+        color: existing.color,
         pinnedAt: existing.pinnedAt,
         createdBy: existing.createdBy,
         createdByLabel: existing.createdByLabel,
@@ -539,6 +555,7 @@ class NotesRepository {
       projectId: row.projectId,
       title: row.title,
       bodyPreview: row.bodyPreview,
+      color: NotCardColor.fromWire(row.color),
       pinnedAt: row.pinnedAt,
       createdBy: row.createdBy,
       createdByLabel: row.createdByLabel,
@@ -560,6 +577,7 @@ class NotesRepository {
       projectId: row.projectId,
       title: row.title,
       bodyMarkdown: bodyMarkdown,
+      color: NotCardColor.fromWire(row.color),
       pinnedAt: row.pinnedAt,
       createdBy: row.createdBy,
       createdByLabel: row.createdByLabel,

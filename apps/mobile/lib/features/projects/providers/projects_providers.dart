@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/sync/sync_providers.dart';
+import '../../../core/theme/not_card_color.dart';
 import '../../notes/providers/notes_providers.dart';
 import '../../tasks/providers/tasks_providers.dart';
 import '../data/project_model.dart';
@@ -45,16 +46,22 @@ class ProjectsController extends _$ProjectsController {
   @override
   FutureOr<void> build() {}
 
-  Future<Project> createProject({required String name, String? icon}) {
+  Future<Project> createProject({
+    required String name,
+    String? icon,
+    NotCardColor? color,
+  }) {
     return ref
         .read(projectsRepositoryProvider)
-        .createProject(name: name, icon: icon);
+        .createProject(name: name, icon: icon, color: color);
   }
 
   Future<void> updateProject({
     required String projectId,
     String? name,
     ({String? value})? icon,
+    NotCardColor? color,
+    bool clearColor = false,
     bool? pinned,
     bool? archived,
   }) {
@@ -64,6 +71,8 @@ class ProjectsController extends _$ProjectsController {
           projectId: projectId,
           name: name,
           icon: icon,
+          color: color,
+          clearColor: clearColor,
           pinned: pinned,
           archived: archived,
         );

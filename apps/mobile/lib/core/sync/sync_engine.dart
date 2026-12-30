@@ -256,6 +256,7 @@ class SyncEngine {
             id: item.id,
             name: item.name,
             icon: item.icon,
+            color: item.color?.toJson(),
             isInbox: item.isInbox,
             pinnedAt: item.pinnedAt,
             archivedAt: item.archivedAt,
@@ -297,6 +298,7 @@ class SyncEngine {
               title: item.title,
               status: item.status.toJson(),
               description: item.description,
+              color: item.color?.toJson(),
               position: item.position,
               createdBy: item.createdBy.toJson(),
               createdByLabel: item.createdByLabel,
@@ -340,6 +342,7 @@ class SyncEngine {
             title: item.title,
             bodyPreview: item.bodyPreview,
             bodyMarkdown: cachedBody,
+            color: item.color?.toJson(),
             pinnedAt: item.pinnedAt,
             createdBy: item.createdBy.toJson(),
             createdByLabel: item.createdByLabel,
@@ -372,10 +375,19 @@ class SyncEngine {
     switch ((op.entityType, op.operation)) {
       case ('projects', 'create'):
         final hasIcon = payload.containsKey('icon');
+        final hasColor = payload.containsKey('color');
+        final colorValue = payload['color'] as String?;
         final remote = await apiClient.postProjects(
           body: PostProjectsRequest(
             name: payload['name'] as String,
             icon: hasIcon ? (value: payload['icon'] as String?) : null,
+            color: hasColor
+                ? (
+                    value: colorValue == null
+                        ? null
+                        : PostProjectsRequestColor.fromJson(colorValue),
+                  )
+                : null,
           ),
         );
         if (generation != _sessionGeneration) {
@@ -402,6 +414,7 @@ class SyncEngine {
           id: remote.id,
           name: remote.name,
           icon: remote.icon,
+          color: remote.color?.toJson(),
           isInbox: remote.isInbox,
           pinnedAt: remote.pinnedAt,
           archivedAt: remote.archivedAt,
@@ -416,12 +429,23 @@ class SyncEngine {
         final version =
             op.expectedVersion ?? (payload['expected_version'] as int);
         final hasIcon = payload.containsKey('icon');
+        final hasColor = payload.containsKey('color');
+        final colorValue = payload['color'] as String?;
         final remote = await apiClient.patchProjectsByProjectId(
           projectId: op.entityId,
           body: PatchProjectsByProjectIdRequest(
             expectedVersion: version,
             name: payload['name'] as String?,
             icon: hasIcon ? (value: payload['icon'] as String?) : null,
+            color: hasColor
+                ? (
+                    value: colorValue == null
+                        ? null
+                        : PatchProjectsByProjectIdRequestColor.fromJson(
+                            colorValue,
+                          ),
+                  )
+                : null,
             pinned: payload['pinned'] as bool?,
             archived: payload['archived'] as bool?,
           ),
@@ -441,6 +465,7 @@ class SyncEngine {
           id: remote.id,
           name: remote.name,
           icon: remote.icon,
+          color: remote.color?.toJson(),
           isInbox: remote.isInbox,
           pinnedAt: remote.pinnedAt,
           archivedAt: remote.archivedAt,
@@ -460,6 +485,8 @@ class SyncEngine {
         );
       case ('tasks', 'create'):
         final statusText = payload['status'] as String?;
+        final hasColor = payload.containsKey('color');
+        final colorValue = payload['color'] as String?;
         final remote = await apiClient.postProjectsByProjectIdTasks(
           projectId: payload['project_id'] as String,
           body: PostProjectsByProjectIdTasksRequest(
@@ -467,6 +494,15 @@ class SyncEngine {
             description: payload['description'] as String?,
             status: statusText != null
                 ? PostProjectsByProjectIdTasksRequestStatus.fromJson(statusText)
+                : null,
+            color: hasColor
+                ? (
+                    value: colorValue == null
+                        ? null
+                        : PostProjectsByProjectIdTasksRequestColor.fromJson(
+                            colorValue,
+                          ),
+                  )
                 : null,
             parentId: payload.containsKey('parent_id')
                 ? (value: payload['parent_id'] as String?)
@@ -498,6 +534,7 @@ class SyncEngine {
           title: remote.title,
           status: remote.status.toJson(),
           description: remote.description,
+          color: remote.color?.toJson(),
           position: remote.position,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
@@ -510,6 +547,8 @@ class SyncEngine {
         final version =
             op.expectedVersion ?? (payload['expected_version'] as int);
         final statusText = payload['status'] as String?;
+        final hasColor = payload.containsKey('color');
+        final colorValue = payload['color'] as String?;
         final remote = await apiClient.patchTasksByTaskId(
           taskId: op.entityId,
           body: PatchTasksByTaskIdRequest(
@@ -518,6 +557,13 @@ class SyncEngine {
             description: payload['description'] as String?,
             status: statusText != null
                 ? PatchTasksByTaskIdRequestStatus.fromJson(statusText)
+                : null,
+            color: hasColor
+                ? (
+                    value: colorValue == null
+                        ? null
+                        : PatchTasksByTaskIdRequestColor.fromJson(colorValue),
+                  )
                 : null,
             position: payload['position'] as int?,
           ),
@@ -540,6 +586,7 @@ class SyncEngine {
           title: remote.title,
           status: remote.status.toJson(),
           description: remote.description,
+          color: remote.color?.toJson(),
           position: remote.position,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
@@ -581,6 +628,7 @@ class SyncEngine {
           title: remote.title,
           status: remote.status.toJson(),
           description: remote.description,
+          color: remote.color?.toJson(),
           position: remote.position,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
@@ -600,6 +648,7 @@ class SyncEngine {
           title: remote.title,
           status: remote.status.toJson(),
           description: remote.description,
+          color: remote.color?.toJson(),
           position: remote.position,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
@@ -648,6 +697,7 @@ class SyncEngine {
             title: item.title,
             status: item.status.toJson(),
             description: item.description,
+            color: item.color?.toJson(),
             position: item.position,
             createdBy: item.createdBy.toJson(),
             createdByLabel: item.createdByLabel,
@@ -709,6 +759,7 @@ class SyncEngine {
           title: note.title,
           bodyPreview: preview,
           bodyMarkdown: note.bodyMarkdown,
+          color: note.color?.toJson(),
           pinnedAt: note.pinnedAt,
           createdBy: note.createdBy.toJson(),
           createdByLabel: note.createdByLabel,
@@ -730,11 +781,22 @@ class SyncEngine {
           syncState: SyncState.synced,
         );
       case ('notes', 'create'):
+        final hasColor = payload.containsKey('color');
+        final colorValue = payload['color'] as String?;
         final remote = await apiClient.postProjectsByProjectIdNotes(
           projectId: payload['project_id'] as String,
           body: PostProjectsByProjectIdNotesRequest(
             title: payload['title'] as String,
             bodyMarkdown: payload['body_markdown'] as String?,
+            color: hasColor
+                ? (
+                    value: colorValue == null
+                        ? null
+                        : PostProjectsByProjectIdNotesRequestColor.fromJson(
+                            colorValue,
+                          ),
+                  )
+                : null,
             pinned: payload['pinned'] as bool?,
           ),
         );
@@ -774,6 +836,9 @@ class SyncEngine {
           title: currentLocal?.title ?? remote.title,
           bodyPreview: currentLocal?.bodyPreview ?? preview,
           bodyMarkdown: currentLocal?.bodyMarkdown ?? remote.bodyMarkdown,
+          color: currentLocal != null
+              ? currentLocal.color
+              : remote.color?.toJson(),
           pinnedAt: currentLocal != null
               ? currentLocal.pinnedAt
               : remote.pinnedAt,
@@ -787,12 +852,21 @@ class SyncEngine {
       case ('notes', 'update'):
         final version =
             op.expectedVersion ?? (payload['expected_version'] as int);
+        final hasColor = payload.containsKey('color');
+        final colorValue = payload['color'] as String?;
         final remote = await apiClient.patchNotesByNoteId(
           noteId: op.entityId,
           body: PatchNotesByNoteIdRequest(
             expectedVersion: version,
             title: payload['title'] as String?,
             bodyMarkdown: payload['body_markdown'] as String?,
+            color: hasColor
+                ? (
+                    value: colorValue == null
+                        ? null
+                        : PatchNotesByNoteIdRequestColor.fromJson(colorValue),
+                  )
+                : null,
             pinned: payload['pinned'] as bool?,
           ),
         );
@@ -819,6 +893,9 @@ class SyncEngine {
           title: currentLocal?.title ?? remote.title,
           bodyPreview: currentLocal?.bodyPreview ?? preview,
           bodyMarkdown: currentLocal?.bodyMarkdown ?? remote.bodyMarkdown,
+          color: currentLocal != null
+              ? currentLocal.color
+              : remote.color?.toJson(),
           pinnedAt: currentLocal != null
               ? currentLocal.pinnedAt
               : remote.pinnedAt,
@@ -859,6 +936,7 @@ class SyncEngine {
           title: remote.title,
           bodyPreview: preview,
           bodyMarkdown: remote.bodyMarkdown,
+          color: remote.color?.toJson(),
           pinnedAt: remote.pinnedAt,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
