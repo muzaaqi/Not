@@ -24,6 +24,8 @@ void main() {
         notes: '',
         downloadUrl:
             'https://github.com/muzaaqi/Not/releases/download/v0.1.0/not.apk',
+        sha256:
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
         isPrerelease: false,
       ),
     );
@@ -41,7 +43,7 @@ void main() {
     notes: 'Changelog',
     downloadUrl:
         'https://github.com/muzaaqi/Not/releases/download/v0.2.0/not.apk',
-    sha256: 'abc123',
+    sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
     isPrerelease: false,
   );
 
@@ -104,6 +106,47 @@ void main() {
   });
 
   test(
+    'downloadAndInstall emits downloading progress and installing phase',
+    () async {
+      final observedPhases = <AppUpdatePhase>[];
+      final observedProgress = <double?>[];
+      container.listen(appUpdateControllerProvider, (_, next) {
+        observedPhases.add(next.phase);
+        observedProgress.add(next.downloadProgress);
+      });
+      when(() => repository.fetchLatestRelease(includePrereleases: false))
+          .thenAnswer((_) async => newerRelease);
+      when(
+        () => repository.downloadApk(
+          release: any(named: 'release'),
+          onProgress: any(named: 'onProgress'),
+          cancelToken: any(named: 'cancelToken'),
+        ),
+      ).thenAnswer((invocation) async {
+        final onProgress =
+            invocation.namedArguments[#onProgress] as void Function(int, int);
+        onProgress(25, 100);
+        onProgress(75, 100);
+        return '/cache/updates/not-update-v0.2.0.apk';
+      });
+
+      final notifier = container.read(appUpdateControllerProvider.notifier);
+      await notifier.checkForUpdates(force: true);
+      await notifier.downloadAndInstall();
+
+      expect(observedPhases, contains(AppUpdatePhase.downloading));
+      expect(observedProgress, containsAll([0.25, 0.75, 1.0]));
+      expect(observedPhases, contains(AppUpdatePhase.installing));
+      verify(
+        () => platform.installApk(
+          filePath: '/cache/updates/not-update-v0.2.0.apk',
+          expectedSha256: newerRelease.sha256,
+        ),
+      ).called(1);
+    },
+  );
+
+  test(
     'auto-check suppresses dismissed tag while manual check surfaces it',
     () async {
       when(() => repository.readDismissedTag())
@@ -161,7 +204,8 @@ void main() {
     when(
       () => platform.installApk(
         filePath: '/cache/updates/not-update-v0.2.0.apk',
-        expectedSha256: 'abc123',
+        expectedSha256:
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
       ),
     ).thenThrow(
       const AppUpdateInstallException(
@@ -215,4 +259,45 @@ void main() {
       AppUpdatePhase.available,
     );
   });
+
+  test(
+    'downloadAndInstall emits downloading progress and installing phase',
+    () async {
+      final observedPhases = <AppUpdatePhase>[];
+      final observedProgress = <double?>[];
+      container.listen(appUpdateControllerProvider, (_, next) {
+        observedPhases.add(next.phase);
+        observedProgress.add(next.downloadProgress);
+      });
+      when(() => repository.fetchLatestRelease(includePrereleases: false))
+          .thenAnswer((_) async => newerRelease);
+      when(
+        () => repository.downloadApk(
+          release: any(named: 'release'),
+          onProgress: any(named: 'onProgress'),
+          cancelToken: any(named: 'cancelToken'),
+        ),
+      ).thenAnswer((invocation) async {
+        final onProgress =
+            invocation.namedArguments[#onProgress] as void Function(int, int);
+        onProgress(25, 100);
+        onProgress(75, 100);
+        return '/cache/updates/not-update-v0.2.0.apk';
+      });
+
+      final notifier = container.read(appUpdateControllerProvider.notifier);
+      await notifier.checkForUpdates(force: true);
+      await notifier.downloadAndInstall();
+
+      expect(observedPhases, contains(AppUpdatePhase.downloading));
+      expect(observedProgress, containsAll([0.25, 0.75, 1.0]));
+      expect(observedPhases, contains(AppUpdatePhase.installing));
+      verify(
+        () => platform.installApk(
+          filePath: '/cache/updates/not-update-v0.2.0.apk',
+          expectedSha256: newerRelease.sha256,
+        ),
+      ).called(1);
+    },
+  );
 }

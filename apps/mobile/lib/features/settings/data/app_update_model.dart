@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'app_update_model.freezed.dart';
 
 @immutable
 class SemVer implements Comparable<SemVer> {
@@ -104,8 +106,8 @@ class AppReleaseInfo {
     required this.name,
     required this.notes,
     required this.downloadUrl,
+    required this.sha256,
     required this.isPrerelease,
-    this.sha256,
     this.sizeBytes,
     this.publishedAt,
   });
@@ -115,7 +117,7 @@ class AppReleaseInfo {
   final String name;
   final String notes;
   final String downloadUrl;
-  final String? sha256;
+  final String sha256;
   final int? sizeBytes;
   final bool isPrerelease;
   final DateTime? publishedAt;
@@ -132,48 +134,14 @@ enum AppUpdatePhase {
   error,
 }
 
-@immutable
-class AppUpdateState {
-  const AppUpdateState({
-    this.phase = AppUpdatePhase.idle,
-    this.currentVersion = '0.0.0',
-    this.includePrereleases = false,
-    this.availableRelease,
-    this.downloadProgress,
-    this.errorMessage,
-  });
-
-  final AppUpdatePhase phase;
-  final String currentVersion;
-  final bool includePrereleases;
-  final AppReleaseInfo? availableRelease;
-  final double? downloadProgress;
-  final String? errorMessage;
-
-  AppUpdateState copyWith({
-    AppUpdatePhase? phase,
-    String? currentVersion,
-    bool? includePrereleases,
+@freezed
+sealed class AppUpdateState with _$AppUpdateState {
+  const factory AppUpdateState({
+    @Default(AppUpdatePhase.idle) AppUpdatePhase phase,
+    @Default('0.0.0') String currentVersion,
+    @Default(false) bool includePrereleases,
     AppReleaseInfo? availableRelease,
-    bool clearAvailableRelease = false,
     double? downloadProgress,
-    bool clearDownloadProgress = false,
     String? errorMessage,
-    bool clearErrorMessage = false,
-  }) {
-    return AppUpdateState(
-      phase: phase ?? this.phase,
-      currentVersion: currentVersion ?? this.currentVersion,
-      includePrereleases: includePrereleases ?? this.includePrereleases,
-      availableRelease: clearAvailableRelease
-          ? null
-          : (availableRelease ?? this.availableRelease),
-      downloadProgress: clearDownloadProgress
-          ? null
-          : (downloadProgress ?? this.downloadProgress),
-      errorMessage: clearErrorMessage
-          ? null
-          : (errorMessage ?? this.errorMessage),
-    );
-  }
+  }) = _AppUpdateState;
 }

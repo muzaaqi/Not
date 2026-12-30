@@ -16,6 +16,7 @@ enum AppUpdateInstallFailure {
   invalidArgs,
   invalidPath,
   fileNotFound,
+  missingChecksum,
   checksumMismatch,
   installFailed,
 }
@@ -99,6 +100,7 @@ class MethodChannelAppUpdatePlatform implements AppUpdatePlatform {
       'INVALID_ARGS' => AppUpdateInstallFailure.invalidArgs,
       'INVALID_PATH' => AppUpdateInstallFailure.invalidPath,
       'FILE_NOT_FOUND' => AppUpdateInstallFailure.fileNotFound,
+      'MISSING_CHECKSUM' => AppUpdateInstallFailure.missingChecksum,
       'CHECKSUM_MISMATCH' => AppUpdateInstallFailure.checksumMismatch,
       _ => AppUpdateInstallFailure.installFailed,
     };

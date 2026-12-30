@@ -89,5 +89,24 @@ void main() {
         ),
       ),
     );
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          throw PlatformException(
+            code: 'MISSING_CHECKSUM',
+            message: 'Missing SHA-256 digest',
+          );
+        });
+
+    await expectLater(
+      () => platform.installApk(filePath: '/data/cache/updates/not.apk'),
+      throwsA(
+        isA<AppUpdateInstallException>().having(
+          (error) => error.reason,
+          'reason',
+          AppUpdateInstallFailure.missingChecksum,
+        ),
+      ),
+    );
   });
 }

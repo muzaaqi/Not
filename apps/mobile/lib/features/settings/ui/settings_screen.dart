@@ -742,22 +742,19 @@ class _AppUpdatesSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(appUpdateControllerProvider);
     final scheme = context.colorScheme;
-    final textTheme = context.textTheme;
     final isChecking = state.phase == AppUpdatePhase.checking;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          AppStrings.appUpdatesSection,
-          style: textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurface,
-          ),
-        ),
+        const _SectionHeader(title: AppStrings.appUpdatesSection),
         const SizedBox(height: NotSpacing.sm),
         NotCard(
+          size: NotCardSize.sm,
           padding: EdgeInsets.zero,
+          color: scheme.surfaceContainer,
+          borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+          showShadow: false,
           child: Column(
             children: [
               _SettingsActionRow(

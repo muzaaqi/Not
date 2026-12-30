@@ -36,6 +36,7 @@ AppReleaseInfo _sampleRelease() {
     notes: 'Added in-app updates.',
     downloadUrl:
         'https://github.com/muzaaqi/Not/releases/download/v0.2.0/not.apk',
+    sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
     isPrerelease: false,
   );
 }
@@ -80,6 +81,8 @@ void main() {
           currentVersion: '0.1.0',
           availableRelease: _sampleRelease(),
         ),
+        brightness: Brightness.light,
+        textScale: 1.3,
       ),
     );
     await tester.pumpAndSettle();
@@ -88,6 +91,7 @@ void main() {
     expect(find.text('Added in-app updates.'), findsOneWidget);
     expect(find.text(AppStrings.downloadAndInstall), findsOneWidget);
     expect(find.text(AppStrings.later), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('renders downloading state with percentage and cancel', (
@@ -101,12 +105,15 @@ void main() {
           availableRelease: _sampleRelease(),
           downloadProgress: 0.42,
         ),
+        brightness: Brightness.dark,
+        textScale: 1.3,
       ),
     );
     await tester.pump();
 
     expect(find.text('${AppStrings.downloadingUpdate} 42%'), findsOneWidget);
     expect(find.text(AppStrings.cancel), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('renders permissionRequired and error states cleanly at 1.3x', (

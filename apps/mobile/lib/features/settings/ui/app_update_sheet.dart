@@ -9,6 +9,10 @@ import '../../../core/widgets/widgets.dart';
 import '../data/app_update_model.dart';
 import '../providers/app_update_providers.dart';
 
+String _formatVersionTransition(String currentVersion, String nextTag) {
+  return '$currentVersion -> $nextTag';
+}
+
 Future<void> showAppUpdateSheet(BuildContext context) {
   return showNotBottomSheet<void>(
     context: context,
@@ -41,7 +45,10 @@ class AppUpdateSheetBody extends ConsumerWidget {
                 const SizedBox(width: NotSpacing.sm),
                 Expanded(
                   child: Text(
-                    '${state.currentVersion} -> ${release.tagName}',
+                    _formatVersionTransition(
+                      state.currentVersion,
+                      release.tagName,
+                    ),
                     style: textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurface,
@@ -55,7 +62,12 @@ class AppUpdateSheetBody extends ConsumerWidget {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 220),
                 child: SingleChildScrollView(
-                  child: MarkdownBody(data: release.notes, selectable: false),
+                  child: MarkdownBody(
+                    data: release.notes,
+                    selectable: false,
+                    imageBuilder: (_, _, _) => const SizedBox.shrink(),
+                    onTapLink: (_, _, _) {},
+                  ),
                 ),
               ),
             ],
@@ -152,7 +164,11 @@ class AppUpdateSheetBody extends ConsumerWidget {
                 NotButton(
                   label: AppStrings.retry,
                   onPressed: () {
-                    controller.downloadAndInstall();
+                    if (release == null) {
+                      controller.checkForUpdates(force: true);
+                    } else {
+                      controller.downloadAndInstall();
+                    }
                   },
                 ),
               ],

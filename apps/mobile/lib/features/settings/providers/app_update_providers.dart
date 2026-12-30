@@ -76,10 +76,7 @@ class AppUpdateController extends _$AppUpdateController {
       }
     }
 
-    state = state.copyWith(
-      phase: AppUpdatePhase.checking,
-      clearErrorMessage: true,
-    );
+    state = state.copyWith(phase: AppUpdatePhase.checking, errorMessage: null);
 
     try {
       final installed = await platform.getAppVersion();
@@ -99,20 +96,8 @@ class AppUpdateController extends _$AppUpdateController {
           phase: AppUpdatePhase.upToDate,
           currentVersion: installed.versionName,
           includePrereleases: includePrereleases,
-          clearAvailableRelease: true,
-          clearDownloadProgress: true,
-        );
-        return null;
-      }
-
-      final dismissedTag = await repository.readDismissedTag();
-      if (!force && dismissedTag == latest.tagName) {
-        state = state.copyWith(
-          phase: AppUpdatePhase.available,
-          currentVersion: installed.versionName,
-          includePrereleases: includePrereleases,
-          availableRelease: latest,
-          clearDownloadProgress: true,
+          availableRelease: null,
+          downloadProgress: null,
         );
         return null;
       }
@@ -122,8 +107,12 @@ class AppUpdateController extends _$AppUpdateController {
         currentVersion: installed.versionName,
         includePrereleases: includePrereleases,
         availableRelease: latest,
-        clearDownloadProgress: true,
+        downloadProgress: null,
       );
+      final dismissedTag = await repository.readDismissedTag();
+      if (!force && dismissedTag == latest.tagName) {
+        return null;
+      }
       return latest;
     } on Object {
       if (!ref.mounted) {
@@ -178,7 +167,7 @@ class AppUpdateController extends _$AppUpdateController {
     if (!canInstall) {
       state = state.copyWith(
         phase: AppUpdatePhase.permissionRequired,
-        clearErrorMessage: true,
+        errorMessage: null,
       );
       return;
     }
@@ -188,7 +177,7 @@ class AppUpdateController extends _$AppUpdateController {
     state = state.copyWith(
       phase: AppUpdatePhase.downloading,
       downloadProgress: 0,
-      clearErrorMessage: true,
+      errorMessage: null,
     );
 
     try {
@@ -222,7 +211,7 @@ class AppUpdateController extends _$AppUpdateController {
       }
       state = state.copyWith(
         phase: AppUpdatePhase.available,
-        clearDownloadProgress: true,
+        downloadProgress: null,
       );
     } on DioException catch (error) {
       if (!ref.mounted) {
@@ -231,24 +220,27 @@ class AppUpdateController extends _$AppUpdateController {
       if (CancelToken.isCancel(error)) {
         state = state.copyWith(
           phase: AppUpdatePhase.available,
-          clearDownloadProgress: true,
-          clearErrorMessage: true,
+          downloadProgress: null,
+          errorMessage: null,
         );
         return;
       }
       state = state.copyWith(
         phase: AppUpdatePhase.error,
-        clearDownloadProgress: true,
+        downloadProgress: null,
         errorMessage: AppStrings.updateDownloadFailed,
       );
     } on AppUpdateInstallException catch (error) {
       if (!ref.mounted) {
         return;
       }
+      final isChecksumError =
+          error.reason == AppUpdateInstallFailure.checksumMismatch ||
+          error.reason == AppUpdateInstallFailure.missingChecksum;
       state = state.copyWith(
         phase: AppUpdatePhase.error,
-        clearDownloadProgress: true,
-        errorMessage: error.reason == AppUpdateInstallFailure.checksumMismatch
+        downloadProgress: null,
+        errorMessage: isChecksumError
             ? AppStrings.updateChecksumFailed
             : AppStrings.updateDownloadFailed,
       );
@@ -258,7 +250,7 @@ class AppUpdateController extends _$AppUpdateController {
       }
       state = state.copyWith(
         phase: AppUpdatePhase.error,
-        clearDownloadProgress: true,
+        downloadProgress: null,
         errorMessage: AppStrings.updateDownloadFailed,
       );
     } finally {

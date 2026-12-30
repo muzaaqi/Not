@@ -14,11 +14,15 @@ if (keystorePropertiesFile.isFile) {
         keystoreProperties.load(stream)
     }
 }
+val keystoreValues = mapOf(
+    "storeFile" to keystoreProperties.getProperty("storeFile"),
+    "storePassword" to keystoreProperties.getProperty("storePassword"),
+    "keyAlias" to keystoreProperties.getProperty("keyAlias"),
+    "keyPassword" to keystoreProperties.getProperty("keyPassword"),
+)
 val hasReleaseSigning = keystorePropertiesFile.isFile &&
-    !keystoreProperties.getProperty("storeFile").isNullOrBlank() &&
-    !keystoreProperties.getProperty("storePassword").isNullOrBlank() &&
-    !keystoreProperties.getProperty("keyAlias").isNullOrBlank() &&
-    !keystoreProperties.getProperty("keyPassword").isNullOrBlank()
+    keystoreValues.values.all { !it.isNullOrBlank() }
+val allowDebugSigning = project.findProperty("allowDebugSigning") == "true"
 
 android {
     namespace = "id.my.muzone.not_mobile"
@@ -48,20 +52,31 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreValues.getValue("storeFile")!!)
+                storePassword = keystoreValues.getValue("storePassword")
+                keyAlias = keystoreValues.getValue("keyAlias")
+                keyPassword = keystoreValues.getValue("keyPassword")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (allowDebugSigning) {
+                signingConfig = signingConfigs.getByName("debug")
             } else {
-                signingConfigs.getByName("debug")
+                gradle.taskGraph.whenReady {
+                    val isReleaseTask = allTasks.any { task ->
+                        task.name.contains("Release", ignoreCase = true)
+                    }
+                    if (isReleaseTask) {
+                        throw GradleException(
+                            "Missing release signing config in android/key.properties. Pass -PallowDebugSigning=true only for local debug-signed release tests.",
+                        )
+                    }
+                }
             }
         }
     }

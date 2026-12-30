@@ -8,12 +8,30 @@ import 'app_update_model.dart';
 
 const String githubReleasesEndpoint =
     'https://api.github.com/repos/muzaaqi/Not/releases?per_page=10';
-const String allowedApkDownloadPrefix =
-    'https://github.com/muzaaqi/Not/releases/download/';
+const String _allowedDownloadPathPrefix = '/muzaaqi/Not/releases/download/';
+
+final RegExp _sha256HexPattern = RegExp(r'^[0-9a-f]{64}$');
 
 const String _lastCheckedKey = 'not_update_last_checked_at';
 const String _includePrereleasesKey = 'not_update_include_prereleases';
 const String _dismissedTagKey = 'not_update_dismissed_tag';
+
+bool isTrustedApkDownloadUrl(String rawUrl) {
+  final uri = Uri.tryParse(rawUrl.trim());
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host != 'github.com' ||
+      uri.userInfo.isNotEmpty ||
+      !uri.path.startsWith(_allowedDownloadPathPrefix)) {
+    return false;
+  }
+  for (final segment in uri.pathSegments) {
+    if (segment == '.' || segment == '..') {
+      return false;
+    }
+  }
+  return true;
+}
 
 abstract interface class AppUpdatePreferencesStore {
   Future<String?> read(String key);
@@ -113,11 +131,18 @@ class AppUpdateRepository {
     required void Function(int received, int total) onProgress,
     CancelToken? cancelToken,
   }) async {
-    if (!release.downloadUrl.startsWith(allowedApkDownloadPrefix)) {
+    if (!isTrustedApkDownloadUrl(release.downloadUrl)) {
       throw ArgumentError.value(
         release.downloadUrl,
         'release.downloadUrl',
         'Download URL must belong to the official GitHub releases origin.',
+      );
+    }
+    if (!_sha256HexPattern.hasMatch(release.sha256)) {
+      throw ArgumentError.value(
+        release.sha256,
+        'release.sha256',
+        'Release must include a valid 64-char SHA-256 digest.',
       );
     }
 
@@ -152,64 +177,54 @@ class AppUpdateRepository {
     }
   }
 
-  Future<DateTime?> readLastCheckedAt() async {
+  Future<String?> _safeRead(String key) async {
     try {
-      final raw = await _preferencesStore.read(_lastCheckedKey);
-      return raw == null ? null : DateTime.tryParse(raw);
+      return await _preferencesStore.read(key);
     } on Object {
       return null;
     }
   }
 
-  Future<void> writeLastCheckedAt(DateTime timestamp) async {
+  Future<void> _safeWrite(String key, String value) async {
     try {
-      await _preferencesStore.write(
-        _lastCheckedKey,
-        timestamp.toUtc().toIso8601String(),
-      );
+      await _preferencesStore.write(key, value);
     } on Object {
       return;
     }
+  }
+
+  Future<void> _safeDelete(String key) async {
+    try {
+      await _preferencesStore.delete(key);
+    } on Object {
+      return;
+    }
+  }
+
+  Future<DateTime?> readLastCheckedAt() async {
+    final raw = await _safeRead(_lastCheckedKey);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> writeLastCheckedAt(DateTime timestamp) {
+    return _safeWrite(_lastCheckedKey, timestamp.toUtc().toIso8601String());
   }
 
   Future<bool> readIncludePrereleases() async {
-    try {
-      final raw = await _preferencesStore.read(_includePrereleasesKey);
-      return raw == 'true';
-    } on Object {
-      return false;
-    }
+    return (await _safeRead(_includePrereleasesKey)) == 'true';
   }
 
-  Future<void> writeIncludePrereleases(bool enabled) async {
-    try {
-      await _preferencesStore.write(
-        _includePrereleasesKey,
-        enabled ? 'true' : 'false',
-      );
-    } on Object {
-      return;
-    }
+  Future<void> writeIncludePrereleases(bool enabled) {
+    return _safeWrite(_includePrereleasesKey, enabled ? 'true' : 'false');
   }
 
-  Future<String?> readDismissedTag() async {
-    try {
-      return await _preferencesStore.read(_dismissedTagKey);
-    } on Object {
-      return null;
-    }
-  }
+  Future<String?> readDismissedTag() => _safeRead(_dismissedTagKey);
 
-  Future<void> writeDismissedTag(String? tagName) async {
-    try {
-      if (tagName == null || tagName.isEmpty) {
-        await _preferencesStore.delete(_dismissedTagKey);
-      } else {
-        await _preferencesStore.write(_dismissedTagKey, tagName);
-      }
-    } on Object {
-      return;
+  Future<void> writeDismissedTag(String? tagName) {
+    if (tagName == null || tagName.isEmpty) {
+      return _safeDelete(_dismissedTagKey);
     }
+    return _safeWrite(_dismissedTagKey, tagName);
   }
 
   Future<void> _cleanupStaleApks(Directory updatesDir) async {
@@ -257,7 +272,7 @@ class AppUpdateRepository {
       if (name is String &&
           name.toLowerCase().endsWith('.apk') &&
           downloadUrl is String &&
-          downloadUrl.startsWith(allowedApkDownloadPrefix)) {
+          isTrustedApkDownloadUrl(downloadUrl)) {
         apkAsset = rawAsset;
         break;
       }
@@ -266,9 +281,13 @@ class AppUpdateRepository {
       return null;
     }
     final rawDigest = apkAsset['digest'];
-    final sha256 = rawDigest is String && rawDigest.startsWith('sha256:')
-        ? rawDigest.substring('sha256:'.length).trim().toLowerCase()
-        : null;
+    if (rawDigest is! String || !rawDigest.startsWith('sha256:')) {
+      return null;
+    }
+    final sha256 = rawDigest.substring('sha256:'.length).trim().toLowerCase();
+    if (!_sha256HexPattern.hasMatch(sha256)) {
+      return null;
+    }
     final rawSize = apkAsset['size'];
     final rawName = json['name'];
     final rawNotes = json['body'];
