@@ -291,11 +291,23 @@ abstract final class AppStrings {
   static const String agentActivityRevertConfirmBody =
       'This restores the previous state or removes the created item.';
   static const String agentActivityRevertSuccess = 'Change reverted';
+  static const String agentActionCreateProject = 'Created project';
+  static const String agentActionUpdateProject = 'Updated project';
+  static const String agentActionDeleteProject = 'Deleted project';
   static const String agentActionCreateTask = 'Created task';
   static const String agentActionUpdateTask = 'Updated task';
+  static const String agentActionMoveTask = 'Moved task';
+  static const String agentActionDuplicateTask = 'Duplicated task';
+  static const String agentActionReorderTasks = 'Reordered tasks';
+  static const String agentActionDeleteTask = 'Deleted task';
   static const String agentActionCreateNote = 'Created note';
+  static const String agentActionUpdateNote = 'Updated note';
   static const String agentActionAppendNote = 'Appended to note';
+  static const String agentActionMoveNote = 'Moved note';
+  static const String agentActionRestoreNoteRevision = 'Restored note version';
+  static const String agentActionDeleteNote = 'Deleted note';
   static const String agentActionLinkTaskNote = 'Linked task and note';
+  static const String agentActionUnlinkTaskNote = 'Unlinked task and note';
   static const String searchTitle = 'Search';
   static const String searchGlobalHint = 'Search tasks and notes...';
   static const String emptySearchTitle = 'Search your workspace';
@@ -624,11 +636,23 @@ abstract final class AppStrings {
     agentActivityRevertConfirmTitle,
     agentActivityRevertConfirmBody,
     agentActivityRevertSuccess,
+    agentActionCreateProject,
+    agentActionUpdateProject,
+    agentActionDeleteProject,
     agentActionCreateTask,
     agentActionUpdateTask,
+    agentActionMoveTask,
+    agentActionDuplicateTask,
+    agentActionReorderTasks,
+    agentActionDeleteTask,
     agentActionCreateNote,
+    agentActionUpdateNote,
     agentActionAppendNote,
+    agentActionMoveNote,
+    agentActionRestoreNoteRevision,
+    agentActionDeleteNote,
     agentActionLinkTaskNote,
+    agentActionUnlinkTaskNote,
     searchTitle,
     searchGlobalHint,
     emptySearchTitle,

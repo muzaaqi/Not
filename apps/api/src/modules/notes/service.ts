@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, isNull, lt, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db/client'
 import { noteRevisions, notes, projectMembers, projects } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
+import type { CardColor } from '../../utils/card-color'
 import { ConflictError, HttpError, UnprocessableError } from '../../utils/errors'
 import {
 	buildPinnedUpdatedIdCursorCondition,
@@ -569,16 +570,28 @@ export const NotesService = {
 		transaction: Db,
 		projectId: string,
 		noteId: string,
+		expectedAfterVersion: number | undefined,
 		now: Date,
 	): Promise<void> => {
-		const [deletedNote] = await transaction
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [currentNote] = await transaction
+			.select({ id: notes.id, version: notes.version })
+			.from(notes)
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
+		if (currentNote.version !== expectedAfterVersion) {
+			throw new ConflictError('Note was modified after this agent action')
+		}
+		await transaction
 			.update(notes)
 			.set({ deletedAt: now, updatedAt: now, version: sql`${notes.version} + 1` })
 			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
-			.returning({ id: notes.id })
-		if (!deletedNote) {
-			throw new ConflictError('Note is no longer available in this project to revert')
-		}
 		await LinksService.softDeleteActiveLinksForNote(transaction, noteId, now)
 	},
 
@@ -586,11 +599,19 @@ export const NotesService = {
 		transaction: Db,
 		projectId: string,
 		noteId: string,
-		snapshot: { title?: string; body_markdown: string },
+		snapshot: {
+			title?: string
+			body_markdown: string
+			color?: CardColor | null
+			pinned_at?: string | null
+		},
 		expectedAfterVersion: number | undefined,
 		actor: ActorContext,
 		now: Date,
 	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
 		const [currentNote] = await transaction
 			.select(noteSelect)
 			.from(notes)
@@ -600,19 +621,71 @@ export const NotesService = {
 		if (!currentNote) {
 			throw new ConflictError('Note is no longer available in this project to revert')
 		}
-		if (expectedAfterVersion !== undefined && currentNote.version !== expectedAfterVersion) {
+		if (currentNote.version !== expectedAfterVersion) {
 			throw new ConflictError('Note was modified after this agent action')
 		}
 		await insertNoteRevision(transaction, currentNote, actor, now)
+		const patch: Omit<Partial<typeof notes.$inferInsert>, 'version'> & {
+			version: ReturnType<typeof sql>
+		} = {
+			title: snapshot.title ?? currentNote.title,
+			bodyMarkdown: snapshot.body_markdown,
+			updatedAt: now,
+			version: sql`${notes.version} + 1`,
+		}
+		if (snapshot.title !== undefined && snapshot.title.trim().length === 0) {
+			throw new ConflictError('Invalid snapshot title for revert')
+		}
+		if (snapshot.color !== undefined) {
+			patch.color = snapshot.color
+		}
+		if (snapshot.pinned_at !== undefined) {
+			if (snapshot.pinned_at === null) {
+				patch.pinnedAt = null
+			} else {
+				const parsedDate = z.iso.datetime().safeParse(snapshot.pinned_at)
+				if (!parsedDate.success) {
+					throw new ConflictError('Invalid snapshot pinned_at for revert')
+				}
+				patch.pinnedAt = new Date(parsedDate.data)
+			}
+		}
+		await transaction
+			.update(notes)
+			.set(patch)
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+	},
+
+	restoreDeletedForRevert: async (
+		transaction: Db,
+		projectId: string,
+		noteId: string,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [deletedNote] = await transaction
+			.select({ id: notes.id, version: notes.version })
+			.from(notes)
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNotNull(notes.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!deletedNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
+		if (deletedNote.version !== expectedAfterVersion) {
+			throw new ConflictError('Note was modified after this agent action')
+		}
 		await transaction
 			.update(notes)
 			.set({
-				title: snapshot.title ?? currentNote.title,
-				bodyMarkdown: snapshot.body_markdown,
+				deletedAt: null,
 				updatedAt: now,
 				version: sql`${notes.version} + 1`,
 			})
-			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNotNull(notes.deletedAt)))
 	},
 
 	getProjectContextNote: async (db: Db, userId: string, projectId: string): Promise<Note | null> => {

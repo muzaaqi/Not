@@ -18,10 +18,14 @@ import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
 import { NullableCardColorInputSchema } from '../utils/card-color'
 import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
+import { registerNoteAndLinkWriteTools } from './note-link-write-tools'
+import { registerProjectWriteTools } from './project-write-tools'
+import { registerExtraTaskWriteTools } from './task-write-tools'
+import { truncateUtf16Safe } from './tools'
 
 export { computeRequestHash }
 
-const IdempotencyKeySchema = z.string().trim().min(1).max(128).optional()
+export const IdempotencyKeySchema = z.string().trim().min(1).max(128).optional()
 
 const CreateTaskInputSchema = z.object({
 	project_id: z.uuid(),
@@ -75,13 +79,27 @@ const LinkTaskNoteInputSchema = z.object({
 export type McpWriteServices = {
 	withTransaction: <Result>(db: Db, work: (transaction: Db) => Promise<Result>) => Promise<Result>
 	getProject: typeof ProjectsService.getById
+	createProject: typeof ProjectsService.create
+	updateProject: typeof ProjectsService.update
+	removeProject: typeof ProjectsService.remove
 	createTask: typeof TasksService.create
 	getTask: typeof TasksService.getById
 	updateTask: typeof TasksService.update
+	moveTask: typeof TasksService.move
+	duplicateTask: typeof TasksService.duplicate
+	reorderTasks: typeof TasksService.reorder
+	removeTask: typeof TasksService.remove
 	createNote: typeof NotesService.create
 	getNote: typeof NotesService.getById
+	updateNote: typeof NotesService.update
+	moveNote: typeof NotesService.move
 	appendNote: typeof NotesService.append
+	getNoteRevision: typeof NotesService.getRevisionById
+	restoreNoteRevision: typeof NotesService.restoreRevision
+	removeNote: typeof NotesService.remove
+	getLink: typeof LinksService.getById
 	createLink: typeof LinksService.create
+	removeLink: typeof LinksService.remove
 	recordActivity: typeof AgentActivityService.record
 	claimIdempotency: typeof McpIdempotencyService.claim
 	completeIdempotency: typeof McpIdempotencyService.complete
@@ -90,30 +108,44 @@ export type McpWriteServices = {
 const defaultMcpWriteServices: McpWriteServices = {
 	withTransaction: (db, work) => db.transaction(work),
 	getProject: ProjectsService.getById,
+	createProject: ProjectsService.create,
+	updateProject: ProjectsService.update,
+	removeProject: ProjectsService.remove,
 	createTask: TasksService.create,
 	getTask: TasksService.getById,
 	updateTask: TasksService.update,
+	moveTask: TasksService.move,
+	duplicateTask: TasksService.duplicate,
+	reorderTasks: TasksService.reorder,
+	removeTask: TasksService.remove,
 	createNote: NotesService.create,
 	getNote: NotesService.getById,
+	updateNote: NotesService.update,
+	moveNote: NotesService.move,
 	appendNote: NotesService.append,
+	getNoteRevision: NotesService.getRevisionById,
+	restoreNoteRevision: NotesService.restoreRevision,
+	removeNote: NotesService.remove,
+	getLink: LinksService.getById,
 	createLink: LinksService.create,
+	removeLink: LinksService.remove,
 	recordActivity: AgentActivityService.record,
 	claimIdempotency: McpIdempotencyService.claim,
 	completeIdempotency: McpIdempotencyService.complete,
 }
 
-function assertUnarchivedProject(project: { archived_at: string | null }): void {
+export function assertUnarchivedProject(project: { archived_at: string | null }): void {
 	if (project.archived_at !== null) {
 		throw new ConflictError('Archived project is read-only; unarchive it first')
 	}
 }
 
-function toBoundedNoteOutput(note: Note) {
+export function toBoundedNoteOutput(note: Note) {
 	return {
 		id: note.id,
 		project_id: note.project_id,
 		title: note.title,
-		body_preview: note.body_markdown.slice(0, NOTE_BODY_PREVIEW_LENGTH),
+		body_preview: truncateUtf16Safe(note.body_markdown, NOTE_BODY_PREVIEW_LENGTH),
 		body_length: note.body_markdown.length,
 		color: note.color,
 		pinned_at: note.pinned_at,
@@ -130,7 +162,8 @@ function toToolSuccessResult(payload: unknown) {
 
 function toToolErrorResult(error: unknown) {
 	if (error instanceof HttpError) {
-		const message = error.status === 404 ? 'Not found' : error.message
+		const isMaskedNotFound = error.status === 404 || error.message === 'API key is not scoped to this project'
+		const message = isMaskedNotFound ? 'Not found' : error.message
 		return {
 			isError: true as const,
 			content: [{ type: 'text' as const, text: message }],
@@ -198,7 +231,7 @@ export async function executeIdempotentWrite(params: {
 	})
 }
 
-async function runWriteTool(
+export async function runWriteTool(
 	actor: ActorContext,
 	required: PermissionRequirement[],
 	work: () => Promise<unknown>,
@@ -218,6 +251,9 @@ export function registerWriteTools(
 	actor: ActorContext,
 	services: McpWriteServices = defaultMcpWriteServices,
 ): void {
+	registerProjectWriteTools(server, db, actor, services)
+	registerExtraTaskWriteTools(server, db, actor, services)
+	registerNoteAndLinkWriteTools(server, db, actor, services)
 	server.registerTool(
 		'create_task',
 		{

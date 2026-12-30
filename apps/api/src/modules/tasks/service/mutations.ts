@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../../db/client'
 import { tasks } from '../../../db/schema'
 import type { ActorContext } from '../../../middleware/auth'
@@ -432,16 +432,23 @@ export const taskMutations = {
 		transaction: Db,
 		projectId: string,
 		taskId: string,
+		expectedAfterVersion: number | undefined,
 		now: Date,
 	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
 		const [parentTask] = await transaction
-			.select({ id: tasks.id })
+			.select({ id: tasks.id, version: tasks.version })
 			.from(tasks)
 			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
 			.limit(1)
 			.for('update')
 		if (!parentTask) {
 			throw new ConflictError('Task is no longer available in this project to revert')
+		}
+		if (parentTask.version !== expectedAfterVersion) {
+			throw new ConflictError('Task was modified after this agent action')
 		}
 		const subtaskRows = await transaction
 			.select({ id: tasks.id })
@@ -465,6 +472,9 @@ export const taskMutations = {
 		expectedAfterVersion: number | undefined,
 		now: Date,
 	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
 		const [currentTask] = await transaction
 			.select({ id: tasks.id, version: tasks.version })
 			.from(tasks)
@@ -474,7 +484,7 @@ export const taskMutations = {
 		if (!currentTask) {
 			throw new ConflictError('Task is no longer available in this project to revert')
 		}
-		if (expectedAfterVersion !== undefined && currentTask.version !== expectedAfterVersion) {
+		if (currentTask.version !== expectedAfterVersion) {
 			throw new ConflictError('Task was modified after this agent action')
 		}
 		const patch: Omit<Partial<typeof tasks.$inferInsert>, 'version'> & {
@@ -483,28 +493,89 @@ export const taskMutations = {
 			updatedAt: now,
 			version: sql`${tasks.version} + 1`,
 		}
-		if (typeof snapshot.title === 'string') patch.title = snapshot.title
-		if (typeof snapshot.description === 'string') patch.description = snapshot.description
-		if (snapshot.status === 'todo' || snapshot.status === 'doing' || snapshot.status === 'done') {
+		if ('title' in snapshot) {
+			if (typeof snapshot.title !== 'string' || snapshot.title.trim().length === 0) {
+				throw new ConflictError('Invalid snapshot title for revert')
+			}
+			patch.title = snapshot.title.trim()
+		}
+		if ('description' in snapshot) {
+			if (typeof snapshot.description !== 'string') {
+				throw new ConflictError('Invalid snapshot description for revert')
+			}
+			patch.description = snapshot.description
+		}
+		if ('status' in snapshot) {
+			if (snapshot.status !== 'todo' && snapshot.status !== 'doing' && snapshot.status !== 'done') {
+				throw new ConflictError('Invalid snapshot status for revert')
+			}
 			patch.status = snapshot.status
 		}
 		if ('color' in snapshot) {
 			const parsedColor = CardColorSchema.nullable().safeParse(snapshot.color)
-			if (parsedColor.success) {
-				patch.color = parsedColor.data
+			if (!parsedColor.success) {
+				throw new ConflictError('Invalid snapshot color for revert')
 			}
+			patch.color = parsedColor.data
 		}
-		if (
-			typeof snapshot.position === 'number' &&
-			Number.isInteger(snapshot.position) &&
-			snapshot.position >= 0 &&
-			snapshot.position <= MAX_PG_INT
-		) {
+		if ('position' in snapshot) {
+			if (
+				typeof snapshot.position !== 'number' ||
+				!Number.isInteger(snapshot.position) ||
+				snapshot.position < 0 ||
+				snapshot.position > MAX_PG_INT
+			) {
+				throw new ConflictError('Invalid snapshot position for revert')
+			}
 			patch.position = snapshot.position
 		}
 		await transaction
 			.update(tasks)
 			.set(patch)
 			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+	},
+
+	restoreDeletedForRevert: async (
+		transaction: Db,
+		projectId: string,
+		taskId: string,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [deletedTask] = await transaction
+			.select({
+				id: tasks.id,
+				version: tasks.version,
+				parentId: tasks.parentId,
+			})
+			.from(tasks)
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNotNull(tasks.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!deletedTask) {
+			throw new ConflictError('Task is no longer available in this project to revert')
+		}
+		if (deletedTask.version !== expectedAfterVersion) {
+			throw new ConflictError('Task was modified after this agent action')
+		}
+		if (deletedTask.parentId !== null) {
+			const [activeParent] = await transaction
+				.select({ id: tasks.id })
+				.from(tasks)
+				.where(
+					and(eq(tasks.id, deletedTask.parentId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)),
+				)
+				.limit(1)
+			if (!activeParent) {
+				throw new ConflictError('Parent task is no longer active in this project')
+			}
+		}
+		await transaction
+			.update(tasks)
+			.set({ deletedAt: null, updatedAt: now, version: sql`${tasks.version} + 1` })
+			.where(and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNotNull(tasks.deletedAt)))
 	},
 }

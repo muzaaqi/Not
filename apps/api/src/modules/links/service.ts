@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
-import { projectMembers, projects, taskNoteLinks } from '../../db/schema'
+import { notes, projectMembers, projects, taskNoteLinks, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError } from '../../utils/errors'
 import { findPgError, PG_RAISE_EXCEPTION, PG_UNIQUE_VIOLATION } from '../../utils/pg-errors'
@@ -138,6 +138,11 @@ export const LinksService = {
 	): Promise<{ id: string; projectId: string }> => {
 		const row = await requireMemberLink(db, userId, linkId)
 		return { id: row.id, projectId: row.projectId }
+	},
+
+	getById: async (db: Db, userId: string, linkId: string): Promise<TaskNoteLink> => {
+		const row = await requireMemberLink(db, userId, linkId)
+		return toTaskNoteLink(row)
 	},
 
 	softDeleteActiveLinksForNote: async (transaction: Db, noteId: string, now: Date): Promise<void> =>
@@ -325,9 +330,31 @@ export const LinksService = {
 		transaction: Db,
 		projectId: string,
 		linkId: string,
+		expectedAfterVersion: number | undefined,
 		now: Date,
 	): Promise<void> => {
-		const [deletedLink] = await transaction
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [currentLink] = await transaction
+			.select({ id: taskNoteLinks.id, version: taskNoteLinks.version })
+			.from(taskNoteLinks)
+			.where(
+				and(
+					eq(taskNoteLinks.id, linkId),
+					eq(taskNoteLinks.projectId, projectId),
+					isNull(taskNoteLinks.deletedAt),
+				),
+			)
+			.limit(1)
+			.for('update')
+		if (!currentLink) {
+			throw new ConflictError('Link is no longer available in this project to revert')
+		}
+		if (currentLink.version !== expectedAfterVersion) {
+			throw new ConflictError('Link was modified after this agent action')
+		}
+		await transaction
 			.update(taskNoteLinks)
 			.set({
 				deletedAt: now,
@@ -341,9 +368,69 @@ export const LinksService = {
 					isNull(taskNoteLinks.deletedAt),
 				),
 			)
-			.returning({ id: taskNoteLinks.id })
-		if (!deletedLink) {
+	},
+
+	restoreDeletedForRevert: async (
+		transaction: Db,
+		projectId: string,
+		linkId: string,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [linkRow] = await transaction
+			.select({
+				id: taskNoteLinks.id,
+				taskId: taskNoteLinks.taskId,
+				noteId: taskNoteLinks.noteId,
+				version: taskNoteLinks.version,
+			})
+			.from(taskNoteLinks)
+			.where(
+				and(
+					eq(taskNoteLinks.id, linkId),
+					eq(taskNoteLinks.projectId, projectId),
+					isNotNull(taskNoteLinks.deletedAt),
+				),
+			)
+			.limit(1)
+			.for('update')
+		if (!linkRow) {
 			throw new ConflictError('Link is no longer available in this project to revert')
 		}
+		if (linkRow.version !== expectedAfterVersion) {
+			throw new ConflictError('Link was modified after this agent action')
+		}
+		const [activeTask] = await transaction
+			.select({ id: tasks.id })
+			.from(tasks)
+			.where(and(eq(tasks.id, linkRow.taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+			.limit(1)
+		const [activeNote] = await transaction
+			.select({ id: notes.id })
+			.from(notes)
+			.where(and(eq(notes.id, linkRow.noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.limit(1)
+		if (!activeTask || !activeNote) {
+			throw new ConflictError('Linked task or note is no longer active in this project')
+		}
+		await runMappedLinkWrite(async () => {
+			await transaction
+				.update(taskNoteLinks)
+				.set({
+					deletedAt: null,
+					updatedAt: now,
+					version: sql`${taskNoteLinks.version} + 1`,
+				})
+				.where(
+					and(
+						eq(taskNoteLinks.id, linkId),
+						eq(taskNoteLinks.projectId, projectId),
+						isNotNull(taskNoteLinks.deletedAt),
+					),
+				)
+		})
 	},
 }

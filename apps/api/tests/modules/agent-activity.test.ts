@@ -2,13 +2,14 @@ import { describe, expect, it } from 'bun:test'
 import { createApp } from '../../src/app'
 import type { Db, DbProvider } from '../../src/db/client'
 import type { ActorContext } from '../../src/middleware/auth'
-import { ActivityCursorSchema } from '../../src/modules/agent-activity/model'
+import { ActivityCursorSchema, type AgentActivityAction } from '../../src/modules/agent-activity/model'
 import {
 	AgentActivityService,
 	sanitizeActivitySnapshot,
 	toAgentActivity,
 } from '../../src/modules/agent-activity/service'
 import { NOTE_BODY_PREVIEW_LENGTH } from '../../src/modules/notes/model'
+import { TasksService } from '../../src/modules/tasks/service'
 import { ConflictError } from '../../src/utils/errors'
 import { decodeCursor, encodeCursor } from '../../src/utils/pagination'
 
@@ -38,8 +39,8 @@ const entityId = '22222222-2222-4222-8222-222222222222'
 
 function makeActivityEntry(
 	overrides: Partial<{
-		action: 'create_task' | 'update_task' | 'create_note' | 'append_to_note' | 'link_task_note'
-		entityType: 'task' | 'note' | 'link'
+		action: AgentActivityAction
+		entityType: 'project' | 'task' | 'note' | 'link'
 		beforeSnapshot: Record<string, unknown> | null
 		afterSnapshot: Record<string, unknown> | null
 		revertedAt: Date | null
@@ -157,6 +158,23 @@ describe('AgentActivityService.revert delegation', () => {
 			softDeleteTask: async () => {
 				calls.push('softDeleteTask')
 			},
+			softDeleteProject: async () => {
+				calls.push('softDeleteProject')
+			},
+			restoreProject: async (
+				_transaction: Db,
+				_projectId: string,
+				_snapshot: Record<string, unknown>,
+				expectedAfterVersion: number | undefined,
+			) => {
+				calls.push(`restoreProject:${expectedAfterVersion}`)
+			},
+			restoreDeletedProject: async () => {
+				calls.push('restoreDeletedProject')
+			},
+			restoreDeletedTask: async () => {
+				calls.push('restoreDeletedTask')
+			},
 			restoreTask: async (
 				_transaction: Db,
 				_projectId: string,
@@ -173,13 +191,24 @@ describe('AgentActivityService.revert delegation', () => {
 				_transaction: Db,
 				_projectId: string,
 				_noteId: string,
-				_snapshot: { title?: string; body_markdown: string },
+				snapshot: {
+					title?: string
+					body_markdown: string
+					color?: string | null
+					pinned_at?: string | null
+				},
 				expectedAfterVersion: number | undefined,
 			) => {
-				calls.push(`restoreNote:${expectedAfterVersion}`)
+				calls.push(`restoreNote:${expectedAfterVersion}:${snapshot.color ?? ''}:${snapshot.pinned_at ?? ''}`)
 			},
 			softDeleteLink: async () => {
 				calls.push('softDeleteLink')
+			},
+			restoreDeletedNote: async () => {
+				calls.push('restoreDeletedNote')
+			},
+			restoreDeletedLink: async () => {
+				calls.push('restoreDeletedLink')
 			},
 		}
 
@@ -237,9 +266,163 @@ describe('AgentActivityService.revert delegation', () => {
 			'softDeleteTask',
 			'restoreTask:3',
 			'softDeleteNote',
-			'restoreNote:4',
+			'restoreNote:4::',
 			'softDeleteLink',
 		])
+
+		calls.length = 0
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'create_project', entityType: 'project' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(
+				makeActivityEntry({
+					action: 'update_project',
+					entityType: 'project',
+					beforeSnapshot: { name: 'Old' },
+					afterSnapshot: { name: 'New', version: 2 },
+				}),
+			),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'delete_project', entityType: 'project' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'duplicate_task', entityType: 'task' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'delete_task', entityType: 'task' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		expect(calls).toEqual([
+			'softDeleteProject',
+			'restoreProject:2',
+			'restoreDeletedProject',
+			'softDeleteTask',
+			'restoreDeletedTask',
+		])
+
+		await expect(
+			AgentActivityService.revert(
+				makeRevertDb(makeActivityEntry({ action: 'move_task', entityType: 'task' })),
+				'user-1',
+				activityId,
+				humanActor,
+				dependencies,
+			),
+		).rejects.toThrow('not supported')
+		await expect(
+			AgentActivityService.revert(
+				makeRevertDb(makeActivityEntry({ action: 'reorder_tasks', entityType: 'task' })),
+				'user-1',
+				activityId,
+				humanActor,
+				dependencies,
+			),
+		).rejects.toThrow('not supported')
+
+		calls.length = 0
+		await AgentActivityService.revert(
+			makeRevertDb(
+				makeActivityEntry({
+					action: 'update_note',
+					entityType: 'note',
+					beforeSnapshot: {
+						title: 'Old note',
+						body_markdown: 'Old body',
+						color: 'sage',
+						pinned_at: '2026-12-26T06:55:50.949Z',
+					},
+					afterSnapshot: { title: 'New note', version: 5 },
+				}),
+			),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(
+				makeActivityEntry({
+					action: 'restore_note_revision',
+					entityType: 'note',
+					beforeSnapshot: { title: 'Before restore', body_markdown: 'Before body' },
+					afterSnapshot: { title: 'After restore', restored_revision_id: activityId, version: 6 },
+				}),
+			),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'delete_note', entityType: 'note' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		await AgentActivityService.revert(
+			makeRevertDb(makeActivityEntry({ action: 'unlink_task_note', entityType: 'link' })),
+			'user-1',
+			activityId,
+			humanActor,
+			dependencies,
+		)
+		expect(calls).toEqual([
+			'restoreNote:5:sage:2026-12-26T06:55:50.949Z',
+			'restoreNote:6::',
+			'restoreDeletedNote',
+			'restoreDeletedLink',
+		])
+		await expect(
+			AgentActivityService.revert(
+				makeRevertDb(makeActivityEntry({ action: 'move_note', entityType: 'note' })),
+				'user-1',
+				activityId,
+				humanActor,
+				dependencies,
+			),
+		).rejects.toThrow('not supported')
+
+		await expect(
+			AgentActivityService.revert(
+				makeRevertDb(
+					makeActivityEntry({
+						action: 'update_task',
+						entityType: 'task',
+						beforeSnapshot: { title: 'Old' },
+						afterSnapshot: { title: 'New' },
+					}),
+				),
+				'user-1',
+				activityId,
+				humanActor,
+				{
+					...dependencies,
+					restoreTask: TasksService.restoreSnapshotForRevert,
+				},
+			),
+		).rejects.toThrow('Missing snapshot version')
 
 		await expect(
 			AgentActivityService.revert(
@@ -256,6 +439,23 @@ describe('AgentActivityService.revert delegation', () => {
 				humanActor,
 				{
 					...dependencies,
+					softDeleteProject: async () => {
+						calls.push('softDeleteProject')
+					},
+					restoreProject: async (
+						_transaction: Db,
+						_projectId: string,
+						_snapshot: Record<string, unknown>,
+						expectedAfterVersion: number | undefined,
+					) => {
+						calls.push(`restoreProject:${expectedAfterVersion}`)
+					},
+					restoreDeletedProject: async () => {
+						calls.push('restoreDeletedProject')
+					},
+					restoreDeletedTask: async () => {
+						calls.push('restoreDeletedTask')
+					},
 					restoreTask: async () => {
 						throw new ConflictError('Entity was modified after this agent action')
 					},

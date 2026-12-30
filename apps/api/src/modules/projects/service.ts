@@ -1,8 +1,9 @@
-import { and, desc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db/client'
 import { projectMembers, projects } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
+import { CardColorSchema } from '../../utils/card-color'
 import { ConflictError } from '../../utils/errors'
 import {
 	buildPinnedUpdatedIdCursorCondition,
@@ -325,5 +326,183 @@ export const ProjectsService = {
 				version: deleted.version,
 			}
 		})
+	},
+
+	softDeleteForRevert: async (
+		transaction: Db,
+		projectId: string,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [currentProject] = await transaction
+			.select({ id: projects.id, version: projects.version, isInbox: projects.isInbox })
+			.from(projects)
+			.where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentProject || currentProject.isInbox) {
+			throw new ConflictError('Project is no longer available to revert')
+		}
+		if (currentProject.version !== expectedAfterVersion) {
+			throw new ConflictError('Project was modified after this agent action')
+		}
+		await transaction
+			.update(projects)
+			.set({
+				deletedAt: now,
+				updatedAt: now,
+				version: sql`${projects.version} + 1`,
+			})
+			.where(and(eq(projects.id, projectId), isNull(projects.deletedAt), eq(projects.isInbox, false)))
+		await transaction
+			.update(projectMembers)
+			.set({
+				deletedAt: now,
+				updatedAt: now,
+				version: sql`${projectMembers.version} + 1`,
+			})
+			.where(and(eq(projectMembers.projectId, projectId), isNull(projectMembers.deletedAt)))
+	},
+
+	restoreSnapshotForRevert: async (
+		transaction: Db,
+		projectId: string,
+		snapshot: Record<string, unknown>,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [currentProject] = await transaction
+			.select({ id: projects.id, version: projects.version, isInbox: projects.isInbox })
+			.from(projects)
+			.where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentProject) {
+			throw new ConflictError('Project is no longer available to revert')
+		}
+		if (currentProject.version !== expectedAfterVersion) {
+			throw new ConflictError('Project was modified after this agent action')
+		}
+		const patch: Omit<Partial<typeof projects.$inferInsert>, 'version'> & {
+			version: ReturnType<typeof sql>
+		} = {
+			updatedAt: now,
+			version: sql`${projects.version} + 1`,
+		}
+		if ('name' in snapshot) {
+			if (typeof snapshot.name !== 'string' || snapshot.name.trim().length === 0) {
+				throw new ConflictError('Invalid snapshot name for revert')
+			}
+			patch.name = snapshot.name.trim()
+		}
+		if ('icon' in snapshot) {
+			if (snapshot.icon !== null && typeof snapshot.icon !== 'string') {
+				throw new ConflictError('Invalid snapshot icon for revert')
+			}
+			patch.icon = snapshot.icon
+		}
+		if ('color' in snapshot) {
+			const parsedColor = CardColorSchema.nullable().safeParse(snapshot.color)
+			if (!parsedColor.success) {
+				throw new ConflictError('Invalid snapshot color for revert')
+			}
+			patch.color = parsedColor.data
+		}
+		if ('pinned_at' in snapshot) {
+			if (snapshot.pinned_at === null) {
+				patch.pinnedAt = null
+			} else {
+				const parsedDate = z.iso.datetime().safeParse(snapshot.pinned_at)
+				if (!parsedDate.success) {
+					throw new ConflictError('Invalid snapshot pinned_at for revert')
+				}
+				patch.pinnedAt = new Date(parsedDate.data)
+			}
+		}
+		if ('archived_at' in snapshot && !currentProject.isInbox) {
+			if (snapshot.archived_at === null) {
+				patch.archivedAt = null
+			} else {
+				const parsedDate = z.iso.datetime().safeParse(snapshot.archived_at)
+				if (!parsedDate.success) {
+					throw new ConflictError('Invalid snapshot archived_at for revert')
+				}
+				patch.archivedAt = new Date(parsedDate.data)
+			}
+		}
+		await transaction
+			.update(projects)
+			.set(patch)
+			.where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+	},
+
+	restoreDeletedForRevert: async (
+		transaction: Db,
+		userId: string,
+		projectId: string,
+		expectedAfterVersion: number | undefined,
+		now: Date,
+	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [deletedProject] = await transaction
+			.select({
+				id: projects.id,
+				version: projects.version,
+				deletedAt: projects.deletedAt,
+			})
+			.from(projects)
+			.where(and(eq(projects.id, projectId), isNotNull(projects.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!deletedProject?.deletedAt) {
+			throw new ConflictError('Project is no longer available to revert')
+		}
+		if (deletedProject.version !== expectedAfterVersion) {
+			throw new ConflictError('Project was modified after this agent action')
+		}
+		const [membership] = await transaction
+			.select({ id: projectMembers.id })
+			.from(projectMembers)
+			.where(
+				and(
+					eq(projectMembers.projectId, projectId),
+					eq(projectMembers.userId, userId),
+					eq(projectMembers.deletedAt, deletedProject.deletedAt),
+				),
+			)
+			.limit(1)
+		if (!membership) {
+			throw new ConflictError('Project membership is no longer available to revert')
+		}
+		await transaction
+			.update(projects)
+			.set({
+				deletedAt: null,
+				updatedAt: now,
+				version: sql`${projects.version} + 1`,
+			})
+			.where(and(eq(projects.id, projectId), isNotNull(projects.deletedAt)))
+		await transaction
+			.update(projectMembers)
+			.set({
+				deletedAt: null,
+				updatedAt: now,
+				version: sql`${projectMembers.version} + 1`,
+			})
+			.where(
+				and(
+					eq(projectMembers.projectId, projectId),
+					eq(projectMembers.userId, userId),
+					eq(projectMembers.deletedAt, deletedProject.deletedAt),
+				),
+			)
 	},
 }

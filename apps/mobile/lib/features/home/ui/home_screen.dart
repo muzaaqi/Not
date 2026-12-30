@@ -26,17 +26,6 @@ import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
 import '../providers/home_search_providers.dart';
 
-String _formatActivityAction(AgentActivityAction action) {
-  return switch (action) {
-    AgentActivityAction.createTask => AppStrings.agentActionCreateTask,
-    AgentActivityAction.updateTask => AppStrings.agentActionUpdateTask,
-    AgentActivityAction.createNote => AppStrings.agentActionCreateNote,
-    AgentActivityAction.appendToNote => AppStrings.agentActionAppendNote,
-    AgentActivityAction.linkTaskNote => AppStrings.agentActionLinkTaskNote,
-    AgentActivityAction.unknown => AppStrings.agentLabel,
-  };
-}
-
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key, this.onSwitchTab});
 
@@ -965,7 +954,7 @@ class _GroupedActivityRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _formatActivityAction(entry.action),
+                      entry.action.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.titleSmall?.copyWith(

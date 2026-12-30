@@ -17,13 +17,25 @@ describe('agent-activity schema', () => {
 		expect(columns.apiKeyId.name).toBe('api_key_id')
 		expect(columns.apiKeyLabel.name).toBe('api_key_label')
 		expect(agentActivityActionEnum.enumValues).toEqual([
+			'create_project',
+			'update_project',
+			'delete_project',
 			'create_task',
 			'update_task',
+			'move_task',
+			'duplicate_task',
+			'reorder_tasks',
+			'delete_task',
 			'create_note',
+			'update_note',
 			'append_to_note',
+			'move_note',
+			'restore_note_revision',
+			'delete_note',
 			'link_task_note',
+			'unlink_task_note',
 		])
-		expect(agentActivityEntityEnum.enumValues).toEqual(['task', 'note', 'link'])
+		expect(agentActivityEntityEnum.enumValues).toEqual(['project', 'task', 'note', 'link'])
 	})
 
 	it('defines mcp_idempotency_keys with expected columns', () => {

@@ -3,14 +3,26 @@ import { users } from './auth'
 import { projects } from './projects'
 
 export const agentActivityActionEnum = pgEnum('agent_activity_action', [
+	'create_project',
+	'update_project',
+	'delete_project',
 	'create_task',
 	'update_task',
+	'move_task',
+	'duplicate_task',
+	'reorder_tasks',
+	'delete_task',
 	'create_note',
+	'update_note',
 	'append_to_note',
+	'move_note',
+	'restore_note_revision',
+	'delete_note',
 	'link_task_note',
+	'unlink_task_note',
 ])
 
-export const agentActivityEntityEnum = pgEnum('agent_activity_entity', ['task', 'note', 'link'])
+export const agentActivityEntityEnum = pgEnum('agent_activity_entity', ['project', 'task', 'note', 'link'])
 
 export const agentActivityLog = snakeCase.table(
 	'agent_activity_log',
