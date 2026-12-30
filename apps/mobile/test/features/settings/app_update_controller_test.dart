@@ -53,9 +53,8 @@ void main() {
       (_) async =>
           const InstalledAppVersion(versionName: '0.1.0', versionCode: 1),
     );
-    when(() => platform.canRequestPackageInstalls()).thenAnswer(
-      (_) async => true,
-    );
+    when(() => platform.canRequestPackageInstalls())
+        .thenAnswer((_) async => true);
     when(() => platform.openUnknownSourcesSettings()).thenAnswer((_) async {});
     when(
       () => platform.installApk(
@@ -64,9 +63,8 @@ void main() {
       ),
     ).thenAnswer((_) async {});
 
-    when(() => repository.readIncludePrereleases()).thenAnswer(
-      (_) async => false,
-    );
+    when(() => repository.readIncludePrereleases())
+        .thenAnswer((_) async => false);
     when(() => repository.readLastCheckedAt()).thenAnswer((_) async => null);
     when(() => repository.writeLastCheckedAt(any())).thenAnswer((_) async {});
     when(() => repository.readDismissedTag()).thenAnswer((_) async => null);
@@ -85,9 +83,8 @@ void main() {
     when(() => repository.readLastCheckedAt()).thenAnswer(
       (_) async => DateTime.now().toUtc().subtract(const Duration(hours: 2)),
     );
-    when(
-      () => repository.fetchLatestRelease(includePrereleases: false),
-    ).thenAnswer((_) async => newerRelease);
+    when(() => repository.fetchLatestRelease(includePrereleases: false))
+        .thenAnswer((_) async => newerRelease);
 
     final notifier = container.read(appUpdateControllerProvider.notifier);
     final cached = await notifier.checkForUpdates(force: false);
@@ -106,48 +103,49 @@ void main() {
     );
   });
 
-  test('auto-check suppresses dismissed tag while manual check surfaces it', () async {
-    when(
-      () => repository.readDismissedTag(),
-    ).thenAnswer((_) async => 'v0.2.0');
-    when(
-      () => repository.fetchLatestRelease(includePrereleases: false),
-    ).thenAnswer((_) async => newerRelease);
+  test(
+    'auto-check suppresses dismissed tag while manual check surfaces it',
+    () async {
+      when(() => repository.readDismissedTag())
+          .thenAnswer((_) async => 'v0.2.0');
+      when(() => repository.fetchLatestRelease(includePrereleases: false))
+          .thenAnswer((_) async => newerRelease);
 
-    final notifier = container.read(appUpdateControllerProvider.notifier);
-    expect(await notifier.checkForUpdates(force: false), isNull);
-    expect((await notifier.checkForUpdates(force: true))?.tagName, 'v0.2.0');
-  });
+      final notifier = container.read(appUpdateControllerProvider.notifier);
+      expect(await notifier.checkForUpdates(force: false), isNull);
+      expect((await notifier.checkForUpdates(force: true))?.tagName, 'v0.2.0');
+    },
+  );
 
-  test('downloadAndInstall transitions to permissionRequired when disallowed', () async {
-    when(() => platform.canRequestPackageInstalls()).thenAnswer(
-      (_) async => false,
-    );
-    when(
-      () => repository.fetchLatestRelease(includePrereleases: false),
-    ).thenAnswer((_) async => newerRelease);
+  test(
+    'downloadAndInstall transitions to permissionRequired when disallowed',
+    () async {
+      when(() => platform.canRequestPackageInstalls())
+          .thenAnswer((_) async => false);
+      when(() => repository.fetchLatestRelease(includePrereleases: false))
+          .thenAnswer((_) async => newerRelease);
 
-    final notifier = container.read(appUpdateControllerProvider.notifier);
-    await notifier.checkForUpdates(force: true);
-    await notifier.downloadAndInstall();
+      final notifier = container.read(appUpdateControllerProvider.notifier);
+      await notifier.checkForUpdates(force: true);
+      await notifier.downloadAndInstall();
 
-    expect(
-      container.read(appUpdateControllerProvider).phase,
-      AppUpdatePhase.permissionRequired,
-    );
-    verifyNever(
-      () => repository.downloadApk(
-        release: any(named: 'release'),
-        onProgress: any(named: 'onProgress'),
-        cancelToken: any(named: 'cancelToken'),
-      ),
-    );
-  });
+      expect(
+        container.read(appUpdateControllerProvider).phase,
+        AppUpdatePhase.permissionRequired,
+      );
+      verifyNever(
+        () => repository.downloadApk(
+          release: any(named: 'release'),
+          onProgress: any(named: 'onProgress'),
+          cancelToken: any(named: 'cancelToken'),
+        ),
+      );
+    },
+  );
 
   test('downloadAndInstall handles checksum mismatch cleanly', () async {
-    when(
-      () => repository.fetchLatestRelease(includePrereleases: false),
-    ).thenAnswer((_) async => newerRelease);
+    when(() => repository.fetchLatestRelease(includePrereleases: false))
+        .thenAnswer((_) async => newerRelease);
     when(
       () => repository.downloadApk(
         release: any(named: 'release'),
@@ -181,9 +179,8 @@ void main() {
   });
 
   test('cancelDownload aborts and returns to available state', () async {
-    when(
-      () => repository.fetchLatestRelease(includePrereleases: false),
-    ).thenAnswer((_) async => newerRelease);
+    when(() => repository.fetchLatestRelease(includePrereleases: false))
+        .thenAnswer((_) async => newerRelease);
     when(
       () => repository.downloadApk(
         release: any(named: 'release'),

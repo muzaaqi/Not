@@ -71,78 +71,73 @@ void main() {
     });
 
     test('filters drafts, prereleases, and untrusted download URLs', () async {
-      when(
-        () => dio.get<Object?>(any(), options: any(named: 'options')),
-      ).thenAnswer(
-        (_) async => Response<Object?>(
-          requestOptions: RequestOptions(path: '/releases'),
-          statusCode: 200,
-          data: [
-            {
-              'tag_name': 'v0.3.0',
-              'draft': true,
-              'prerelease': false,
-              'name': 'Draft',
-              'body': 'draft',
-              'published_at': '2026-12-30T10:00:00Z',
-              'assets': [
+      when(() => dio.get<Object?>(any(), options: any(named: 'options')))
+          .thenAnswer(
+            (_) async => Response<Object?>(
+              requestOptions: RequestOptions(path: '/releases'),
+              statusCode: 200,
+              data: [
                 {
-                  'name': 'not.apk',
-                  'browser_download_url':
-                      'https://github.com/muzaaqi/Not/releases/download/v0.3.0/not.apk',
+                  'tag_name': 'v0.3.0',
+                  'draft': true,
+                  'prerelease': false,
+                  'name': 'Draft',
+                  'body': 'draft',
+                  'published_at': '2026-12-30T10:00:00Z',
+                  'assets': [
+                    {
+                      'name': 'not.apk',
+                      'browser_download_url': 'https://github.com/muzaaqi/Not/releases/download/v0.3.0/not.apk',
+                    },
+                  ],
+                },
+                {
+                  'tag_name': 'v0.2.0',
+                  'draft': false,
+                  'prerelease': false,
+                  'name': 'Evil URL',
+                  'body': 'bad',
+                  'published_at': '2026-12-30T10:00:00Z',
+                  'assets': [
+                    {
+                      'name': 'not.apk',
+                      'browser_download_url': 'https://evil.example/not.apk',
+                    },
+                  ],
+                },
+                {
+                  'tag_name': 'v0.1.0-beta.2',
+                  'draft': false,
+                  'prerelease': true,
+                  'name': 'Beta 2',
+                  'body': 'notes',
+                  'published_at': '2026-12-30T10:00:00Z',
+                  'assets': [
+                    {
+                      'name': 'not-v0.1.0-beta.2-android.apk',
+                      'size': 1234,
+                      'digest': 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+                      'browser_download_url': 'https://github.com/muzaaqi/Not/releases/download/v0.1.0-beta.2/not-v0.1.0-beta.2-android.apk',
+                    },
+                  ],
+                },
+                {
+                  'tag_name': 'v0.1.0-beta.1',
+                  'draft': false,
+                  'prerelease': true,
+                  'name': 'Beta 1',
+                  'body': 'older',
+                  'published_at': '2026-12-29T10:00:00Z',
+                  'assets': [
+                    {
+                      'name': 'not-v0.1.0-beta.1-android.apk',
+                      'browser_download_url': 'https://github.com/muzaaqi/Not/releases/download/v0.1.0-beta.1/not-v0.1.0-beta.1-android.apk',
+                    },
+                  ],
                 },
               ],
-            },
-            {
-              'tag_name': 'v0.2.0',
-              'draft': false,
-              'prerelease': false,
-              'name': 'Evil URL',
-              'body': 'bad',
-              'published_at': '2026-12-30T10:00:00Z',
-              'assets': [
-                {
-                  'name': 'not.apk',
-                  'browser_download_url': 'https://evil.example/not.apk',
-                },
-              ],
-            },
-            {
-              'tag_name': 'v0.1.0-beta.2',
-              'draft': false,
-              'prerelease': true,
-              'name': 'Beta 2',
-              'body': 'notes',
-              'published_at': '2026-12-30T10:00:00Z',
-              'assets': [
-                {
-                  'name': 'not-v0.1.0-beta.2-android.apk',
-                  'size': 1234,
-                  'digest':
-                      'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-                  'browser_download_url':
-                      'https://github.com/muzaaqi/Not/releases/download/v0.1.0-beta.2/not-v0.1.0-beta.2-android.apk',
-                },
-              ],
-            },
-            {
-              'tag_name': 'v0.1.0-beta.1',
-              'draft': false,
-              'prerelease': true,
-              'name': 'Beta 1',
-              'body': 'older',
-              'published_at': '2026-12-29T10:00:00Z',
-              'assets': [
-                {
-                  'name': 'not-v0.1.0-beta.1-android.apk',
-                  'browser_download_url':
-                      'https://github.com/muzaaqi/Not/releases/download/v0.1.0-beta.1/not-v0.1.0-beta.1-android.apk',
-                },
-              ],
-            },
-          ],
-        ),
-      );
+            ),
+          );
 
       final stableOnly = await repository.fetchLatestRelease(
         includePrereleases: false,
@@ -170,8 +165,7 @@ void main() {
         version: SemVer.tryParse('v0.1.0-beta.2')!,
         name: 'Beta 2',
         notes: 'Notes',
-        downloadUrl:
-            'https://github.com/muzaaqi/Not/releases/download/v0.1.0-beta.2/not.apk',
+        downloadUrl: 'https://github.com/muzaaqi/Not/releases/download/v0.1.0-beta.2/not.apk',
         isPrerelease: true,
       );
 

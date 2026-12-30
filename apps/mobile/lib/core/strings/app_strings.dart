@@ -410,7 +410,8 @@ abstract final class AppStrings {
   static const String openAndroidSettings = 'Open settings';
   static const String updateChecksumFailed =
       'Downloaded file failed integrity verification.';
-  static const String updateCheckFailed = 'Could not check for updates right now.';
+  static const String updateCheckFailed =
+      'Could not check for updates right now.';
   static const String updateDownloadFailed = 'Could not download the update.';
   static const String later = 'Later';
 

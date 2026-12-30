@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/settings/providers/app_update_providers.dart';
+import '../../features/settings/ui/app_update_sheet.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../platform/android_intent_bridge.dart';
 import '../strings/app_strings.dart';
@@ -60,6 +62,16 @@ class _AppShellState extends ConsumerState<AppShell> {
             _openIncomingCapture(intent);
           }
         }),
+      );
+      unawaited(
+        ref
+            .read(appUpdateControllerProvider.notifier)
+            .checkForUpdates(force: false)
+            .then((release) {
+              if (release != null && mounted) {
+                unawaited(showAppUpdateSheet(context));
+              }
+            }),
       );
     });
   }
