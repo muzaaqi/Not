@@ -130,14 +130,27 @@ function makeStubServices(overrides: Partial<McpToolServices> = {}): McpToolServ
 			open_subtasks: { items: [makeWireTask({ parent_id: baseTaskRow.id })], next_cursor: null },
 		}),
 		getTask: async () => makeWireTask(),
+		listNotesGlobal: async () => ({ items: [makeWireNoteSummary()], next_cursor: null }),
 		listNotesByProject: async () => ({ items: [makeWireNoteSummary()], next_cursor: null }),
 		getProjectContextNote: async () => null,
 		getNote: async () => ({
 			...makeWireNoteSummary(),
 			body_markdown: 'a'.repeat(50),
 		}),
+		listNoteRevisions: async () => ({ items: [], next_cursor: null }),
+		getNoteRevision: async () => ({
+			id: '5f2b8c1e-0b5a-4f0e-9d49-6f1c1f100001',
+			note_id: baseNoteRow.id,
+			revision_number: 1,
+			title: baseNoteRow.title,
+			body_markdown: 'rev body',
+			created_by: 'human' as const,
+			created_by_label: null,
+			created_at: baseNoteRow.createdAt.toISOString(),
+		}),
 		listNotesForTask: async () => ({ items: [makeWireNoteSummary()], next_cursor: null }),
 		listTasksForNote: async () => ({ items: [makeWireTask()], next_cursor: null }),
+		search: async () => ({ items: [] }),
 		...overrides,
 	}
 }
@@ -562,6 +575,187 @@ describe('MCP read tools', () => {
 		)
 		expect(forbidden.isError).toBe(true)
 		expect(forbidden.content[0]?.text).toContain('Forbidden')
+	})
+
+	it('lists notes globally or by project and enforces notes:read scope', async () => {
+		let capturedGlobalOptions: Record<string, unknown> | undefined
+		let capturedProjectId: string | undefined
+		let capturedProjectOptions: Record<string, unknown> | undefined
+		const services = makeStubServices({
+			listNotesGlobal: async (_db, _userId, options) => {
+				capturedGlobalOptions = options
+				return { items: [makeWireNoteSummary()], next_cursor: 'next-global' }
+			},
+			listNotesByProject: async (_db, _userId, projectId, options) => {
+				capturedProjectId = projectId
+				capturedProjectOptions = options
+				return { items: [makeWireNoteSummary()], next_cursor: 'next-proj' }
+			},
+		} as Partial<McpToolServices>)
+
+		const scopedActor: ActorContext = {
+			...readAllAgent,
+			allowedProjectIds: [baseRow.id],
+		}
+		const globalResult = await callMcpTool(
+			dummyDb,
+			scopedActor,
+			'list_notes',
+			{ include_archived_projects: true, limit: 10, cursor: 'cur-1' },
+			services,
+		)
+		expect(globalResult.isError).toBeUndefined()
+		expect(capturedGlobalOptions).toEqual({
+			includeArchivedProjects: true,
+			limit: 10,
+			cursor: 'cur-1',
+			allowedProjectIds: [baseRow.id],
+		})
+		const globalPayload = JSON.parse(globalResult.content[0]?.text ?? '{}')
+		expect(globalPayload.next_cursor).toBe('next-global')
+
+		const projectResult = await callMcpTool(
+			dummyDb,
+			scopedActor,
+			'list_notes',
+			{ project_id: baseRow.id, limit: 5 },
+			services,
+		)
+		expect(projectResult.isError).toBeUndefined()
+		expect(capturedProjectId).toBe(baseRow.id)
+		expect(capturedProjectOptions).toEqual({ limit: 5, cursor: undefined })
+
+		const outOfScope = await callMcpTool(
+			dummyDb,
+			{ ...readAllAgent, allowedProjectIds: ['9f2b8c1e-0b5a-4f0e-9d49-6f1c1f109999'] },
+			'list_notes',
+			{ project_id: baseRow.id },
+			services,
+		)
+		expect(outOfScope.isError).toBe(true)
+		expect(outOfScope.content[0]?.text).toBe('API key is not scoped to this project')
+	})
+
+	it('lists and fetches note revisions with UTF-16 safe body truncation', async () => {
+		const revisionId = '5f2b8c1e-0b5a-4f0e-9d49-6f1c1f100001'
+		const emojiBoundary = `${'a'.repeat(MAX_MCP_NOTE_BODY_CHARS - 1)}😀tail`
+		const services = makeStubServices({
+			listNoteRevisions: async () => ({
+				items: [
+					{
+						id: revisionId,
+						note_id: baseNoteRow.id,
+						revision_number: 2,
+						title: 'Rev 2',
+						body_preview: 'Preview',
+						created_by: 'human' as const,
+						created_by_label: null,
+						created_at: baseNoteRow.createdAt.toISOString(),
+					},
+				],
+				next_cursor: 'rev-next',
+			}),
+			getNoteRevision: async () => ({
+				id: revisionId,
+				note_id: baseNoteRow.id,
+				revision_number: 2,
+				title: 'Rev 2',
+				body_markdown: emojiBoundary,
+				created_by: 'human' as const,
+				created_by_label: null,
+				created_at: baseNoteRow.createdAt.toISOString(),
+			}),
+		} as Partial<McpToolServices>)
+
+		const listResult = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'list_note_revisions',
+			{ note_id: baseNoteRow.id, limit: 10 },
+			services,
+		)
+		expect(listResult.isError).toBeUndefined()
+		const listPayload = JSON.parse(listResult.content[0]?.text ?? '{}')
+		expect(listPayload.items).toHaveLength(1)
+		expect(listPayload.next_cursor).toBe('rev-next')
+
+		const getResult = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'get_note_revision',
+			{ note_id: baseNoteRow.id, revision_id: revisionId },
+			services,
+		)
+		expect(getResult.isError).toBeUndefined()
+		const getPayload = JSON.parse(getResult.content[0]?.text ?? '{}')
+		expect(getPayload.body_truncated).toBe(true)
+		expect(getPayload.revision.body_markdown).toHaveLength(MAX_MCP_NOTE_BODY_CHARS - 1)
+	})
+
+	it('enforces granular permissions and scope in search tool', async () => {
+		const calls: Array<{ query: Record<string, unknown>; options: Record<string, unknown> | undefined }> = []
+		const services = makeStubServices({
+			search: async (_db, _userId, query, options) => {
+				calls.push({ query: query as unknown as Record<string, unknown>, options })
+				return { items: [] }
+			},
+		} as Partial<McpToolServices>)
+
+		const notesOnlyActor: ActorContext = {
+			...readAllAgent,
+			permissions: { notes: ['read'] },
+			allowedProjectIds: [baseRow.id],
+		}
+		const notesAll = await callMcpTool(
+			dummyDb,
+			notesOnlyActor,
+			'search',
+			{ q: 'alpha', type: 'all', limit: 12 },
+			services,
+		)
+		expect(notesAll.isError).toBeUndefined()
+		expect(calls[0]?.options).toEqual({
+			allowedProjectIds: [baseRow.id],
+			includeTasks: false,
+			includeNotes: true,
+			includeProjectMetadata: false,
+		})
+
+		const notesTasks = await callMcpTool(
+			dummyDb,
+			notesOnlyActor,
+			'search',
+			{ q: 'alpha', type: 'tasks' },
+			services,
+		)
+		expect(notesTasks.isError).toBe(true)
+		expect(notesTasks.content[0]?.text).toBe('Forbidden')
+
+		const projectsOnly = await callMcpTool(
+			dummyDb,
+			{ ...readAllAgent, permissions: { projects: ['read'] } },
+			'search',
+			{ q: 'alpha' },
+			services,
+		)
+		expect(projectsOnly.isError).toBe(true)
+		expect(projectsOnly.content[0]?.text).toBe('Forbidden')
+
+		const fullResult = await callMcpTool(
+			dummyDb,
+			readAllAgent,
+			'search',
+			{ q: 'beta', type: 'all', project_id: baseRow.id, limit: 15 },
+			services,
+		)
+		expect(fullResult.isError).toBeUndefined()
+		expect(calls[1]?.query).toEqual({ q: 'beta', type: 'all', project_id: baseRow.id, limit: 15 })
+		expect(calls[1]?.options).toEqual({
+			allowedProjectIds: undefined,
+			includeTasks: true,
+			includeNotes: true,
+			includeProjectMetadata: true,
+		})
 	})
 })
 
