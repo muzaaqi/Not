@@ -29,7 +29,7 @@ export class AgentKeyNotFoundError extends HttpError {
 export function buildPermissionsForScope(scope: AgentKeyScope): Record<string, string[]> {
 	if (scope === 'read_write') {
 		return {
-			projects: ['read'],
+			projects: ['read', 'write'],
 			tasks: ['read', 'write'],
 			notes: ['read', 'write'],
 		}
@@ -86,9 +86,12 @@ function parseScope(rawPermissions: unknown): AgentKeyScope {
 	}
 	if (typeof parsed !== 'object' || parsed === null) return 'read_only'
 	const record = parsed as Record<string, unknown>
+	const projectsActions = Array.isArray(record.projects) ? record.projects : []
 	const tasksActions = Array.isArray(record.tasks) ? record.tasks : []
 	const notesActions = Array.isArray(record.notes) ? record.notes : []
-	return tasksActions.includes('write') || notesActions.includes('write') ? 'read_write' : 'read_only'
+	return projectsActions.includes('write') || tasksActions.includes('write') || notesActions.includes('write')
+		? 'read_write'
+		: 'read_only'
 }
 
 export type RawApiKeyRecord = {

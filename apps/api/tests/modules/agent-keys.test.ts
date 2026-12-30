@@ -74,7 +74,7 @@ describe('agent-keys helpers', () => {
 			notes: ['read'],
 		})
 		expect(buildPermissionsForScope('read_write')).toEqual({
-			projects: ['read'],
+			projects: ['read', 'write'],
 			tasks: ['read', 'write'],
 			notes: ['read', 'write'],
 		})
