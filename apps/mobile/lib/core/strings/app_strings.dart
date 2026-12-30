@@ -96,6 +96,14 @@ abstract final class AppStrings {
   static const String projectNameLabel = 'Project name';
   static const String projectNameHint = 'Course, thesis, or side project';
   static const String projectNameRequired = 'Enter a project name.';
+  static const String cardColorLabel = 'Card color';
+  static const String cardColorDefault = 'Default';
+  static const String cardColorSlate = 'Slate';
+  static const String cardColorLavender = 'Lavender';
+  static const String cardColorSky = 'Sky';
+  static const String cardColorSage = 'Sage';
+  static const String cardColorAmber = 'Amber';
+  static const String cardColorRose = 'Rose';
   static const String renameProject = 'Rename project';
   static const String pin = 'Pin';
   static const String unpin = 'Unpin';

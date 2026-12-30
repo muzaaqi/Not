@@ -86,14 +86,18 @@ OKLCH is the source of truth (section 2.4). Hex values are converted for Flutter
 
 **Status and agent**
 
-| Token            | Light     | Dark      |
-| ---------------- | --------- | --------- |
-| `--success`      | `#0b7643` | `#6cd092` |
-| `--success-soft` | `#cff2da` | `#0f3620` |
-| `--warning`      | `#8c5d2b` | `#f0ba59` |
-| `--warning-soft` | `#fee9be` | `#442e09` |
-| `--agent`        | `#207070` | `#65d2d2` |
-| `--agent-soft`   | `#caf1f0` | `#023536` |
+| Token                    | Light     | Dark      |
+| ------------------------ | --------- | --------- |
+| `--success`              | `#0b7643` | `#6cd092` |
+| `--success-soft`         | `#cff2da` | `#0f3620` |
+| `--warning`              | `#8c5d2b` | `#f0ba59` |
+| `--warning-soft`         | `#fee9be` | `#442e09` |
+| `--rose-soft`            | `#f6d5da` | `#432229` |
+| `--rose-soft-foreground` | `#5b1f2a` | `#f9d5db` |
+| `--agent`                | `#207070` | `#65d2d2` |
+| `--agent-soft`           | `#caf1f0` | `#023536` |
+
+User-selectable card colors are limited to the curated presets `slate` (`--tile-1`), `lavender` (`--tile-2`), `sky` (`--tile-3`), `sage` (`--success-soft`), `amber` (`--warning-soft`), and `rose` (`--rose-soft`), plus `null` for Default neutral card surface. `agent` teal (`--agent-soft`) is never user-selectable. Tinted cards render flat with no shadow and use their paired foreground token for text contrast >= 4.5:1.
 
 ### 2.4 CSS for shadcn (Tailwind v4)
 
