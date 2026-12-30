@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, isNull, lt, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db/client'
 import { noteRevisions, notes, projectMembers, projects } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
+import type { CardColor } from '../../utils/card-color'
 import { ConflictError, HttpError, UnprocessableError } from '../../utils/errors'
 import {
 	buildPinnedUpdatedIdCursorCondition,
@@ -586,7 +587,12 @@ export const NotesService = {
 		transaction: Db,
 		projectId: string,
 		noteId: string,
-		snapshot: { title?: string; body_markdown: string },
+		snapshot: {
+			title?: string
+			body_markdown: string
+			color?: CardColor | null
+			pinned_at?: string | null
+		},
 		expectedAfterVersion: number | undefined,
 		actor: ActorContext,
 		now: Date,
@@ -604,15 +610,44 @@ export const NotesService = {
 			throw new ConflictError('Note was modified after this agent action')
 		}
 		await insertNoteRevision(transaction, currentNote, actor, now)
+		const patch: Omit<Partial<typeof notes.$inferInsert>, 'version'> & {
+			version: ReturnType<typeof sql>
+		} = {
+			title: snapshot.title ?? currentNote.title,
+			bodyMarkdown: snapshot.body_markdown,
+			updatedAt: now,
+			version: sql`${notes.version} + 1`,
+		}
+		if (snapshot.color !== undefined) {
+			patch.color = snapshot.color
+		}
+		if (snapshot.pinned_at !== undefined) {
+			patch.pinnedAt = snapshot.pinned_at ? new Date(snapshot.pinned_at) : null
+		}
 		await transaction
 			.update(notes)
+			.set(patch)
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+	},
+
+	restoreDeletedForRevert: async (
+		transaction: Db,
+		projectId: string,
+		noteId: string,
+		now: Date,
+	): Promise<void> => {
+		const [restoredNote] = await transaction
+			.update(notes)
 			.set({
-				title: snapshot.title ?? currentNote.title,
-				bodyMarkdown: snapshot.body_markdown,
+				deletedAt: null,
 				updatedAt: now,
 				version: sql`${notes.version} + 1`,
 			})
-			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNotNull(notes.deletedAt)))
+			.returning({ id: notes.id })
+		if (!restoredNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
 	},
 
 	getProjectContextNote: async (db: Db, userId: string, projectId: string): Promise<Note | null> => {

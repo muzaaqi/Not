@@ -2,6 +2,7 @@ import { and, desc, eq, lt, or, type SQL, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { agentActivityLog } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
+import { type CardColor, CardColorSchema } from '../../utils/card-color'
 import { ConflictError, HttpError } from '../../utils/errors'
 import {
 	decodeCursor,
@@ -55,7 +56,9 @@ export type AgentActivityRevertDependencies = {
 	restoreDeletedTask: typeof TasksService.restoreDeletedForRevert
 	softDeleteNote: typeof NotesService.softDeleteForRevert
 	restoreNote: typeof NotesService.restoreSnapshotForRevert
+	restoreDeletedNote: typeof NotesService.restoreDeletedForRevert
 	softDeleteLink: typeof LinksService.softDeleteForRevert
+	restoreDeletedLink: typeof LinksService.restoreDeletedForRevert
 }
 
 const defaultRevertDependencies: AgentActivityRevertDependencies = {
@@ -68,7 +71,9 @@ const defaultRevertDependencies: AgentActivityRevertDependencies = {
 	restoreDeletedTask: TasksService.restoreDeletedForRevert,
 	softDeleteNote: NotesService.softDeleteForRevert,
 	restoreNote: NotesService.restoreSnapshotForRevert,
+	restoreDeletedNote: NotesService.restoreDeletedForRevert,
 	softDeleteLink: LinksService.softDeleteForRevert,
+	restoreDeletedLink: LinksService.restoreDeletedForRevert,
 }
 
 export function sanitizeActivitySnapshot(
@@ -105,6 +110,24 @@ export function toAgentActivity(row: AgentActivityRow): AgentActivity {
 function readStringField(snapshot: Record<string, unknown> | null, key: string): string | undefined {
 	const value = snapshot?.[key]
 	return typeof value === 'string' ? value : undefined
+}
+
+function readNullableStringField(
+	snapshot: Record<string, unknown> | null,
+	key: string,
+): string | null | undefined {
+	if (!snapshot || !(key in snapshot)) return undefined
+	const value = snapshot[key]
+	if (value === null) return null
+	return typeof value === 'string' ? value : undefined
+}
+
+function readNullableCardColorField(snapshot: Record<string, unknown> | null): CardColor | null | undefined {
+	if (!snapshot || !('color' in snapshot)) return undefined
+	const value = snapshot.color
+	if (value === null) return null
+	const parsed = CardColorSchema.safeParse(value)
+	return parsed.success ? parsed.data : undefined
 }
 
 function readVersionField(snapshot: Record<string, unknown> | null): number | undefined {
@@ -255,7 +278,33 @@ export const AgentActivityService = {
 				case 'create_note':
 					await dependencies.softDeleteNote(transaction, entry.projectId, entry.entityId, now)
 					break
-				case 'append_to_note': {
+				case 'update_note': {
+					const before = entry.beforeSnapshot
+					const previousBody = readStringField(before, 'body_markdown')
+					if (!before || previousBody === undefined) {
+						throw new ConflictError('Missing snapshot body_markdown for revert')
+					}
+					const previousTitle = readStringField(before, 'title')
+					const previousColor = readNullableCardColorField(before)
+					const previousPinnedAt = readNullableStringField(before, 'pinned_at')
+					await dependencies.restoreNote(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						{
+							title: previousTitle,
+							body_markdown: previousBody,
+							color: previousColor,
+							pinned_at: previousPinnedAt,
+						},
+						expectedAfterVersion,
+						actor,
+						now,
+					)
+					break
+				}
+				case 'append_to_note':
+				case 'restore_note_revision': {
 					const before = entry.beforeSnapshot
 					const previousBody = readStringField(before, 'body_markdown')
 					if (!before || previousBody === undefined) {
@@ -273,8 +322,16 @@ export const AgentActivityService = {
 					)
 					break
 				}
+				case 'move_note':
+					throw new ConflictError(`Reverting ${entry.action} is not supported automatically`)
+				case 'delete_note':
+					await dependencies.restoreDeletedNote(transaction, entry.projectId, entry.entityId, now)
+					break
 				case 'link_task_note':
 					await dependencies.softDeleteLink(transaction, entry.projectId, entry.entityId, now)
+					break
+				case 'unlink_task_note':
+					await dependencies.restoreDeletedLink(transaction, entry.projectId, entry.entityId, now)
 					break
 			}
 

@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
-import { projectMembers, projects, taskNoteLinks } from '../../db/schema'
+import { notes, projectMembers, projects, taskNoteLinks, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError } from '../../utils/errors'
 import { findPgError, PG_RAISE_EXCEPTION, PG_UNIQUE_VIOLATION } from '../../utils/pg-errors'
@@ -350,5 +350,61 @@ export const LinksService = {
 		if (!deletedLink) {
 			throw new ConflictError('Link is no longer available in this project to revert')
 		}
+	},
+
+	restoreDeletedForRevert: async (
+		transaction: Db,
+		projectId: string,
+		linkId: string,
+		now: Date,
+	): Promise<void> => {
+		const [linkRow] = await transaction
+			.select({
+				id: taskNoteLinks.id,
+				taskId: taskNoteLinks.taskId,
+				noteId: taskNoteLinks.noteId,
+			})
+			.from(taskNoteLinks)
+			.where(
+				and(
+					eq(taskNoteLinks.id, linkId),
+					eq(taskNoteLinks.projectId, projectId),
+					isNotNull(taskNoteLinks.deletedAt),
+				),
+			)
+			.limit(1)
+			.for('update')
+		if (!linkRow) {
+			throw new ConflictError('Link is no longer available in this project to revert')
+		}
+		const [activeTask] = await transaction
+			.select({ id: tasks.id })
+			.from(tasks)
+			.where(and(eq(tasks.id, linkRow.taskId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+			.limit(1)
+		const [activeNote] = await transaction
+			.select({ id: notes.id })
+			.from(notes)
+			.where(and(eq(notes.id, linkRow.noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.limit(1)
+		if (!activeTask || !activeNote) {
+			throw new ConflictError('Linked task or note is no longer active in this project')
+		}
+		await runMappedLinkWrite(async () => {
+			await transaction
+				.update(taskNoteLinks)
+				.set({
+					deletedAt: null,
+					updatedAt: now,
+					version: sql`${taskNoteLinks.version} + 1`,
+				})
+				.where(
+					and(
+						eq(taskNoteLinks.id, linkId),
+						eq(taskNoteLinks.projectId, projectId),
+						isNotNull(taskNoteLinks.deletedAt),
+					),
+				)
+		})
 	},
 }
