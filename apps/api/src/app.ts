@@ -140,7 +140,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 				request,
 				options,
 				async (db, actor) => {
-					const response = await createNotMcpHandler(db, actor).fetch(request)
+					const response = await createNotMcpHandler(db, actor, options.realtimePublisher).fetch(request)
 					return withSecurityHeaders(response)
 				},
 				{ requireAnyPermission: true },

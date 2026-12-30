@@ -5,12 +5,7 @@ declare module 'cloudflare:workers' {
 		constructor(ctx: DurableObjectState, env: Env)
 		fetch(request: Request): Response | Promise<Response>
 		webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void | Promise<void>
-		webSocketClose(
-			socket: WebSocket,
-			code: number,
-			reason: string,
-			wasClean: boolean,
-		): void | Promise<void>
+		webSocketClose(socket: WebSocket, code: number, reason: string, wasClean: boolean): void | Promise<void>
 		webSocketError(socket: WebSocket, error: unknown): void | Promise<void>
 	}
 }

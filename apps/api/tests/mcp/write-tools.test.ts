@@ -1089,4 +1089,43 @@ describe('registerWriteTools', () => {
 			'unlink_task_note',
 		])
 	})
+
+	it('emits realtime invalidation events on MCP writes, skips dry_run, and isolates publisher errors', async () => {
+		const emitted: Array<{ userId: string; type: string; action: string }> = []
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services, {
+			publishToUser: (userId, event) => {
+				emitted.push({ userId, type: event.type, action: event.action })
+			},
+		})
+
+		await getRegisteredTool(server, 'create_task')({ project_id: projectA, title: 'Dry task', dry_run: true })
+		expect(emitted).toHaveLength(0)
+
+		const created = await getRegisteredTool(
+			server,
+			'create_task',
+		)({ project_id: projectA, title: 'Real task' })
+		expect(created.isError).toBeUndefined()
+		expect(emitted).toEqual([{ userId: readWriteAgent.userId, type: 'task.changed', action: 'created' }])
+
+		const originalConsoleError = console.error
+		console.error = () => {}
+		try {
+			const failingServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+			registerWriteTools(failingServer, fakeDb, readWriteAgent, services, {
+				publishToUser: () => {
+					throw new Error('DO RPC failure')
+				},
+			})
+			const stillOk = await getRegisteredTool(
+				failingServer,
+				'create_task',
+			)({ project_id: projectA, title: 'Resilient task' })
+			expect(stillOk.isError).toBeUndefined()
+		} finally {
+			console.error = originalConsoleError
+		}
+	})
 })

@@ -1,10 +1,11 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { Db } from '../db/client'
 import type { ActorContext } from '../middleware/auth'
+import type { RealtimePublisher } from '../utils/realtime'
 import { MCP_TOOL_INSTRUCTIONS, registerReadTools } from './tools'
 import { registerWriteTools } from './write-tools'
 
-export function createNotMcpHandler(db: Db, actor: ActorContext) {
+export function createNotMcpHandler(db: Db, actor: ActorContext, realtimePublisher?: RealtimePublisher) {
 	return createMcpHandler(
 		() => {
 			const server = new McpServer(
@@ -15,7 +16,7 @@ export function createNotMcpHandler(db: Db, actor: ActorContext) {
 				},
 			)
 			registerReadTools(server, db, actor)
-			registerWriteTools(server, db, actor)
+			registerWriteTools(server, db, actor, undefined, realtimePublisher)
 			return server
 		},
 		{ legacy: 'stateless', maxSubscriptions: 0 },

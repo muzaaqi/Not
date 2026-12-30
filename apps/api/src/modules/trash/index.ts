@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
 import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
+import { createRealtimeEvent, safePublishRealtime } from '../../utils/realtime'
 import {
 	ErrorResponseSchema,
 	ListTrashQuerySchema,
@@ -50,7 +51,25 @@ export const trashModule = (acquireDb: DbProvider, authOptions: AuthProviderOpti
 					acquireDb,
 					request.headers,
 					authOptions,
-					(db, actor) => TrashService.restore(db, actor.userId, params.entityType, params.entityId),
+					async (db, actor) => {
+						const restored = await TrashService.restore(db, actor.userId, params.entityType, params.entityId)
+						safePublishRealtime(
+							authOptions.realtimePublisher,
+							actor.userId,
+							createRealtimeEvent({
+								type:
+									params.entityType === 'project'
+										? 'project.changed'
+										: params.entityType === 'task'
+											? 'task.changed'
+											: 'note.changed',
+								action: 'updated',
+								projectId: params.entityId,
+								entityId: params.entityId,
+							}),
+						)
+						return restored
+					},
 					{ requireHuman: true },
 				),
 		)

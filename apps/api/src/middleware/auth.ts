@@ -3,6 +3,7 @@ import { withDb } from '../db/with-db'
 import { createAuth } from '../utils/auth'
 import type { AuthConfig } from '../utils/env'
 import { ForbiddenError, HttpError, TooManyRequestsError } from '../utils/errors'
+import type { RealtimePublisher } from '../utils/realtime'
 
 export type ApiKeyResource = 'projects' | 'tasks' | 'notes'
 export type ApiKeyAction = 'read' | 'write'
@@ -45,6 +46,7 @@ export type AuthProviderOptions = {
 	getAuthConfig?: () => Promise<AuthConfig | undefined>
 	corsOrigins?: string[]
 	getCorsOrigins?: () => string[]
+	realtimePublisher?: RealtimePublisher
 	resolveActorOverride?: (db: Db, headers: Headers) => Promise<ActorContext | null>
 }
 
