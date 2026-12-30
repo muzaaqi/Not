@@ -164,6 +164,24 @@ class _ProjectActionsSheetBody extends ConsumerWidget {
     }
   }
 
+  Future<void> _updateColor(
+    BuildContext context,
+    WidgetRef ref,
+    NotCardColor? color,
+  ) async {
+    final controller = ref.read(projectsControllerProvider.notifier);
+    Navigator.of(context).pop();
+    try {
+      await controller.updateProject(
+        projectId: project.id,
+        color: color,
+        clearColor: color == null && project.color != null,
+      );
+    } on Object {
+      _showError();
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = context.colorScheme;
@@ -175,6 +193,17 @@ class _ProjectActionsSheetBody extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!isArchived) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: NotSpacing.sm,
+              vertical: NotSpacing.xs,
+            ),
+            child: NotColorSwatchPicker(
+              selectedColor: project.color,
+              onSelected: (color) => _updateColor(context, ref, color),
+            ),
+          ),
+          const SizedBox(height: NotSpacing.xs),
           _ActionRow(
             icon: isPinned ? LucideIcons.pinOff : LucideIcons.pin,
             label: isPinned ? AppStrings.unpin : AppStrings.pin,
