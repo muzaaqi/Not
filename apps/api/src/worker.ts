@@ -1,67 +1,103 @@
-import { createApp } from './app'
-import { perRequestProvider } from './db/client'
-import { parseCorsOrigins, readAuthConfig } from './utils/env'
+import { withDb } from './db/with-db'
+import { assertHumanActor, resolveActor } from './middleware/auth'
+import { RealtimeHub } from './realtime/durable-object'
+import { isWebSocketUpgradeRequest } from './realtime/hub-helpers'
+import { ForbiddenError, HttpError } from './utils/errors'
 import { SECURITY_HEADERS } from './utils/security-headers'
-import { type AttachmentStorage, R2AttachmentStorage, type R2BucketLike } from './utils/storage'
+import {
+	acquireHyperdriveDb,
+	app,
+	getCachedCorsOrigins,
+	loadWorkerConfig,
+	realtimeStorage,
+	type WorkerEnvLike,
+	type WorkerExecutionContextLike,
+	workerAuthOptions,
+} from './worker-app'
 
-let cachedCorsOrigins: string[] = []
-let cachedR2Bucket: R2BucketLike | null = null
+export { app, RealtimeHub }
 
-const workerAttachmentStorage: AttachmentStorage = {
-	put: async (key, bytes, contentType) => {
-		const bucket = cachedR2Bucket
-		if (!bucket) {
-			throw new Error('R2 ATTACHMENTS binding is not configured')
-		}
-		await new R2AttachmentStorage(bucket).put(key, bytes, contentType)
-	},
-	get: async (key) => {
-		const bucket = cachedR2Bucket
-		if (!bucket) {
-			throw new Error('R2 ATTACHMENTS binding is not configured')
-		}
-		return new R2AttachmentStorage(bucket).get(key)
-	},
-	delete: async (key) => {
-		const bucket = cachedR2Bucket
-		if (!bucket) {
-			throw new Error('R2 ATTACHMENTS binding is not configured')
-		}
-		await new R2AttachmentStorage(bucket).delete(key)
-	},
-}
-
-async function loadWorkerCorsOrigins(): Promise<string[]> {
-	const { env } = await import('cloudflare:workers')
-	cachedCorsOrigins = parseCorsOrigins(env.API_CORS_ORIGINS, { allowDefaultLocalhost: false })
-	cachedR2Bucket = (env as unknown as { ATTACHMENTS?: R2BucketLike }).ATTACHMENTS ?? null
-	return cachedCorsOrigins
-}
-
-export const app = createApp(
-	perRequestProvider(async () => {
-		const { env } = await import('cloudflare:workers')
-		return env.HYPERDRIVE.connectionString
-	}),
-	{
-		attachmentStorage: workerAttachmentStorage,
-		getCorsOrigins: () => cachedCorsOrigins,
-		getAuthConfig: async () => {
-			const { env } = await import('cloudflare:workers')
-			return readAuthConfig({
-				API_BETTER_AUTH_SECRET: env.API_BETTER_AUTH_SECRET,
-				API_BETTER_AUTH_URL: env.API_BETTER_AUTH_URL,
-				API_GOOGLE_CLIENT_ID: env.API_GOOGLE_CLIENT_ID,
-				API_GOOGLE_CLIENT_SECRET: env.API_GOOGLE_CLIENT_SECRET,
+async function handleRealtimeUpgrade(request: Request, workerEnv: WorkerEnvLike): Promise<Response> {
+	if (!isWebSocketUpgradeRequest(request)) {
+		return new Response(JSON.stringify({ error: 'Upgrade required' }), {
+			status: 426,
+			headers: {
+				'content-type': 'application/json',
+				...SECURITY_HEADERS,
+			},
+		})
+	}
+	try {
+		const authConfig = await workerAuthOptions.getAuthConfig()
+		if (!authConfig) {
+			return new Response(JSON.stringify({ error: 'Authentication is not configured' }), {
+				status: 503,
+				headers: {
+					'content-type': 'application/json',
+					...SECURITY_HEADERS,
+				},
 			})
-		},
-	},
-)
+		}
+		const actor = await withDb(acquireHyperdriveDb, (db) =>
+			resolveActor(db, request.headers, authConfig, getCachedCorsOrigins()),
+		)
+		if (!actor) {
+			return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+				status: 401,
+				headers: {
+					'content-type': 'application/json',
+					...SECURITY_HEADERS,
+				},
+			})
+		}
+		assertHumanActor(actor)
+		const hub = workerEnv.REALTIME_HUB
+		if (!hub) {
+			return new Response(JSON.stringify({ error: 'Realtime is not configured' }), {
+				status: 503,
+				headers: {
+					'content-type': 'application/json',
+					...SECURITY_HEADERS,
+				},
+			})
+		}
+		const stub = hub.get(hub.idFromName(`user:${actor.userId}`))
+		return stub.fetch(request)
+	} catch (error) {
+		if (error instanceof ForbiddenError || (error instanceof HttpError && error.status === 403)) {
+			return new Response(JSON.stringify({ error: 'Forbidden' }), {
+				status: 403,
+				headers: {
+					'content-type': 'application/json',
+					...SECURITY_HEADERS,
+				},
+			})
+		}
+		if (error instanceof HttpError) {
+			return new Response(JSON.stringify({ error: error.message }), {
+				status: error.status,
+				headers: {
+					'content-type': 'application/json',
+					...SECURITY_HEADERS,
+				},
+			})
+		}
+		console.error('[Realtime Upgrade Error]:', error instanceof Error ? error.stack || error.message : error)
+		return new Response(JSON.stringify({ error: 'Internal server error' }), {
+			status: 500,
+			headers: {
+				'content-type': 'application/json',
+				...SECURITY_HEADERS,
+			},
+		})
+	}
+}
 
 export default {
-	fetch: async (request: Request) => {
+	fetch: async (request: Request, _env: unknown, ctx: WorkerExecutionContextLike) => {
+		let workerEnv: WorkerEnvLike
 		try {
-			await loadWorkerCorsOrigins()
+			workerEnv = await loadWorkerConfig()
 		} catch (error) {
 			console.error('[Worker Config Error]:', error instanceof Error ? error.stack || error.message : error)
 			return new Response(JSON.stringify({ error: 'Internal server error' }), {
@@ -72,6 +108,10 @@ export default {
 				},
 			})
 		}
-		return app.handle(request)
+		const url = new URL(request.url)
+		if (url.pathname === '/realtime') {
+			return handleRealtimeUpgrade(request, workerEnv)
+		}
+		return realtimeStorage.run({ hub: workerEnv.REALTIME_HUB ?? null, ctx }, () => app.handle(request))
 	},
 }

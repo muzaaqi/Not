@@ -11,6 +11,16 @@ const zodRootImportPlugin: esbuild.Plugin = {
 	},
 }
 
+const cloudflareExternalPlugin: esbuild.Plugin = {
+	name: 'cloudflare-external',
+	setup(build) {
+		build.onResolve({ filter: /^cloudflare:/ }, (args) => ({
+			path: args.path,
+			external: true,
+		}))
+	},
+}
+
 await esbuild.build({
 	entryPoints: ['src/worker.ts'],
 	bundle: true,
@@ -21,6 +31,6 @@ await esbuild.build({
 	target: 'esnext',
 	// Node built-ins are provided by the nodejs_compat flag; wrangler resolves them.
 	external: ['node:*', 'cloudflare:*', ...builtinModules],
-	plugins: [zodRootImportPlugin, aot('src/worker.ts', { target: 'workerd' })],
+	plugins: [cloudflareExternalPlugin, zodRootImportPlugin, aot('src/worker-app.ts', { target: 'workerd' })],
 })
 console.log('Built dist/worker.js')
