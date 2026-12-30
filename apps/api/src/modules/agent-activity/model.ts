@@ -4,14 +4,21 @@ import { CursorTimestampSchema, PaginationQuerySchema, paginatedResponseSchema }
 export { ErrorResponseSchema } from '../../utils/errors'
 
 export const AgentActivityActionSchema = z.enum([
+	'create_project',
+	'update_project',
+	'delete_project',
 	'create_task',
 	'update_task',
+	'move_task',
+	'duplicate_task',
+	'reorder_tasks',
+	'delete_task',
 	'create_note',
 	'append_to_note',
 	'link_task_note',
 ])
 
-export const AgentActivityEntitySchema = z.enum(['task', 'note', 'link'])
+export const AgentActivityEntitySchema = z.enum(['project', 'task', 'note', 'link'])
 
 export const AgentActivitySchema = z.object({
 	id: z.uuid(),

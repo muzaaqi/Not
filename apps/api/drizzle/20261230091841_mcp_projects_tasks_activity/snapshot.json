@@ -1,0 +1,73 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "90b2297c-0f96-4a11-904c-b7e2ff34dac1",
+  "prevIds": [
+    "e3eeccc6-2d33-465e-a67d-92900e326c72"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "agent_activity_action"
+      ],
+      "writes": [
+        "s|enum|public.agent_activity_action"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "agent_activity_entity"
+      ],
+      "writes": [
+        "s|enum|public.agent_activity_entity"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"agent_activity_action\"]",
+      "set": {
+        "values": [
+          "create_project",
+          "update_project",
+          "delete_project",
+          "create_task",
+          "update_task",
+          "move_task",
+          "duplicate_task",
+          "reorder_tasks",
+          "delete_task",
+          "create_note",
+          "append_to_note",
+          "link_task_note"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"agent_activity_entity\"]",
+      "set": {
+        "values": [
+          "project",
+          "task",
+          "note",
+          "link"
+        ]
+      }
+    }
+  ]
+}
