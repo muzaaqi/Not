@@ -6,8 +6,8 @@ import {
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
-import { createRealtimeEvent, safePublishRealtime } from '../../utils/realtime'
 import { PaginationQuerySchema } from '../../utils/pagination'
+import { createRealtimeEvent, safePublishRealtime } from '../../utils/realtime'
 import { CreateNoteBodySchema, NoteParamsSchema, PaginatedNoteSummariesSchema } from '../notes/model'
 import { NotesService } from '../notes/service'
 import { PaginatedTasksSchema, TaskParamsSchema } from '../tasks/model'
