@@ -18,6 +18,7 @@ import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
 import { NullableCardColorInputSchema } from '../utils/card-color'
 import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
+import { registerNoteAndLinkWriteTools } from './note-link-write-tools'
 import { registerProjectWriteTools } from './project-write-tools'
 import { registerExtraTaskWriteTools } from './task-write-tools'
 
@@ -89,8 +90,15 @@ export type McpWriteServices = {
 	removeTask: typeof TasksService.remove
 	createNote: typeof NotesService.create
 	getNote: typeof NotesService.getById
+	updateNote: typeof NotesService.update
+	moveNote: typeof NotesService.move
 	appendNote: typeof NotesService.append
+	getNoteRevision: typeof NotesService.getRevisionById
+	restoreNoteRevision: typeof NotesService.restoreRevision
+	removeNote: typeof NotesService.remove
+	getLink: typeof LinksService.getById
 	createLink: typeof LinksService.create
+	removeLink: typeof LinksService.remove
 	recordActivity: typeof AgentActivityService.record
 	claimIdempotency: typeof McpIdempotencyService.claim
 	completeIdempotency: typeof McpIdempotencyService.complete
@@ -111,8 +119,15 @@ const defaultMcpWriteServices: McpWriteServices = {
 	removeTask: TasksService.remove,
 	createNote: NotesService.create,
 	getNote: NotesService.getById,
+	updateNote: NotesService.update,
+	moveNote: NotesService.move,
 	appendNote: NotesService.append,
+	getNoteRevision: NotesService.getRevisionById,
+	restoreNoteRevision: NotesService.restoreRevision,
+	removeNote: NotesService.remove,
+	getLink: LinksService.getById,
 	createLink: LinksService.create,
+	removeLink: LinksService.remove,
 	recordActivity: AgentActivityService.record,
 	claimIdempotency: McpIdempotencyService.claim,
 	completeIdempotency: McpIdempotencyService.complete,
@@ -124,7 +139,7 @@ export function assertUnarchivedProject(project: { archived_at: string | null })
 	}
 }
 
-function toBoundedNoteOutput(note: Note) {
+export function toBoundedNoteOutput(note: Note) {
 	return {
 		id: note.id,
 		project_id: note.project_id,
@@ -236,6 +251,7 @@ export function registerWriteTools(
 ): void {
 	registerProjectWriteTools(server, db, actor, services)
 	registerExtraTaskWriteTools(server, db, actor, services)
+	registerNoteAndLinkWriteTools(server, db, actor, services)
 	server.registerTool(
 		'create_task',
 		{

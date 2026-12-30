@@ -262,6 +262,70 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 				version: 1,
 			}
 		},
+		updateNote: async (dbHandle, _userId, id, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				...makeNoteFixture(projectA, body.body_markdown ?? '# Hello', body.expected_version + 1),
+				id,
+				...(body.title !== undefined ? { title: body.title } : {}),
+				...(body.color !== undefined ? { color: body.color } : {}),
+				...(body.pinned !== undefined
+					? { pinned_at: body.pinned ? baseRow.updatedAt.toISOString() : null }
+					: {}),
+			}
+		},
+		moveNote: async (dbHandle, _userId, id, body) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				...makeNoteFixture(body.target_project_id, '# Hello', body.expected_version + 1),
+				id,
+			}
+		},
+		getNoteRevision: async (_db, _userId, targetNoteId, revisionId) => ({
+			id: revisionId,
+			note_id: targetNoteId,
+			revision_number: 1,
+			title: 'Previous title',
+			body_markdown: 'Previous body',
+			created_by: 'human',
+			created_by_label: null,
+			created_at: baseRow.createdAt.toISOString(),
+		}),
+		restoreNoteRevision: async (dbHandle, _userId, id, _revisionId, expectedVersion) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				...makeNoteFixture(projectA, 'Previous body', expectedVersion + 1),
+				id,
+				title: 'Previous title',
+			}
+		},
+		removeNote: async (dbHandle, _userId, id, expectedVersion) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				id,
+				deleted_at: baseRow.updatedAt.toISOString(),
+				version: expectedVersion + 1,
+			}
+		},
+		getLink: async (_db, _userId, id) => ({
+			id,
+			project_id: projectA,
+			task_id: taskId,
+			note_id: noteId,
+			created_by: 'human',
+			created_by_label: null,
+			created_at: baseRow.createdAt.toISOString(),
+			updated_at: baseRow.updatedAt.toISOString(),
+			version: 1,
+		}),
+		removeLink: async (dbHandle, _userId, id, expectedVersion) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				id,
+				deleted_at: baseRow.updatedAt.toISOString(),
+				version: expectedVersion + 1,
+			}
+		},
 		recordActivity: async (dbHandle, input) => {
 			observedDbHandles.push(dbHandle)
 			recordedActivities.push(input as unknown as Record<string, unknown>)
@@ -435,7 +499,7 @@ describe('executeIdempotentWrite', () => {
 })
 
 describe('registerWriteTools', () => {
-	it('registers all 12 write tools including soft-delete project and task tools', () => {
+	it('registers all 17 write tools including soft-delete project, task, note, and link tools', () => {
 		const server = new McpServer({ name: 'test', version: '0.1.0' })
 		const { services } = makeFakeServices()
 		registerWriteTools(server, fakeDb, readWriteAgent, services)
@@ -445,12 +509,17 @@ describe('registerWriteTools', () => {
 			'create_note',
 			'create_project',
 			'create_task',
+			'delete_note',
 			'delete_project',
 			'delete_task',
 			'duplicate_task',
 			'link_task_note',
+			'move_note',
 			'move_task',
 			'reorder_tasks',
+			'restore_note_revision',
+			'unlink_task_note',
+			'update_note',
 			'update_project',
 			'update_task',
 		])
@@ -876,6 +945,148 @@ describe('registerWriteTools', () => {
 			'duplicate_task',
 			'reorder_tasks',
 			'delete_task',
+		])
+	})
+
+	it('registers note update, move, restore revision, delete, and unlink_task_note tools', async () => {
+		const multiProjectActor: ActorContext = {
+			...readWriteAgent,
+			allowedProjectIds: [projectA, projectB],
+		}
+		const { services, recordedActivities } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, multiProjectActor, services)
+
+		const emptyUpdate = await getRegisteredTool(
+			server,
+			'update_note',
+		)({
+			note_id: noteId,
+			expected_version: 1,
+		})
+		expect(emptyUpdate.isError).toBe(true)
+		expect(readToolText(emptyUpdate)).toContain('At least one field must be provided')
+
+		const updateDryRun = await getRegisteredTool(
+			server,
+			'update_note',
+		)({
+			note_id: noteId,
+			expected_version: 1,
+			title: 'Updated title',
+			color: 'sky',
+			pinned: true,
+			dry_run: true,
+		})
+		expect(updateDryRun.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(updateDryRun))).toMatchObject({ dry_run: true, valid: true })
+
+		const updateResponse = await getRegisteredTool(
+			server,
+			'update_note',
+		)({
+			note_id: noteId,
+			expected_version: 1,
+			title: 'Updated title',
+			body_markdown: 'Updated body',
+			color: 'sky',
+			pinned: true,
+		})
+		expect(updateResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(updateResponse)).note.title).toBe('Updated title')
+
+		const singleScopeServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(singleScopeServer, fakeDb, readWriteAgent, services)
+		const forbiddenMove = await getRegisteredTool(
+			singleScopeServer,
+			'move_note',
+		)({
+			note_id: noteId,
+			expected_version: 1,
+			target_project_id: projectB,
+		})
+		expect(forbiddenMove.isError).toBe(true)
+		expect(readToolText(forbiddenMove)).toContain('not scoped to this project')
+
+		const moveResponse = await getRegisteredTool(
+			server,
+			'move_note',
+		)({
+			note_id: noteId,
+			expected_version: 1,
+			target_project_id: projectB,
+		})
+		expect(moveResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(moveResponse)).note.project_id).toBe(projectB)
+
+		const revisionId = '5f2b8c1e-0b5a-4f0e-9d49-6f1c1f100001'
+		const restoreDryRun = await getRegisteredTool(
+			server,
+			'restore_note_revision',
+		)({
+			note_id: noteId,
+			revision_id: revisionId,
+			expected_version: 1,
+			dry_run: true,
+		})
+		expect(restoreDryRun.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(restoreDryRun))).toMatchObject({ dry_run: true, valid: true })
+
+		const restoreMissingServices = makeFakeServices({
+			getNoteRevision: async () => {
+				throw new Error('Note revision not found')
+			},
+		})
+		const restoreMissingServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(restoreMissingServer, fakeDb, multiProjectActor, restoreMissingServices.services)
+		const missingDryRun = await getRegisteredTool(
+			restoreMissingServer,
+			'restore_note_revision',
+		)({
+			note_id: noteId,
+			revision_id: revisionId,
+			expected_version: 1,
+			dry_run: true,
+		})
+		expect(missingDryRun.isError).toBe(true)
+
+		const restoreResponse = await getRegisteredTool(
+			server,
+			'restore_note_revision',
+		)({
+			note_id: noteId,
+			revision_id: revisionId,
+			expected_version: 1,
+		})
+		expect(restoreResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(restoreResponse)).note.title).toBe('Previous title')
+
+		const deleteNoteResponse = await getRegisteredTool(
+			server,
+			'delete_note',
+		)({
+			note_id: noteId,
+			expected_version: 1,
+		})
+		expect(deleteNoteResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(deleteNoteResponse)).deleted.id).toBe(noteId)
+
+		const unlinkResponse = await getRegisteredTool(
+			server,
+			'unlink_task_note',
+		)({
+			link_id: linkId,
+			expected_version: 1,
+		})
+		expect(unlinkResponse.isError).toBeUndefined()
+		expect(JSON.parse(readToolText(unlinkResponse)).deleted.id).toBe(linkId)
+
+		expect(recordedActivities.map((entry) => entry.action)).toEqual([
+			'update_note',
+			'move_note',
+			'restore_note_revision',
+			'delete_note',
+			'unlink_task_note',
 		])
 	})
 })
