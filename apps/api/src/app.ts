@@ -27,11 +27,13 @@ import {
 	UnprocessableError,
 } from './utils/errors'
 import { toOpenApiSchema } from './utils/openapi-schema'
+import type { RealtimePublisher } from './utils/realtime'
 import { applySecurityHeaders, withSecurityHeaders } from './utils/security-headers'
 import { type AttachmentStorage, MemoryAttachmentStorage } from './utils/storage'
 
 export type CreateAppOptions = AuthProviderOptions & {
 	attachmentStorage?: AttachmentStorage
+	realtimePublisher?: RealtimePublisher
 }
 
 const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
@@ -138,7 +140,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 				request,
 				options,
 				async (db, actor) => {
-					const response = await createNotMcpHandler(db, actor).fetch(request)
+					const response = await createNotMcpHandler(db, actor, options.realtimePublisher).fetch(request)
 					return withSecurityHeaders(response)
 				},
 				{ requireAnyPermission: true },

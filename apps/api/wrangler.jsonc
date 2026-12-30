@@ -31,5 +31,22 @@
 			"bucket_name": "not-attachments"
 		}
 	],
-	"observability": { "enabled": true }
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "REALTIME_HUB",
+				"class_name": "RealtimeHub"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["RealtimeHub"]
+		}
+	],
+	"observability": {
+		"enabled": true,
+		"traces": { "enabled": true }
+	}
 }

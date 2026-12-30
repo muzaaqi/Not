@@ -6,6 +6,7 @@ import {
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
+import { publishRealtimeChange } from '../../utils/realtime'
 import {
 	CreateProjectBodySchema,
 	DeletedProjectSchema,
@@ -93,6 +94,13 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					options,
 					async (db, actor) => {
 						const project = await ProjectsService.create(db, body, actor)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'project.changed',
+							action: 'created',
+							projectId: project.id,
+							entityId: project.id,
+							version: project.version,
+						})
 						set.status = 201
 						return project
 					},
@@ -122,7 +130,15 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					async (db, actor) => {
 						await ProjectsService.getById(db, actor.userId, params.projectId)
 						assertActorProjectScope(actor, params.projectId)
-						return ProjectsService.update(db, actor.userId, params.projectId, body)
+						const updated = await ProjectsService.update(db, actor.userId, params.projectId, body)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'project.changed',
+							action: 'updated',
+							projectId: updated.id,
+							entityId: updated.id,
+							version: updated.version,
+						})
+						return updated
 					},
 					{ permissions: PERMISSIONS.projectsWrite },
 				),
@@ -150,7 +166,20 @@ export const projectsModule = (acquireDb: DbProvider, options: AuthProviderOptio
 					async (db, actor) => {
 						await ProjectsService.getById(db, actor.userId, params.projectId)
 						assertActorProjectScope(actor, params.projectId)
-						return ProjectsService.remove(db, actor.userId, params.projectId, query.expected_version)
+						const deleted = await ProjectsService.remove(
+							db,
+							actor.userId,
+							params.projectId,
+							query.expected_version,
+						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'project.changed',
+							action: 'deleted',
+							projectId: params.projectId,
+							entityId: deleted.id,
+							version: deleted.version,
+						})
+						return deleted
 					},
 					{ permissions: PERMISSIONS.projectsWrite },
 				),

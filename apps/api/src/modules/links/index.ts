@@ -7,6 +7,7 @@ import {
 	withAuthenticatedDb,
 } from '../../middleware/auth'
 import { PaginationQuerySchema } from '../../utils/pagination'
+import { publishRealtimeChange } from '../../utils/realtime'
 import { CreateNoteBodySchema, NoteParamsSchema, PaginatedNoteSummariesSchema } from '../notes/model'
 import { NotesService } from '../notes/service'
 import { PaginatedTasksSchema, TaskParamsSchema } from '../tasks/model'
@@ -78,6 +79,20 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
 						assertActorProjectScope(actor, task.projectId)
 						const result = await LinksService.createNoteFromTask(db, params.taskId, body, actor)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'note.changed',
+							action: 'created',
+							projectId: result.note.project_id,
+							entityId: result.note.id,
+							version: result.note.version,
+						})
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'link.changed',
+							action: 'created',
+							projectId: result.link.project_id,
+							entityId: result.link.id,
+							version: result.link.version,
+						})
 						set.status = 201
 						return result
 					},
@@ -139,6 +154,13 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						const note = await NotesService.getMemberNote(db, actor.userId, body.note_id)
 						assertActorProjectScope(actor, note.projectId)
 						const link = await LinksService.create(db, body, actor)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'link.changed',
+							action: 'created',
+							projectId: link.project_id,
+							entityId: link.id,
+							version: link.version,
+						})
 						set.status = 201
 						return link
 					},
@@ -168,13 +190,21 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const existing = await LinksService.getMemberLink(db, actor.userId, params.linkId)
 						assertActorProjectScope(actor, existing.projectId)
-						return LinksService.remove(
+						const deleted = await LinksService.remove(
 							db,
 							actor.userId,
 							params.linkId,
 							query.expected_version,
 							actor.allowedProjectIds,
 						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'link.changed',
+							action: 'deleted',
+							projectId: existing.projectId,
+							entityId: deleted.id,
+							version: deleted.version,
+						})
+						return deleted
 					},
 					{ permissions: PERMISSIONS.linksWrite },
 				),

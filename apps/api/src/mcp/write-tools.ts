@@ -18,6 +18,14 @@ import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
 import { NullableCardColorInputSchema } from '../utils/card-color'
 import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
+import {
+	createRealtimeEvent,
+	type RealtimeEvent,
+	type RealtimeEventAction,
+	type RealtimePublisher,
+	resolveRealtimeEventType,
+	safePublishRealtime,
+} from '../utils/realtime'
 import { registerNoteAndLinkWriteTools } from './note-link-write-tools'
 import { registerProjectWriteTools } from './project-write-tools'
 import { registerExtraTaskWriteTools } from './task-write-tools'
@@ -245,12 +253,75 @@ export async function runWriteTool(
 	}
 }
 
+function mapActivityToRealtimeEvent(input: Parameters<typeof AgentActivityService.record>[1]): {
+	type: ReturnType<typeof resolveRealtimeEventType>
+	action: RealtimeEventAction
+} {
+	const type = resolveRealtimeEventType(input.entityType)
+	const action: RealtimeEventAction =
+		input.action.startsWith('delete_') || input.action === 'unlink_task_note'
+			? 'deleted'
+			: input.action.startsWith('move_')
+				? 'moved'
+				: input.action === 'reorder_tasks'
+					? 'reordered'
+					: input.action.startsWith('create_') ||
+							input.action === 'duplicate_task' ||
+							input.action === 'link_task_note'
+						? 'created'
+						: 'updated'
+	return { type, action }
+}
+
 export function registerWriteTools(
 	server: McpServer,
 	db: Db,
 	actor: ActorContext,
-	services: McpWriteServices = defaultMcpWriteServices,
+	baseServices: McpWriteServices = defaultMcpWriteServices,
+	realtimePublisher?: RealtimePublisher,
 ): void {
+	const pendingEventsByTransaction = new WeakMap<object, RealtimeEvent[]>()
+	const services: McpWriteServices = realtimePublisher
+		? {
+				...baseServices,
+				withTransaction: async (targetDb, work) => {
+					const pendingEvents: RealtimeEvent[] = []
+					const result = await baseServices.withTransaction(targetDb, async (transaction) => {
+						pendingEventsByTransaction.set(transaction as object, pendingEvents)
+						try {
+							return await work(transaction)
+						} finally {
+							pendingEventsByTransaction.delete(transaction as object)
+						}
+					})
+					for (const event of pendingEvents) {
+						safePublishRealtime(realtimePublisher, actor.userId, event)
+					}
+					return result
+				},
+				recordActivity: async (transaction, input) => {
+					const recorded = await baseServices.recordActivity(transaction, input)
+					const { type, action } = mapActivityToRealtimeEvent(input)
+					const rawVersion = input.afterSnapshot?.version
+					const version =
+						typeof rawVersion === 'number' && Number.isInteger(rawVersion) ? rawVersion : undefined
+					const event = createRealtimeEvent({
+						type,
+						action,
+						projectId: input.projectId,
+						entityId: input.entityId,
+						version,
+					})
+					const pendingEvents = pendingEventsByTransaction.get(transaction as object)
+					if (pendingEvents) {
+						pendingEvents.push(event)
+					} else {
+						safePublishRealtime(realtimePublisher, actor.userId, event)
+					}
+					return recorded
+				},
+			}
+		: baseServices
 	registerProjectWriteTools(server, db, actor, services)
 	registerExtraTaskWriteTools(server, db, actor, services)
 	registerNoteAndLinkWriteTools(server, db, actor, services)

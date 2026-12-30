@@ -9,6 +9,7 @@ import '../../features/settings/providers/app_update_providers.dart';
 import '../../features/settings/ui/app_update_sheet.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
 import '../platform/android_intent_bridge.dart';
+import '../realtime/realtime_providers.dart';
 import '../strings/app_strings.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
@@ -33,6 +34,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   StreamSubscription<IncomingCaptureIntent>? _intentSubscription;
+  late final AppLifecycleListener _lifecycleListener;
 
   static const List<NotNavDestination> _destinations = [
     NotNavDestination(label: AppStrings.navHome, icon: LucideIcons.house),
@@ -50,6 +52,18 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onPause: () {
+        if (mounted) {
+          ref.read(realtimeControllerProvider.notifier).onAppPaused();
+        }
+      },
+      onResume: () {
+        if (mounted) {
+          ref.read(realtimeControllerProvider.notifier).onAppResumed();
+        }
+      },
+    );
     final bridge = ref.read(androidIntentBridgeProvider);
     _intentSubscription = bridge.intents.listen(_openIncomingCapture);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -78,6 +92,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     unawaited(_intentSubscription?.cancel());
     super.dispose();
   }
@@ -98,6 +113,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(realtimeControllerProvider);
     return Scaffold(
       extendBody: true,
       backgroundColor: context.colorScheme.surface,

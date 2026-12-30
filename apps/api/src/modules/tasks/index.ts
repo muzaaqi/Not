@@ -7,6 +7,7 @@ import {
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
+import { publishRealtimeChange } from '../../utils/realtime'
 import { assertProjectMember } from '../projects/access'
 import {
 	CreateTaskBodySchema,
@@ -113,6 +114,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							allowedProjectIds: actor.allowedProjectIds,
 						})
 						const task = await TasksService.create(db, actor.userId, params.projectId, body, actor)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'created',
+							projectId: task.project_id,
+							entityId: task.id,
+							version: task.version,
+						})
 						set.status = 201
 						return task
 					},
@@ -143,7 +151,20 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						await assertProjectMember(db, actor.userId, params.projectId, {
 							allowedProjectIds: actor.allowedProjectIds,
 						})
-						return TasksService.reorder(db, actor.userId, params.projectId, body, actor.allowedProjectIds)
+						const reordered = await TasksService.reorder(
+							db,
+							actor.userId,
+							params.projectId,
+							body,
+							actor.allowedProjectIds,
+						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'reordered',
+							projectId: params.projectId,
+							entityId: params.projectId,
+						})
+						return reordered
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -197,7 +218,21 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
 						assertActorProjectScope(actor, task.projectId)
-						return TasksService.update(db, actor.userId, params.taskId, body, actor.allowedProjectIds)
+						const updated = await TasksService.update(
+							db,
+							actor.userId,
+							params.taskId,
+							body,
+							actor.allowedProjectIds,
+						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'updated',
+							projectId: updated.project_id,
+							entityId: updated.id,
+							version: updated.version,
+						})
+						return updated
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -225,13 +260,21 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 					async (db, actor) => {
 						const task = await TasksService.getMemberTask(db, actor.userId, params.taskId)
 						assertActorProjectScope(actor, task.projectId)
-						return TasksService.remove(
+						const deleted = await TasksService.remove(
 							db,
 							actor.userId,
 							params.taskId,
 							query.expected_version,
 							actor.allowedProjectIds,
 						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'deleted',
+							projectId: task.projectId,
+							entityId: deleted.id,
+							version: deleted.version,
+						})
+						return deleted
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -262,7 +305,21 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						await assertProjectMember(db, actor.userId, body.target_project_id, {
 							allowedProjectIds: actor.allowedProjectIds,
 						})
-						return TasksService.move(db, actor.userId, params.taskId, body, actor.allowedProjectIds)
+						const moved = await TasksService.move(
+							db,
+							actor.userId,
+							params.taskId,
+							body,
+							actor.allowedProjectIds,
+						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'moved',
+							projectId: moved.project_id,
+							entityId: moved.id,
+							version: moved.version,
+						})
+						return moved
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
 				),
@@ -290,6 +347,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						const existing = await TasksService.getMemberTask(db, actor.userId, params.taskId)
 						assertActorProjectScope(actor, existing.projectId)
 						const task = await TasksService.duplicate(db, actor.userId, params.taskId, actor)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'created',
+							projectId: task.project_id,
+							entityId: task.id,
+							version: task.version,
+						})
 						set.status = 201
 						return task
 					},
