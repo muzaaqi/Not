@@ -50,6 +50,11 @@ const ListTasksInputSchema = z.object({
 	cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
 })
 
+const ListActiveTasksInputSchema = z.object({
+	limit: z.number().int().min(1).max(MAX_MCP_LIST_LIMIT).default(DEFAULT_MCP_LIST_LIMIT),
+	cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
+})
+
 const GetTaskInputSchema = z.object({
 	task_id: z.uuid(),
 })
@@ -62,6 +67,7 @@ export type McpToolServices = {
 	getProject: typeof ProjectsService.getById
 	listProjects: typeof ProjectsService.list
 	listTasks: typeof TasksService.list
+	listActiveTasks: typeof TasksService.listActive
 	getBoardSnapshot: typeof TasksService.getProjectBoardSnapshot
 	getTask: typeof TasksService.getById
 	listNotesByProject: typeof NotesService.listByProject
@@ -75,6 +81,7 @@ const defaultMcpToolServices: McpToolServices = {
 	getProject: ProjectsService.getById,
 	listProjects: ProjectsService.list,
 	listTasks: TasksService.list,
+	listActiveTasks: TasksService.listActive,
 	getBoardSnapshot: TasksService.getProjectBoardSnapshot,
 	getTask: TasksService.getById,
 	listNotesByProject: NotesService.listByProject,
@@ -229,6 +236,27 @@ export function registerReadTools(
 					includeSubtasks: include_subtasks,
 					limit,
 					cursor,
+				})
+				return {
+					items: page.items.map(toMcpTaskSummary),
+					next_cursor: page.next_cursor,
+				}
+			}),
+	)
+
+	server.registerTool(
+		'list_active_tasks',
+		{
+			description:
+				'List doing tasks across all accessible active projects with keyset cursor pagination (descriptions previewed to 240 chars). Limits: default 20, max 50 items per call. Requires scope: tasks:read.',
+			inputSchema: ListActiveTasksInputSchema,
+		},
+		({ limit, cursor }) =>
+			runTool(actor, PERMISSIONS.tasksRead, async () => {
+				const page = await services.listActiveTasks(db, actor.userId, {
+					limit,
+					cursor,
+					allowedProjectIds: actor.allowedProjectIds,
 				})
 				return {
 					items: page.items.map(toMcpTaskSummary),

@@ -113,6 +113,16 @@ function makeStubServices(overrides: Partial<McpToolServices> = {}): McpToolServ
 		getProject: async () => makeWireProject(),
 		listProjects: async () => ({ items: [makeWireProject()], next_cursor: null }),
 		listTasks: async () => ({ items: [makeWireTask()], next_cursor: null }),
+		listActiveTasks: async () => ({
+			items: [
+				{
+					...makeWireTask({ status: 'doing', description: 'd'.repeat(300), color: 'sky' }),
+					project_name: baseRow.name,
+					project_icon: null,
+				},
+			],
+			next_cursor: null,
+		}),
 		getBoardSnapshot: async () => ({
 			counts: { todo: 18, doing: 2, done: 5, open_subtasks: 3 },
 			in_progress: { items: [makeWireTask({ status: 'doing' })], next_cursor: null },
@@ -499,6 +509,59 @@ describe('MCP read tools', () => {
 			makeStubServices(),
 		)
 		expect(overCursorTasks.isError).toBe(true)
+	})
+
+	it('lists bounded active tasks across projects and enforces tasks:read scope', async () => {
+		let capturedOptions: Record<string, unknown> | undefined
+		const services = makeStubServices({
+			listActiveTasks: async (_db, _userId, options) => {
+				capturedOptions = options
+				return {
+					items: [
+						{
+							...makeWireTask({ status: 'doing', description: 'x'.repeat(300), color: 'amber' }),
+							project_name: 'Not App',
+							project_icon: null,
+						},
+					],
+					next_cursor: 'cursor-next',
+				}
+			},
+		})
+		const scopedActor: ActorContext = {
+			...readAllAgent,
+			allowedProjectIds: [baseRow.id],
+		}
+		const result = await callMcpTool(
+			dummyDb,
+			scopedActor,
+			'list_active_tasks',
+			{ limit: 10, cursor: 'cursor-prev' },
+			services,
+		)
+		expect(result.isError).toBeUndefined()
+		const payload = JSON.parse(result.content[0]?.text ?? '{}')
+		expect(capturedOptions).toEqual({
+			limit: 10,
+			cursor: 'cursor-prev',
+			allowedProjectIds: [baseRow.id],
+		})
+		expect(payload.next_cursor).toBe('cursor-next')
+		expect(payload.items).toHaveLength(1)
+		expect(payload.items[0].project_name).toBe('Not App')
+		expect(payload.items[0].color).toBe('amber')
+		expect(payload.items[0].description_preview).toHaveLength(240)
+		expect(payload.items[0].description_truncated).toBe(true)
+
+		const forbidden = await callMcpTool(
+			dummyDb,
+			{ ...readAllAgent, permissions: { projects: ['read'] } },
+			'list_active_tasks',
+			{},
+			services,
+		)
+		expect(forbidden.isError).toBe(true)
+		expect(forbidden.content[0]?.text).toContain('Forbidden')
 	})
 })
 
