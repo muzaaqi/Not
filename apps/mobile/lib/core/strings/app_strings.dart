@@ -392,6 +392,27 @@ abstract final class AppStrings {
   static const String uploadingImage = 'Uploading image...';
   static const String imageUploadFailed = 'Could not upload image.';
   static const String imageTooLarge = 'Image must be 5 MB or smaller.';
+  static const String appUpdatesSection = 'App updates';
+  static const String appVersionLabel = 'Version';
+  static const String checkForUpdates = 'Check for updates';
+  static const String checkingForUpdates = 'Checking for updates...';
+  static const String includeBetaReleases = 'Include beta releases';
+  static const String includeBetaReleasesSubtitle =
+      'Get early pre-release builds from GitHub.';
+  static const String updateAvailableTitle = 'Update available';
+  static const String appUpToDate = 'You are on the latest version.';
+  static const String downloadAndInstall = 'Download and install';
+  static const String downloadingUpdate = 'Downloading update...';
+  static const String installingUpdate = 'Opening installer...';
+  static const String installPermissionTitle = 'Allow app installs';
+  static const String installPermissionBody =
+      'Enable Install unknown apps for Not in Android settings, then try again.';
+  static const String openAndroidSettings = 'Open settings';
+  static const String updateChecksumFailed =
+      'Downloaded file failed integrity verification.';
+  static const String updateCheckFailed = 'Could not check for updates right now.';
+  static const String updateDownloadFailed = 'Could not download the update.';
+  static const String later = 'Later';
 
   static const List<String> allValues = [
     appName,
@@ -653,6 +674,24 @@ abstract final class AppStrings {
     agentActionDeleteNote,
     agentActionLinkTaskNote,
     agentActionUnlinkTaskNote,
+    appUpdatesSection,
+    appVersionLabel,
+    checkForUpdates,
+    checkingForUpdates,
+    includeBetaReleases,
+    includeBetaReleasesSubtitle,
+    updateAvailableTitle,
+    appUpToDate,
+    downloadAndInstall,
+    downloadingUpdate,
+    installingUpdate,
+    installPermissionTitle,
+    installPermissionBody,
+    openAndroidSettings,
+    updateChecksumFailed,
+    updateCheckFailed,
+    updateDownloadFailed,
+    later,
     searchTitle,
     searchGlobalHint,
     emptySearchTitle,
