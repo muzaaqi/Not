@@ -5,12 +5,19 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileInputStream
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     private var intentChannel: MethodChannel? = null
@@ -96,6 +103,116 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            APP_UPDATE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getAppVersion" -> {
+                    try {
+                        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            packageManager.getPackageInfo(
+                                packageName,
+                                PackageManager.PackageInfoFlags.of(0),
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            packageManager.getPackageInfo(packageName, 0)
+                        }
+                        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            packageInfo.longVersionCode
+                        } else {
+                            @Suppress("DEPRECATION")
+                            packageInfo.versionCode.toLong()
+                        }
+                        result.success(
+                            mapOf(
+                                "versionName" to (packageInfo.versionName ?: "0.0.0"),
+                                "versionCode" to versionCode,
+                            ),
+                        )
+                    } catch (error: Exception) {
+                        result.error("VERSION_FAILED", error.message ?: "Failed to read app version", null)
+                    }
+                }
+                "canRequestPackageInstalls" -> {
+                    val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                        packageManager.canRequestPackageInstalls()
+                    result.success(allowed)
+                }
+                "openUnknownSourcesSettings" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val settingsIntent = Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName"),
+                        ).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(settingsIntent)
+                    }
+                    result.success(true)
+                }
+                "installApk" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val expectedSha256 = call.argument<String>("expectedSha256")
+                    if (filePath.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "Missing filePath argument", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val updatesDir = File(cacheDir, "updates").canonicalFile
+                        val apkFile = File(filePath).canonicalFile
+                        if (!apkFile.path.startsWith(updatesDir.path + File.separator)) {
+                            result.error("INVALID_PATH", "APK path must stay inside updates cache", null)
+                            return@setMethodCallHandler
+                        }
+                        if (!apkFile.isFile) {
+                            result.error("FILE_NOT_FOUND", "APK file not found", null)
+                            return@setMethodCallHandler
+                        }
+                        if (!expectedSha256.isNullOrBlank()) {
+                            val normalizedExpected = expectedSha256.trim().lowercase()
+                            val actualSha256 = computeSha256Hex(apkFile)
+                            if (actualSha256 != normalizedExpected) {
+                                result.error("CHECKSUM_MISMATCH", "SHA-256 verification failed", null)
+                                return@setMethodCallHandler
+                            }
+                        }
+                        val apkUri = FileProvider.getUriForFile(
+                            this,
+                            "$packageName.fileprovider",
+                            apkFile,
+                        )
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(apkUri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(installIntent)
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error("INSTALL_FAILED", error.message ?: "Failed to launch installer", null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun computeSha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8192)
+        FileInputStream(file).use { inputStream ->
+            while (true) {
+                val readCount = inputStream.read(buffer)
+                if (readCount <= 0) {
+                    break
+                }
+                digest.update(buffer, 0, readCount)
+            }
+        }
+        return digest.digest().joinToString("") { byteValue -> "%02x".format(byteValue) }
     }
 
     private fun captureIncomingIntent(intent: Intent?): Map<String, String?>? {
@@ -134,5 +251,6 @@ class MainActivity : FlutterActivity() {
             "id.my.muzone.not_mobile/sensitive_clipboard"
         private const val SHARE_CHANNEL = "id.my.muzone.not_mobile/share"
         private const val INTENTS_CHANNEL = "id.my.muzone.not_mobile/intents"
+        private const val APP_UPDATE_CHANNEL = "id.my.muzone.not_mobile/app_update"
     }
 }
