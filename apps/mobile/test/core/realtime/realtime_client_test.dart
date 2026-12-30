@@ -30,16 +30,30 @@ void main() {
   group('buildRealtimeWebSocketUri', () {
     test('converts https and http base urls to wss and ws /realtime', () {
       expect(
-        buildRealtimeWebSocketUri('https://api.not.muzone.my.id').toString(),
+        buildRealtimeWebSocketUri(
+          'https://api.not.muzone.my.id',
+          requireTls: true,
+        ).toString(),
         'wss://api.not.muzone.my.id/realtime',
       );
       expect(
-        buildRealtimeWebSocketUri('https://api.not.muzone.my.id/').toString(),
+        buildRealtimeWebSocketUri(
+          'https://api.not.muzone.my.id/',
+          requireTls: true,
+        ).toString(),
         'wss://api.not.muzone.my.id/realtime',
       );
       expect(
-        buildRealtimeWebSocketUri('http://10.0.2.2:3001').toString(),
+        buildRealtimeWebSocketUri(
+          'http://10.0.2.2:3001',
+          requireTls: false,
+        ).toString(),
         'ws://10.0.2.2:3001/realtime',
+      );
+      expect(
+        () =>
+            buildRealtimeWebSocketUri('http://10.0.2.2:3001', requireTls: true),
+        throwsStateError,
       );
     });
   });
@@ -94,7 +108,7 @@ void main() {
         );
 
         final received = <RealtimeEvent>[];
-        final sub = client.events.listen(received.add);
+        final subscription = client.events.listen(received.add);
 
         await client.connect();
 
@@ -122,7 +136,7 @@ void main() {
         expect(received, hasLength(1));
         expect(received.first.entityId, 'note-7');
 
-        await sub.cancel();
+        await subscription.cancel();
         await client.dispose();
       },
     );
@@ -191,6 +205,15 @@ void main() {
         expect(connectCount, 1);
         expect(rejected, isTrue);
         expect(delays, isEmpty);
+
+        await client.connect();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(connectCount, 1);
+
+        await client.disconnect();
+        await client.connect();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(connectCount, 2);
 
         await client.dispose();
       },

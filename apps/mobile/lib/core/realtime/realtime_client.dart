@@ -1,5 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
 
 import 'realtime_event.dart';
 
@@ -45,8 +49,14 @@ typedef RealtimeSocketConnector = Future<RealtimeSocket> Function(
 typedef RealtimeBackoffDelayer = Future<void> Function(Duration delay);
 typedef RealtimeAuthRejectedHandler = Future<void> Function();
 
-Uri buildRealtimeWebSocketUri(String baseUrl) {
+Uri buildRealtimeWebSocketUri(String baseUrl, {bool? requireTls}) {
   final parsed = Uri.parse(baseUrl.trim());
+  final enforceTls = requireTls ?? kReleaseMode;
+  if (enforceTls && parsed.scheme != 'https') {
+    throw StateError(
+      'Realtime WebSocket URL must use HTTPS in release builds.',
+    );
+  }
   final scheme = parsed.scheme == 'https' ? 'wss' : 'ws';
   final normalizedPath = parsed.path.replaceAll(RegExp(r'/+$'), '');
   return parsed.replace(
@@ -58,25 +68,46 @@ Uri buildRealtimeWebSocketUri(String baseUrl) {
   );
 }
 
+String _generateWebSocketKey() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  return base64Encode(bytes);
+}
+
 Future<RealtimeSocket> defaultRealtimeSocketConnector(
   Uri uri,
   Map<String, dynamic> headers,
 ) async {
+  final httpUri = uri.replace(scheme: uri.scheme == 'wss' ? 'https' : 'http');
+  final client = HttpClient();
   try {
-    final socket = await WebSocket.connect(uri.toString(), headers: headers);
-    return DartIoRealtimeSocket(socket);
-  } on WebSocketException catch (error) {
-    final match = RegExp(r'\b(401|403)\b').firstMatch(error.message);
-    if (match != null) {
-      throw RealtimeAuthRejectedException(int.parse(match.group(1)!));
+    final request = await client.getUrl(httpUri);
+    headers.forEach((name, value) {
+      request.headers.set(name, value.toString());
+    });
+    request.headers.set(HttpHeaders.connectionHeader, 'Upgrade');
+    request.headers.set(HttpHeaders.upgradeHeader, 'websocket');
+    request.headers.set('Sec-WebSocket-Version', '13');
+    request.headers.set('Sec-WebSocket-Key', _generateWebSocketKey());
+    final response = await request.close();
+    if (response.statusCode == HttpStatus.unauthorized) {
+      await response.drain<void>();
+      throw const RealtimeAuthRejectedException(HttpStatus.unauthorized);
     }
-    rethrow;
-  } on HttpException catch (error) {
-    final match = RegExp(r'\b(401|403)\b').firstMatch(error.message);
-    if (match != null) {
-      throw RealtimeAuthRejectedException(int.parse(match.group(1)!));
+    if (response.statusCode != HttpStatus.switchingProtocols) {
+      await response.drain<void>();
+      throw WebSocketException(
+        'Connection was not upgraded to websocket (status: ${response.statusCode})',
+      );
     }
-    rethrow;
+    final detachedSocket = await response.detachSocket();
+    final webSocket = WebSocket.fromUpgradedSocket(
+      detachedSocket,
+      serverSide: false,
+    );
+    return DartIoRealtimeSocket(webSocket);
+  } finally {
+    client.close(force: false);
   }
 }
 
@@ -123,11 +154,10 @@ class RealtimeClient {
   Stream<RealtimeEvent> get events => _eventsController.stream;
 
   Future<void> connect() async {
-    if (_isDisposed) {
+    if (_isDisposed || _authRejected) {
       return;
     }
     _shouldReconnect = true;
-    _authRejected = false;
     await _openConnection();
   }
 
@@ -146,6 +176,7 @@ class RealtimeClient {
 
   Future<void> disconnect() async {
     _shouldReconnect = false;
+    _authRejected = false;
     _reconnectAttempt = 0;
     await _closeSocket();
   }
@@ -228,12 +259,12 @@ class RealtimeClient {
       return;
     }
     final shift = _reconnectAttempt.clamp(0, 10);
-    final rawMs = _initialBackoff.inMilliseconds * (1 << shift);
-    final delayMs = rawMs > _maxBackoff.inMilliseconds
+    final rawMilliseconds = _initialBackoff.inMilliseconds * (1 << shift);
+    final delayMilliseconds = rawMilliseconds > _maxBackoff.inMilliseconds
         ? _maxBackoff.inMilliseconds
-        : rawMs;
+        : rawMilliseconds;
     _reconnectAttempt += 1;
-    await _backoffDelayer(Duration(milliseconds: delayMs));
+    await _backoffDelayer(Duration(milliseconds: delayMilliseconds));
     if (_shouldReconnect && !_isDisposed && !_authRejected) {
       await _openConnection();
     }
@@ -255,9 +286,9 @@ class RealtimeClient {
   Future<void> _closeSocket() async {
     _pingTimer?.cancel();
     _pingTimer = null;
-    final sub = _socketSubscription;
+    final subscription = _socketSubscription;
     _socketSubscription = null;
-    await sub?.cancel();
+    await subscription?.cancel();
     final socket = _socket;
     _socket = null;
     if (socket != null) {

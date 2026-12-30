@@ -1,7 +1,7 @@
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
 import { type AuthProviderOptions, withAuthenticatedDb } from '../../middleware/auth'
-import { createRealtimeEvent, safePublishRealtime } from '../../utils/realtime'
+import { publishRealtimeChange, resolveRealtimeEventType } from '../../utils/realtime'
 import {
 	AgentActivityParamsSchema,
 	AgentActivitySchema,
@@ -58,23 +58,12 @@ export const agentActivityModule = (acquireDb: DbProvider, authOptions: AuthProv
 					authOptions,
 					async (db, actor) => {
 						const reverted = await AgentActivityService.revert(db, actor.userId, params.activityId, actor)
-						safePublishRealtime(
-							authOptions.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type:
-									reverted.entity_type === 'project'
-										? 'project.changed'
-										: reverted.entity_type === 'task'
-											? 'task.changed'
-											: reverted.entity_type === 'note'
-												? 'note.changed'
-												: 'link.changed',
-								action: 'reverted',
-								projectId: reverted.project_id,
-								entityId: reverted.entity_id,
-							}),
-						)
+						publishRealtimeChange(authOptions.realtimePublisher, actor.userId, {
+							type: resolveRealtimeEventType(reverted.entity_type),
+							action: 'reverted',
+							projectId: reverted.project_id,
+							entityId: reverted.entity_id,
+						})
 						return reverted
 					},
 					{ requireHuman: true },

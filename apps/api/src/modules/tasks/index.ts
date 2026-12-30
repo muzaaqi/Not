@@ -7,7 +7,7 @@ import {
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
-import { createRealtimeEvent, safePublishRealtime } from '../../utils/realtime'
+import { publishRealtimeChange } from '../../utils/realtime'
 import { assertProjectMember } from '../projects/access'
 import {
 	CreateTaskBodySchema,
@@ -114,17 +114,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							allowedProjectIds: actor.allowedProjectIds,
 						})
 						const task = await TasksService.create(db, actor.userId, params.projectId, body, actor)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'task.changed',
-								action: 'created',
-								projectId: task.project_id,
-								entityId: task.id,
-								version: task.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'created',
+							projectId: task.project_id,
+							entityId: task.id,
+							version: task.version,
+						})
 						set.status = 201
 						return task
 					},
@@ -162,16 +158,12 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							body,
 							actor.allowedProjectIds,
 						)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'task.changed',
-								action: 'reordered',
-								projectId: params.projectId,
-								entityId: params.projectId,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'reordered',
+							projectId: params.projectId,
+							entityId: params.projectId,
+						})
 						return reordered
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
@@ -233,17 +225,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							body,
 							actor.allowedProjectIds,
 						)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'task.changed',
-								action: 'updated',
-								projectId: updated.project_id,
-								entityId: updated.id,
-								version: updated.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'updated',
+							projectId: updated.project_id,
+							entityId: updated.id,
+							version: updated.version,
+						})
 						return updated
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
@@ -279,17 +267,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							query.expected_version,
 							actor.allowedProjectIds,
 						)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'task.changed',
-								action: 'deleted',
-								projectId: task.projectId,
-								entityId: deleted.id,
-								version: deleted.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'deleted',
+							projectId: task.projectId,
+							entityId: deleted.id,
+							version: deleted.version,
+						})
 						return deleted
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
@@ -328,17 +312,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							body,
 							actor.allowedProjectIds,
 						)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'task.changed',
-								action: 'moved',
-								projectId: moved.project_id,
-								entityId: moved.id,
-								version: moved.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'moved',
+							projectId: moved.project_id,
+							entityId: moved.id,
+							version: moved.version,
+						})
 						return moved
 					},
 					{ permissions: PERMISSIONS.tasksWrite },
@@ -367,17 +347,13 @@ export const tasksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						const existing = await TasksService.getMemberTask(db, actor.userId, params.taskId)
 						assertActorProjectScope(actor, existing.projectId)
 						const task = await TasksService.duplicate(db, actor.userId, params.taskId, actor)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'task.changed',
-								action: 'created',
-								projectId: task.project_id,
-								entityId: task.id,
-								version: task.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'task.changed',
+							action: 'created',
+							projectId: task.project_id,
+							entityId: task.id,
+							version: task.version,
+						})
 						set.status = 201
 						return task
 					},

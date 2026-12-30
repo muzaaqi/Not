@@ -15,8 +15,17 @@ export type RealtimePublisher = {
 	publishToUser: (userId: string, event: RealtimeEvent) => Promise<void> | void
 }
 
-export const NoopRealtimePublisher: RealtimePublisher = {
-	publishToUser: () => {},
+export type RealtimeEntityKind = 'project' | 'task' | 'note' | 'link'
+
+const ENTITY_TO_EVENT_TYPE: Record<RealtimeEntityKind, RealtimeEventType> = {
+	project: 'project.changed',
+	task: 'task.changed',
+	note: 'note.changed',
+	link: 'link.changed',
+}
+
+export function resolveRealtimeEventType(entityType: RealtimeEntityKind): RealtimeEventType {
+	return ENTITY_TO_EVENT_TYPE[entityType]
 }
 
 export function createRealtimeEvent(input: {
@@ -35,6 +44,22 @@ export function createRealtimeEvent(input: {
 		...(input.version !== undefined ? { version: input.version } : {}),
 		timestamp: (input.now ?? new Date()).toISOString(),
 	}
+}
+
+export function publishRealtimeChange(
+	publisher: RealtimePublisher | undefined,
+	userId: string,
+	input: {
+		type: RealtimeEventType
+		action: RealtimeEventAction
+		projectId: string
+		entityId: string
+		version?: number
+		now?: Date
+	},
+): void {
+	if (!publisher) return
+	safePublishRealtime(publisher, userId, createRealtimeEvent(input))
 }
 
 export function safePublishRealtime(

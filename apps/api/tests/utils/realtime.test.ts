@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import {
 	createRealtimeEvent,
-	NoopRealtimePublisher,
+	publishRealtimeChange,
 	type RealtimeEvent,
+	resolveRealtimeEventType,
 	safePublishRealtime,
 } from '../../src/utils/realtime'
 
@@ -51,7 +52,7 @@ describe('realtime utilities', () => {
 				entityId: '33333333-3333-4333-8333-333333333333',
 			})
 
-			safePublishRealtime(NoopRealtimePublisher, 'user-1', event)
+			safePublishRealtime(undefined, 'user-1', event)
 			safePublishRealtime(
 				{
 					publishToUser: (_userId, incoming) => {
@@ -85,5 +86,31 @@ describe('realtime utilities', () => {
 		} finally {
 			console.error = originalConsoleError
 		}
+	})
+
+	it('maps entity kinds to realtime event types and publishes via helper', () => {
+		expect(resolveRealtimeEventType('project')).toBe('project.changed')
+		expect(resolveRealtimeEventType('task')).toBe('task.changed')
+		expect(resolveRealtimeEventType('note')).toBe('note.changed')
+		expect(resolveRealtimeEventType('link')).toBe('link.changed')
+
+		const published: RealtimeEvent[] = []
+		publishRealtimeChange(
+			{
+				publishToUser: (_userId, incoming) => {
+					published.push(incoming)
+				},
+			},
+			'user-1',
+			{
+				type: resolveRealtimeEventType('task'),
+				action: 'updated',
+				projectId: '11111111-1111-4111-8111-111111111111',
+				entityId: '22222222-2222-4222-8222-222222222222',
+				version: 2,
+			},
+		)
+		expect(published).toHaveLength(1)
+		expect(published[0]?.type).toBe('task.changed')
 	})
 })

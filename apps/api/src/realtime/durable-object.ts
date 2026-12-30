@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { broadcastRealtimePayload, isWebSocketUpgradeRequest } from './hub-helpers'
 
 const MAX_CLIENT_MESSAGE_BYTES = 1_024
+const MAX_SOCKETS_PER_USER = 10
 
 export class RealtimeHub extends DurableObject {
 	constructor(ctx: DurableObjectState, env: unknown) {
@@ -12,6 +13,12 @@ export class RealtimeHub extends DurableObject {
 	override async fetch(request: Request): Promise<Response> {
 		if (!isWebSocketUpgradeRequest(request)) {
 			return new Response('Expected WebSocket upgrade', { status: 426 })
+		}
+		if (this.ctx.getWebSockets().length >= MAX_SOCKETS_PER_USER) {
+			return new Response(JSON.stringify({ error: 'Too many connections' }), {
+				status: 429,
+				headers: { 'content-type': 'application/json' },
+			})
 		}
 		const pair = new WebSocketPair()
 		const clientSocket = pair[0]

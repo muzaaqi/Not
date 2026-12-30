@@ -150,12 +150,12 @@ export const TrashService = {
 		return { items: sortTrashItems(items, query.limit) }
 	},
 
-	restore: async (
+	restoreWithProject: async (
 		db: Db,
 		userId: string,
 		entityType: TrashEntityType,
 		entityId: string,
-	): Promise<RestoreTrashResponse> => {
+	): Promise<{ response: RestoreTrashResponse; projectId: string }> => {
 		const now = new Date()
 		return db.transaction(async (transaction) => {
 			if (entityType === 'project') {
@@ -207,7 +207,10 @@ export const TrashService = {
 					})
 					.where(and(eq(projectMembers.projectId, entityId), eq(projectMembers.userId, userId)))
 
-				return { restored: true, entity_type: 'project', id: restored.id, version: restored.version }
+				return {
+					response: { restored: true, entity_type: 'project', id: restored.id, version: restored.version },
+					projectId: restored.id,
+				}
 			}
 
 			if (entityType === 'task') {
@@ -253,12 +256,16 @@ export const TrashService = {
 					.returning({ id: tasks.id, version: tasks.version })
 				if (!restored) throw new TrashItemNotFoundError()
 
-				return { restored: true, entity_type: 'task', id: restored.id, version: restored.version }
+				return {
+					response: { restored: true, entity_type: 'task', id: restored.id, version: restored.version },
+					projectId: existing.projectId,
+				}
 			}
 
 			const [existing] = await transaction
 				.select({
 					id: notes.id,
+					projectId: notes.projectId,
 					projectDeletedAt: projects.deletedAt,
 					projectArchivedAt: projects.archivedAt,
 				})
@@ -286,7 +293,20 @@ export const TrashService = {
 				.returning({ id: notes.id, version: notes.version })
 			if (!restored) throw new TrashItemNotFoundError()
 
-			return { restored: true, entity_type: 'note', id: restored.id, version: restored.version }
+			return {
+				response: { restored: true, entity_type: 'note', id: restored.id, version: restored.version },
+				projectId: existing.projectId,
+			}
 		})
+	},
+
+	restore: async (
+		db: Db,
+		userId: string,
+		entityType: TrashEntityType,
+		entityId: string,
+	): Promise<RestoreTrashResponse> => {
+		const outcome = await TrashService.restoreWithProject(db, userId, entityType, entityId)
+		return outcome.response
 	},
 }

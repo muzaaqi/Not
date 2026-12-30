@@ -73,7 +73,13 @@ const workerRealtimePublisher: RealtimePublisher = {
 		const store = realtimeStorage.getStore()
 		if (!store?.hub) return
 		const stub = store.hub.get(store.hub.idFromName(`user:${userId}`))
-		store.ctx.waitUntil(stub.broadcast(JSON.stringify(event)))
+		const broadcastPromise = stub.broadcast(JSON.stringify(event)).catch((error: unknown) => {
+			console.error(
+				'[Realtime Broadcast Error]:',
+				error instanceof Error ? error.stack || error.message : error,
+			)
+		})
+		store.ctx.waitUntil(broadcastPromise)
 	},
 }
 

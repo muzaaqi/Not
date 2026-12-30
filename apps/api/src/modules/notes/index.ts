@@ -6,7 +6,7 @@ import {
 	PERMISSIONS,
 	withAuthenticatedDb,
 } from '../../middleware/auth'
-import { createRealtimeEvent, safePublishRealtime } from '../../utils/realtime'
+import { publishRealtimeChange } from '../../utils/realtime'
 import { assertProjectMember } from '../projects/access'
 import {
 	CreateNoteBodySchema,
@@ -114,17 +114,13 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							allowedProjectIds: actor.allowedProjectIds,
 						})
 						const note = await NotesService.create(db, params.projectId, body, actor)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'note.changed',
-								action: 'created',
-								projectId: note.project_id,
-								entityId: note.id,
-								version: note.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'note.changed',
+							action: 'created',
+							projectId: note.project_id,
+							entityId: note.id,
+							version: note.version,
+						})
 						set.status = 201
 						return note
 					},
@@ -181,17 +177,13 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 						const note = await NotesService.getMemberNote(db, actor.userId, params.noteId)
 						assertActorProjectScope(actor, note.projectId)
 						const updated = await NotesService.update(db, actor.userId, params.noteId, body, actor)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'note.changed',
-								action: 'updated',
-								projectId: updated.project_id,
-								entityId: updated.id,
-								version: updated.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'note.changed',
+							action: 'updated',
+							projectId: updated.project_id,
+							entityId: updated.id,
+							version: updated.version,
+						})
 						return updated
 					},
 					{ permissions: PERMISSIONS.notesWrite },
@@ -227,17 +219,13 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							query.expected_version,
 							actor.allowedProjectIds,
 						)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'note.changed',
-								action: 'deleted',
-								projectId: note.projectId,
-								entityId: deleted.id,
-								version: deleted.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'note.changed',
+							action: 'deleted',
+							projectId: note.projectId,
+							entityId: deleted.id,
+							version: deleted.version,
+						})
 						return deleted
 					},
 					{ permissions: PERMISSIONS.notesWrite },
@@ -276,17 +264,13 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							body,
 							actor.allowedProjectIds,
 						)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'note.changed',
-								action: 'moved',
-								projectId: moved.project_id,
-								entityId: moved.id,
-								version: moved.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'note.changed',
+							action: 'moved',
+							projectId: moved.project_id,
+							entityId: moved.id,
+							version: moved.version,
+						})
 						return moved
 					},
 					{ permissions: PERMISSIONS.notesWrite },
@@ -379,17 +363,13 @@ export const notesModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 							body.expected_version,
 							actor,
 						)
-						safePublishRealtime(
-							options.realtimePublisher,
-							actor.userId,
-							createRealtimeEvent({
-								type: 'note.changed',
-								action: 'updated',
-								projectId: restored.project_id,
-								entityId: restored.id,
-								version: restored.version,
-							}),
-						)
+						publishRealtimeChange(options.realtimePublisher, actor.userId, {
+							type: 'note.changed',
+							action: 'updated',
+							projectId: restored.project_id,
+							entityId: restored.id,
+							version: restored.version,
+						})
 						return restored
 					},
 					{ permissions: PERMISSIONS.notesWrite },
