@@ -570,16 +570,28 @@ export const NotesService = {
 		transaction: Db,
 		projectId: string,
 		noteId: string,
+		expectedAfterVersion: number | undefined,
 		now: Date,
 	): Promise<void> => {
-		const [deletedNote] = await transaction
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [currentNote] = await transaction
+			.select({ id: notes.id, version: notes.version })
+			.from(notes)
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!currentNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
+		if (currentNote.version !== expectedAfterVersion) {
+			throw new ConflictError('Note was modified after this agent action')
+		}
+		await transaction
 			.update(notes)
 			.set({ deletedAt: now, updatedAt: now, version: sql`${notes.version} + 1` })
 			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNull(notes.deletedAt)))
-			.returning({ id: notes.id })
-		if (!deletedNote) {
-			throw new ConflictError('Note is no longer available in this project to revert')
-		}
 		await LinksService.softDeleteActiveLinksForNote(transaction, noteId, now)
 	},
 
@@ -597,6 +609,9 @@ export const NotesService = {
 		actor: ActorContext,
 		now: Date,
 	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
 		const [currentNote] = await transaction
 			.select(noteSelect)
 			.from(notes)
@@ -606,7 +621,7 @@ export const NotesService = {
 		if (!currentNote) {
 			throw new ConflictError('Note is no longer available in this project to revert')
 		}
-		if (expectedAfterVersion !== undefined && currentNote.version !== expectedAfterVersion) {
+		if (currentNote.version !== expectedAfterVersion) {
 			throw new ConflictError('Note was modified after this agent action')
 		}
 		await insertNoteRevision(transaction, currentNote, actor, now)
@@ -618,11 +633,22 @@ export const NotesService = {
 			updatedAt: now,
 			version: sql`${notes.version} + 1`,
 		}
+		if (snapshot.title !== undefined && snapshot.title.trim().length === 0) {
+			throw new ConflictError('Invalid snapshot title for revert')
+		}
 		if (snapshot.color !== undefined) {
 			patch.color = snapshot.color
 		}
 		if (snapshot.pinned_at !== undefined) {
-			patch.pinnedAt = snapshot.pinned_at ? new Date(snapshot.pinned_at) : null
+			if (snapshot.pinned_at === null) {
+				patch.pinnedAt = null
+			} else {
+				const parsedDate = z.iso.datetime().safeParse(snapshot.pinned_at)
+				if (!parsedDate.success) {
+					throw new ConflictError('Invalid snapshot pinned_at for revert')
+				}
+				patch.pinnedAt = new Date(parsedDate.data)
+			}
 		}
 		await transaction
 			.update(notes)
@@ -634,9 +660,25 @@ export const NotesService = {
 		transaction: Db,
 		projectId: string,
 		noteId: string,
+		expectedAfterVersion: number | undefined,
 		now: Date,
 	): Promise<void> => {
-		const [restoredNote] = await transaction
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [deletedNote] = await transaction
+			.select({ id: notes.id, version: notes.version })
+			.from(notes)
+			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNotNull(notes.deletedAt)))
+			.limit(1)
+			.for('update')
+		if (!deletedNote) {
+			throw new ConflictError('Note is no longer available in this project to revert')
+		}
+		if (deletedNote.version !== expectedAfterVersion) {
+			throw new ConflictError('Note was modified after this agent action')
+		}
+		await transaction
 			.update(notes)
 			.set({
 				deletedAt: null,
@@ -644,10 +686,6 @@ export const NotesService = {
 				version: sql`${notes.version} + 1`,
 			})
 			.where(and(eq(notes.id, noteId), eq(notes.projectId, projectId), isNotNull(notes.deletedAt)))
-			.returning({ id: notes.id })
-		if (!restoredNote) {
-			throw new ConflictError('Note is no longer available in this project to revert')
-		}
 	},
 
 	getProjectContextNote: async (db: Db, userId: string, projectId: string): Promise<Note | null> => {

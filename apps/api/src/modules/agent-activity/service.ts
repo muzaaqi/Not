@@ -130,9 +130,24 @@ function readNullableCardColorField(snapshot: Record<string, unknown> | null): C
 	return parsed.success ? parsed.data : undefined
 }
 
-function readVersionField(snapshot: Record<string, unknown> | null): number | undefined {
-	const value = snapshot?.version
-	return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : undefined
+function readNoteSnapshotForRevert(
+	before: Record<string, unknown> | null,
+	options: { includeMetadata?: boolean } = {},
+): { title?: string; body_markdown: string; color?: CardColor | null; pinned_at?: string | null } {
+	const previousBody = readStringField(before, 'body_markdown')
+	if (!before || previousBody === undefined) {
+		throw new ConflictError('Missing snapshot body_markdown for revert')
+	}
+	const previousTitle = readStringField(before, 'title')
+	if (!options.includeMetadata) {
+		return { title: previousTitle, body_markdown: previousBody }
+	}
+	return {
+		title: previousTitle,
+		body_markdown: previousBody,
+		color: readNullableCardColorField(before),
+		pinned_at: readNullableStringField(before, 'pinned_at'),
+	}
 }
 
 export const AgentActivityService = {
@@ -237,11 +252,15 @@ export const AgentActivityService = {
 				})
 			}
 
-			const expectedAfterVersion = readVersionField(entry.afterSnapshot ?? null)
+			const rawVersion = entry.afterSnapshot?.version
+			const expectedAfterVersion =
+				typeof rawVersion === 'number' && Number.isInteger(rawVersion) && rawVersion >= 1
+					? rawVersion
+					: undefined
 
 			switch (entry.action) {
 				case 'create_project':
-					await dependencies.softDeleteProject(transaction, entry.projectId, now)
+					await dependencies.softDeleteProject(transaction, entry.projectId, expectedAfterVersion, now)
 					break
 				case 'update_project': {
 					const before = entry.beforeSnapshot
@@ -250,11 +269,23 @@ export const AgentActivityService = {
 					break
 				}
 				case 'delete_project':
-					await dependencies.restoreDeletedProject(transaction, userId, entry.projectId, now)
+					await dependencies.restoreDeletedProject(
+						transaction,
+						userId,
+						entry.projectId,
+						expectedAfterVersion,
+						now,
+					)
 					break
 				case 'create_task':
 				case 'duplicate_task':
-					await dependencies.softDeleteTask(transaction, entry.projectId, entry.entityId, now)
+					await dependencies.softDeleteTask(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						expectedAfterVersion,
+						now,
+					)
 					break
 				case 'update_task': {
 					const before = entry.beforeSnapshot
@@ -270,68 +301,77 @@ export const AgentActivityService = {
 					break
 				}
 				case 'delete_task':
-					await dependencies.restoreDeletedTask(transaction, entry.projectId, entry.entityId, now)
+					await dependencies.restoreDeletedTask(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						expectedAfterVersion,
+						now,
+					)
 					break
 				case 'move_task':
 				case 'reorder_tasks':
 					throw new ConflictError(`Reverting ${entry.action} is not supported automatically`)
 				case 'create_note':
-					await dependencies.softDeleteNote(transaction, entry.projectId, entry.entityId, now)
+					await dependencies.softDeleteNote(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						expectedAfterVersion,
+						now,
+					)
 					break
-				case 'update_note': {
-					const before = entry.beforeSnapshot
-					const previousBody = readStringField(before, 'body_markdown')
-					if (!before || previousBody === undefined) {
-						throw new ConflictError('Missing snapshot body_markdown for revert')
-					}
-					const previousTitle = readStringField(before, 'title')
-					const previousColor = readNullableCardColorField(before)
-					const previousPinnedAt = readNullableStringField(before, 'pinned_at')
+				case 'update_note':
 					await dependencies.restoreNote(
 						transaction,
 						entry.projectId,
 						entry.entityId,
-						{
-							title: previousTitle,
-							body_markdown: previousBody,
-							color: previousColor,
-							pinned_at: previousPinnedAt,
-						},
+						readNoteSnapshotForRevert(entry.beforeSnapshot, { includeMetadata: true }),
 						expectedAfterVersion,
 						actor,
 						now,
 					)
 					break
-				}
 				case 'append_to_note':
-				case 'restore_note_revision': {
-					const before = entry.beforeSnapshot
-					const previousBody = readStringField(before, 'body_markdown')
-					if (!before || previousBody === undefined) {
-						throw new ConflictError('Missing snapshot body_markdown for revert')
-					}
-					const previousTitle = readStringField(before, 'title')
+				case 'restore_note_revision':
 					await dependencies.restoreNote(
 						transaction,
 						entry.projectId,
 						entry.entityId,
-						{ title: previousTitle, body_markdown: previousBody },
+						readNoteSnapshotForRevert(entry.beforeSnapshot),
 						expectedAfterVersion,
 						actor,
 						now,
 					)
 					break
-				}
 				case 'move_note':
 					throw new ConflictError(`Reverting ${entry.action} is not supported automatically`)
 				case 'delete_note':
-					await dependencies.restoreDeletedNote(transaction, entry.projectId, entry.entityId, now)
+					await dependencies.restoreDeletedNote(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						expectedAfterVersion,
+						now,
+					)
 					break
 				case 'link_task_note':
-					await dependencies.softDeleteLink(transaction, entry.projectId, entry.entityId, now)
+					await dependencies.softDeleteLink(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						expectedAfterVersion,
+						now,
+					)
 					break
 				case 'unlink_task_note':
-					await dependencies.restoreDeletedLink(transaction, entry.projectId, entry.entityId, now)
+					await dependencies.restoreDeletedLink(
+						transaction,
+						entry.projectId,
+						entry.entityId,
+						expectedAfterVersion,
+						now,
+					)
 					break
 			}
 

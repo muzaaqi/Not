@@ -633,7 +633,7 @@ describe('MCP read tools', () => {
 			services,
 		)
 		expect(outOfScope.isError).toBe(true)
-		expect(outOfScope.content[0]?.text).toBe('API key is not scoped to this project')
+		expect(outOfScope.content[0]?.text).toBe('Not found')
 	})
 
 	it('lists and fetches note revisions with UTF-16 safe body truncation', async () => {

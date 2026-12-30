@@ -10,30 +10,6 @@ import '../../../core/widgets/widgets.dart';
 import '../data/agent_activity_model.dart';
 import '../providers/settings_providers.dart';
 
-String _formatActionLabel(AgentActivityAction action) {
-  return switch (action) {
-    AgentActivityAction.createProject => AppStrings.agentActionCreateProject,
-    AgentActivityAction.updateProject => AppStrings.agentActionUpdateProject,
-    AgentActivityAction.deleteProject => AppStrings.agentActionDeleteProject,
-    AgentActivityAction.createTask => AppStrings.agentActionCreateTask,
-    AgentActivityAction.updateTask => AppStrings.agentActionUpdateTask,
-    AgentActivityAction.moveTask => AppStrings.agentActionMoveTask,
-    AgentActivityAction.duplicateTask => AppStrings.agentActionDuplicateTask,
-    AgentActivityAction.reorderTasks => AppStrings.agentActionReorderTasks,
-    AgentActivityAction.deleteTask => AppStrings.agentActionDeleteTask,
-    AgentActivityAction.createNote => AppStrings.agentActionCreateNote,
-    AgentActivityAction.updateNote => AppStrings.agentActionUpdateNote,
-    AgentActivityAction.appendToNote => AppStrings.agentActionAppendNote,
-    AgentActivityAction.moveNote => AppStrings.agentActionMoveNote,
-    AgentActivityAction.restoreNoteRevision =>
-      AppStrings.agentActionRestoreNoteRevision,
-    AgentActivityAction.deleteNote => AppStrings.agentActionDeleteNote,
-    AgentActivityAction.linkTaskNote => AppStrings.agentActionLinkTaskNote,
-    AgentActivityAction.unlinkTaskNote => AppStrings.agentActionUnlinkTaskNote,
-    AgentActivityAction.unknown => AppStrings.agentLabel,
-  };
-}
-
 String? _extractSummaryTitle(AgentActivityItem item) {
   final afterTitle = item.afterSnapshot?['title'];
   if (afterTitle is String && afterTitle.trim().isNotEmpty) {
@@ -242,10 +218,7 @@ class _AgentActivityCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _formatActionLabel(item.action),
-                  style: textTheme.titleSmall,
-                ),
+                Text(item.action.label, style: textTheme.titleSmall),
                 if (summaryTitle != null) ...[
                   const SizedBox(height: NotSpacing.xxs),
                   Text(

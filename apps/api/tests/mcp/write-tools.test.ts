@@ -562,7 +562,7 @@ describe('registerWriteTools', () => {
 			dry_run: true,
 		})
 		expect(response.isError).toBe(true)
-		expect(response.content[0]?.text).toContain('not scoped to this project')
+		expect(response.content[0]?.text).toBe('Not found')
 	})
 
 	it('executes all 5 handlers with bounded note outputs and version snapshots', async () => {
@@ -911,7 +911,7 @@ describe('registerWriteTools', () => {
 			target_project_id: projectB,
 		})
 		expect(forbiddenMove.isError).toBe(true)
-		expect(readToolText(forbiddenMove)).toContain('not scoped to this project')
+		expect(readToolText(forbiddenMove)).toBe('Not found')
 
 		const duplicateResponse = await getRegisteredTool(server, 'duplicate_task')({ task_id: taskId })
 		expect(duplicateResponse.isError).toBeUndefined()
@@ -1006,7 +1006,7 @@ describe('registerWriteTools', () => {
 			target_project_id: projectB,
 		})
 		expect(forbiddenMove.isError).toBe(true)
-		expect(readToolText(forbiddenMove)).toContain('not scoped to this project')
+		expect(readToolText(forbiddenMove)).toBe('Not found')
 
 		const moveResponse = await getRegisteredTool(
 			server,

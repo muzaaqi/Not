@@ -330,9 +330,31 @@ export const LinksService = {
 		transaction: Db,
 		projectId: string,
 		linkId: string,
+		expectedAfterVersion: number | undefined,
 		now: Date,
 	): Promise<void> => {
-		const [deletedLink] = await transaction
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
+		const [currentLink] = await transaction
+			.select({ id: taskNoteLinks.id, version: taskNoteLinks.version })
+			.from(taskNoteLinks)
+			.where(
+				and(
+					eq(taskNoteLinks.id, linkId),
+					eq(taskNoteLinks.projectId, projectId),
+					isNull(taskNoteLinks.deletedAt),
+				),
+			)
+			.limit(1)
+			.for('update')
+		if (!currentLink) {
+			throw new ConflictError('Link is no longer available in this project to revert')
+		}
+		if (currentLink.version !== expectedAfterVersion) {
+			throw new ConflictError('Link was modified after this agent action')
+		}
+		await transaction
 			.update(taskNoteLinks)
 			.set({
 				deletedAt: now,
@@ -346,23 +368,24 @@ export const LinksService = {
 					isNull(taskNoteLinks.deletedAt),
 				),
 			)
-			.returning({ id: taskNoteLinks.id })
-		if (!deletedLink) {
-			throw new ConflictError('Link is no longer available in this project to revert')
-		}
 	},
 
 	restoreDeletedForRevert: async (
 		transaction: Db,
 		projectId: string,
 		linkId: string,
+		expectedAfterVersion: number | undefined,
 		now: Date,
 	): Promise<void> => {
+		if (expectedAfterVersion === undefined) {
+			throw new ConflictError('Missing snapshot version for revert')
+		}
 		const [linkRow] = await transaction
 			.select({
 				id: taskNoteLinks.id,
 				taskId: taskNoteLinks.taskId,
 				noteId: taskNoteLinks.noteId,
+				version: taskNoteLinks.version,
 			})
 			.from(taskNoteLinks)
 			.where(
@@ -376,6 +399,9 @@ export const LinksService = {
 			.for('update')
 		if (!linkRow) {
 			throw new ConflictError('Link is no longer available in this project to revert')
+		}
+		if (linkRow.version !== expectedAfterVersion) {
+			throw new ConflictError('Link was modified after this agent action')
 		}
 		const [activeTask] = await transaction
 			.select({ id: tasks.id })

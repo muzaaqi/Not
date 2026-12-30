@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/strings/app_strings.dart';
+
 enum AgentActivityEntityType {
   project,
   task,
@@ -58,6 +60,31 @@ enum AgentActivityAction {
       'link_task_note' => AgentActivityAction.linkTaskNote,
       'unlink_task_note' => AgentActivityAction.unlinkTaskNote,
       _ => AgentActivityAction.unknown,
+    };
+  }
+
+  String get label {
+    return switch (this) {
+      AgentActivityAction.createProject => AppStrings.agentActionCreateProject,
+      AgentActivityAction.updateProject => AppStrings.agentActionUpdateProject,
+      AgentActivityAction.deleteProject => AppStrings.agentActionDeleteProject,
+      AgentActivityAction.createTask => AppStrings.agentActionCreateTask,
+      AgentActivityAction.updateTask => AppStrings.agentActionUpdateTask,
+      AgentActivityAction.moveTask => AppStrings.agentActionMoveTask,
+      AgentActivityAction.duplicateTask => AppStrings.agentActionDuplicateTask,
+      AgentActivityAction.reorderTasks => AppStrings.agentActionReorderTasks,
+      AgentActivityAction.deleteTask => AppStrings.agentActionDeleteTask,
+      AgentActivityAction.createNote => AppStrings.agentActionCreateNote,
+      AgentActivityAction.updateNote => AppStrings.agentActionUpdateNote,
+      AgentActivityAction.appendToNote => AppStrings.agentActionAppendNote,
+      AgentActivityAction.moveNote => AppStrings.agentActionMoveNote,
+      AgentActivityAction.restoreNoteRevision =>
+        AppStrings.agentActionRestoreNoteRevision,
+      AgentActivityAction.deleteNote => AppStrings.agentActionDeleteNote,
+      AgentActivityAction.linkTaskNote => AppStrings.agentActionLinkTaskNote,
+      AgentActivityAction.unlinkTaskNote =>
+        AppStrings.agentActionUnlinkTaskNote,
+      AgentActivityAction.unknown => AppStrings.agentLabel,
     };
   }
 }

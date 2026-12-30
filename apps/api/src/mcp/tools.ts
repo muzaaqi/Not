@@ -143,7 +143,8 @@ function toToolSuccessResult(payload: unknown) {
 
 function toToolErrorResult(error: unknown) {
 	if (error instanceof HttpError) {
-		const message = error.status === 404 ? 'Not found' : error.message
+		const isMaskedNotFound = error.status === 404 || error.message === 'API key is not scoped to this project'
+		const message = isMaskedNotFound ? 'Not found' : error.message
 		return {
 			isError: true as const,
 			content: [{ type: 'text' as const, text: message }],
@@ -169,11 +170,22 @@ async function runTool(actor: ActorContext, required: PermissionRequirement[], w
 	}
 }
 
-function truncateUtf16Safe(value: string, maxLength: number): string {
+export function truncateUtf16Safe(value: string, maxLength: number): string {
 	if (value.length <= maxLength) return value
 	const endCodeUnit = value.charCodeAt(maxLength - 1)
 	const safeLength = endCodeUnit >= 0xd800 && endCodeUnit <= 0xdbff ? maxLength - 1 : maxLength
 	return value.slice(0, safeLength)
+}
+
+function toBoundedMarkdown<RecordWithBody extends { body_markdown: string }>(
+	record: RecordWithBody,
+	maxLength = MAX_MCP_NOTE_BODY_CHARS,
+): { bounded: RecordWithBody; bodyTruncated: boolean } {
+	const bodyTruncated = record.body_markdown.length > maxLength
+	const bounded = bodyTruncated
+		? { ...record, body_markdown: truncateUtf16Safe(record.body_markdown, maxLength) }
+		: record
+	return { bounded, bodyTruncated }
 }
 
 function toMcpTaskSummary(task: Task) {
@@ -350,10 +362,7 @@ export function registerReadTools(
 			runTool(actor, PERMISSIONS.linksRead, async () => {
 				const note = await services.getNote(db, actor.userId, note_id)
 				assertActorProjectScope(actor, note.project_id)
-				const bodyTruncated = note.body_markdown.length > MAX_MCP_NOTE_BODY_CHARS
-				const boundedNote = bodyTruncated
-					? { ...note, body_markdown: truncateUtf16Safe(note.body_markdown, MAX_MCP_NOTE_BODY_CHARS) }
-					: note
+				const { bounded: boundedNote, bodyTruncated } = toBoundedMarkdown(note)
 				const linkedTasksPage = await services.listTasksForNote(db, actor.userId, note_id, {
 					limit: MAX_LINKED_ITEMS,
 				})
@@ -424,10 +433,7 @@ export function registerReadTools(
 				const note = await services.getNote(db, actor.userId, note_id)
 				assertActorProjectScope(actor, note.project_id)
 				const revision = await services.getNoteRevision(db, actor.userId, note_id, revision_id)
-				const bodyTruncated = revision.body_markdown.length > MAX_MCP_NOTE_BODY_CHARS
-				const boundedRevision = bodyTruncated
-					? { ...revision, body_markdown: truncateUtf16Safe(revision.body_markdown, MAX_MCP_NOTE_BODY_CHARS) }
-					: revision
+				const { bounded: boundedRevision, bodyTruncated } = toBoundedMarkdown(revision)
 				return {
 					revision: boundedRevision,
 					body_truncated: bodyTruncated,

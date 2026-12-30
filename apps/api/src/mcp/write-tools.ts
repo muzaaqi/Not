@@ -21,6 +21,7 @@ import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../u
 import { registerNoteAndLinkWriteTools } from './note-link-write-tools'
 import { registerProjectWriteTools } from './project-write-tools'
 import { registerExtraTaskWriteTools } from './task-write-tools'
+import { truncateUtf16Safe } from './tools'
 
 export { computeRequestHash }
 
@@ -144,7 +145,7 @@ export function toBoundedNoteOutput(note: Note) {
 		id: note.id,
 		project_id: note.project_id,
 		title: note.title,
-		body_preview: note.body_markdown.slice(0, NOTE_BODY_PREVIEW_LENGTH),
+		body_preview: truncateUtf16Safe(note.body_markdown, NOTE_BODY_PREVIEW_LENGTH),
 		body_length: note.body_markdown.length,
 		color: note.color,
 		pinned_at: note.pinned_at,
@@ -161,7 +162,8 @@ function toToolSuccessResult(payload: unknown) {
 
 function toToolErrorResult(error: unknown) {
 	if (error instanceof HttpError) {
-		const message = error.status === 404 ? 'Not found' : error.message
+		const isMaskedNotFound = error.status === 404 || error.message === 'API key is not scoped to this project'
+		const message = isMaskedNotFound ? 'Not found' : error.message
 		return {
 			isError: true as const,
 			content: [{ type: 'text' as const, text: message }],

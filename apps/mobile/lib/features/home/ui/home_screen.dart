@@ -26,30 +26,6 @@ import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
 import '../providers/home_search_providers.dart';
 
-String _formatActivityAction(AgentActivityAction action) {
-  return switch (action) {
-    AgentActivityAction.createProject => AppStrings.agentActionCreateProject,
-    AgentActivityAction.updateProject => AppStrings.agentActionUpdateProject,
-    AgentActivityAction.deleteProject => AppStrings.agentActionDeleteProject,
-    AgentActivityAction.createTask => AppStrings.agentActionCreateTask,
-    AgentActivityAction.updateTask => AppStrings.agentActionUpdateTask,
-    AgentActivityAction.moveTask => AppStrings.agentActionMoveTask,
-    AgentActivityAction.duplicateTask => AppStrings.agentActionDuplicateTask,
-    AgentActivityAction.reorderTasks => AppStrings.agentActionReorderTasks,
-    AgentActivityAction.deleteTask => AppStrings.agentActionDeleteTask,
-    AgentActivityAction.createNote => AppStrings.agentActionCreateNote,
-    AgentActivityAction.updateNote => AppStrings.agentActionUpdateNote,
-    AgentActivityAction.appendToNote => AppStrings.agentActionAppendNote,
-    AgentActivityAction.moveNote => AppStrings.agentActionMoveNote,
-    AgentActivityAction.restoreNoteRevision =>
-      AppStrings.agentActionRestoreNoteRevision,
-    AgentActivityAction.deleteNote => AppStrings.agentActionDeleteNote,
-    AgentActivityAction.linkTaskNote => AppStrings.agentActionLinkTaskNote,
-    AgentActivityAction.unlinkTaskNote => AppStrings.agentActionUnlinkTaskNote,
-    AgentActivityAction.unknown => AppStrings.agentLabel,
-  };
-}
-
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key, this.onSwitchTab});
 
@@ -978,7 +954,7 @@ class _GroupedActivityRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _formatActivityAction(entry.action),
+                      entry.action.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.titleSmall?.copyWith(

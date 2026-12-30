@@ -9,6 +9,7 @@ import {
 	toAgentActivity,
 } from '../../src/modules/agent-activity/service'
 import { NOTE_BODY_PREVIEW_LENGTH } from '../../src/modules/notes/model'
+import { TasksService } from '../../src/modules/tasks/service'
 import { ConflictError } from '../../src/utils/errors'
 import { decodeCursor, encodeCursor } from '../../src/utils/pagination'
 
@@ -402,6 +403,26 @@ describe('AgentActivityService.revert delegation', () => {
 				dependencies,
 			),
 		).rejects.toThrow('not supported')
+
+		await expect(
+			AgentActivityService.revert(
+				makeRevertDb(
+					makeActivityEntry({
+						action: 'update_task',
+						entityType: 'task',
+						beforeSnapshot: { title: 'Old' },
+						afterSnapshot: { title: 'New' },
+					}),
+				),
+				'user-1',
+				activityId,
+				humanActor,
+				{
+					...dependencies,
+					restoreTask: TasksService.restoreSnapshotForRevert,
+				},
+			),
+		).rejects.toThrow('Missing snapshot version')
 
 		await expect(
 			AgentActivityService.revert(
