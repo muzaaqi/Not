@@ -3,6 +3,7 @@ import { withDb } from '../db/with-db'
 import { createAuth } from '../utils/auth'
 import type { AuthConfig } from '../utils/env'
 import { ForbiddenError, HttpError, TooManyRequestsError } from '../utils/errors'
+import type { PushDispatcher } from '../utils/fcm'
 import type { RealtimePublisher } from '../utils/realtime'
 
 export type ApiKeyResource = 'projects' | 'tasks' | 'notes'
@@ -47,6 +48,7 @@ export type AuthProviderOptions = {
 	corsOrigins?: string[]
 	getCorsOrigins?: () => string[]
 	realtimePublisher?: RealtimePublisher
+	pushDispatcher?: PushDispatcher
 	resolveActorOverride?: (db: Db, headers: Headers) => Promise<ActorContext | null>
 }
 

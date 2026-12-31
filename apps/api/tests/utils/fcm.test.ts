@@ -168,7 +168,7 @@ describe('createFcmClient', () => {
 			},
 			{
 				now: () => currentTime,
-				fetchImpl: async (input) => {
+				fetchImpl: (async (input: Parameters<typeof fetch>[0]) => {
 					const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
 					if (url.includes('oauth2.googleapis.com/token')) {
 						oauthCalls += 1
@@ -180,7 +180,7 @@ describe('createFcmClient', () => {
 					const handler = nextResponses.shift()
 					if (!handler) throw new Error('Unexpected fetch call')
 					return handler()
-				},
+				}) as typeof fetch,
 			},
 		)
 
