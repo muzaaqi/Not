@@ -10,12 +10,14 @@ import '../api/api_providers.dart';
 import '../router/app_router.dart';
 import '../sync/sync_providers.dart';
 import 'push_payload.dart';
+import 'push_token_repository.dart';
 
 part 'push_providers.g.dart';
 
 abstract interface class PushMessagingGateway {
   Future<bool> requestPermission();
   Future<String?> getToken();
+  Future<void> deleteToken();
   Stream<String> get onTokenRefresh;
   Stream<Map<String, dynamic>> get onMessageOpenedApp;
   Future<Map<String, dynamic>?> getInitialMessage();
@@ -40,6 +42,14 @@ class FirebasePushMessagingGateway implements PushMessagingGateway {
       return null;
     }
     return FirebaseMessaging.instance.getToken();
+  }
+
+  @override
+  Future<void> deleteToken() async {
+    if (!_isReady) {
+      return;
+    }
+    await FirebaseMessaging.instance.deleteToken();
   }
 
   @override
@@ -165,6 +175,15 @@ class PushTokenRegistrar {
     }
   }
 
+  Future<void> clearLocalPushToken() async {
+    _activeToken = null;
+    try {
+      await _gateway.deleteToken();
+    } on Object {
+      return;
+    }
+  }
+
   Future<void> reset() async {
     _started = false;
     _activeToken = null;
@@ -183,26 +202,21 @@ PushMessagingGateway pushMessagingGateway(Ref ref) {
 }
 
 @Riverpod(keepAlive: true)
+PushTokenRepository pushTokenRepository(Ref ref) {
+  return PushTokenRepository(apiClient: ref.watch(apiClientProvider));
+}
+
+@Riverpod(keepAlive: true)
 PushTokenRegistrar pushTokenRegistrar(Ref ref) {
-  final dioClient = ref.watch(dioProvider);
+  final repository = ref.watch(pushTokenRepositoryProvider);
   final gateway = ref.watch(pushMessagingGatewayProvider);
   final syncEngine = ref.watch(syncEngineProvider);
   final router = ref.watch(appRouterProvider);
 
   final registrar = PushTokenRegistrar(
     gateway: gateway,
-    onRegisterToken: (token) async {
-      await dioClient.post<void>(
-        '/devices/push-token',
-        data: <String, Object>{'token': token, 'platform': 'android'},
-      );
-    },
-    onUnregisterToken: (token) async {
-      await dioClient.delete<void>(
-        '/devices/push-token',
-        data: <String, Object>{'token': token},
-      );
-    },
+    onRegisterToken: repository.registerToken,
+    onUnregisterToken: repository.unregisterToken,
     onSyncRequested: syncEngine.syncNow,
     onNavigate: router.go,
   );

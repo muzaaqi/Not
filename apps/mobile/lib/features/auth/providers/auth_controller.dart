@@ -56,6 +56,7 @@ class AuthController extends _$AuthController {
   }
 
   Future<void> handleUnauthorized() async {
+    await ref.read(pushTokenRegistrarProvider).clearLocalPushToken();
     await ref.read(authRepositoryProvider).clearLocalSession();
     state = const AsyncValue.data(AuthState.unauthenticated());
   }

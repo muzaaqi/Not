@@ -11,6 +11,7 @@ class _FakePushMessagingGateway implements PushMessagingGateway {
 
   bool permissionGranted = true;
   int permissionRequestCount = 0;
+  int deleteTokenCount = 0;
   String? currentToken = 'fcm-token-initial-1234567890';
   Map<String, dynamic>? initialMessage;
 
@@ -22,6 +23,12 @@ class _FakePushMessagingGateway implements PushMessagingGateway {
 
   @override
   Future<String?> getToken() async => currentToken;
+
+  @override
+  Future<void> deleteToken() async {
+    deleteTokenCount += 1;
+    currentToken = null;
+  }
 
   @override
   Stream<String> get onTokenRefresh => tokenRefreshController.stream;
@@ -159,6 +166,26 @@ void main() {
 
     await registrar.start();
     await expectLater(registrar.unregisterCurrentToken(), completes);
+
+    await registrar.dispose();
+    await gateway.dispose();
+  });
+
+  test('deletes local FCM token on unauthorized session cleanup', () async {
+    final gateway = _FakePushMessagingGateway();
+    final registrar = PushTokenRegistrar(
+      gateway: gateway,
+      onRegisterToken: (_) async {},
+      onUnregisterToken: (_) async {},
+      onSyncRequested: () async {},
+      onNavigate: (_) {},
+    );
+
+    await registrar.start();
+    await registrar.clearLocalPushToken();
+
+    expect(gateway.deleteTokenCount, 1);
+    expect(gateway.currentToken, isNull);
 
     await registrar.dispose();
     await gateway.dispose();
