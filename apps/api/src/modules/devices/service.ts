@@ -1,8 +1,10 @@
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { devicePushTokens } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import type { RegisterPushTokenBody, RegisterPushTokenResponse, UnregisterPushTokenResponse } from './model'
+
+export const MAX_ACTIVE_TOKENS_PER_USER = 10
 
 export const DevicesService = {
 	registerPushToken: async (
@@ -66,6 +68,24 @@ export const DevicesService = {
 				deletedAt: null,
 				version: 1,
 			})
+
+			const activeRows = await transaction
+				.select({ id: devicePushTokens.id })
+				.from(devicePushTokens)
+				.where(and(eq(devicePushTokens.userId, actor.userId), isNull(devicePushTokens.deletedAt)))
+				.orderBy(desc(devicePushTokens.lastSeenAt), desc(devicePushTokens.id))
+
+			if (activeRows.length > MAX_ACTIVE_TOKENS_PER_USER) {
+				const overflowIds = activeRows.slice(MAX_ACTIVE_TOKENS_PER_USER).map((row) => row.id)
+				await transaction
+					.update(devicePushTokens)
+					.set({
+						deletedAt: now,
+						updatedAt: now,
+						version: sql`${devicePushTokens.version} + 1`,
+					})
+					.where(inArray(devicePushTokens.id, overflowIds))
+			}
 		})
 
 		return { registered: true }

@@ -284,11 +284,11 @@ function safeDispatchPush(
 		const outcome = dispatcher.dispatchAgentSummary(userId, summary)
 		if (outcome && typeof outcome.then === 'function') {
 			outcome.catch((error: unknown) => {
-				console.error('[FCM Dispatch Error]:', error instanceof Error ? error.stack || error.message : error)
+				console.error('[FCM Dispatch Error]:', error instanceof Error ? error.message : 'unknown error')
 			})
 		}
 	} catch (error) {
-		console.error('[FCM Dispatch Error]:', error instanceof Error ? error.stack || error.message : error)
+		console.error('[FCM Dispatch Error]:', error instanceof Error ? error.message : 'unknown error')
 	}
 }
 
@@ -386,38 +386,31 @@ export function registerWriteTools(
 								? statusAfter
 								: undefined
 						const summaryKey = `${input.projectId}:${type}:${input.action}`
+						const summary: AgentPushSummary = {
+							projectId: input.projectId,
+							projectName: extractProjectName(input),
+							entityType: type,
+							action,
+							toolAction: input.action,
+							entityId: input.entityId,
+							count: 1,
+							actorLabel,
+							statusAfter: changedStatus,
+						}
 						const pushMap = pendingPushByTransaction.get(transaction as object)
 						if (pushMap) {
 							const existing = pushMap.get(summaryKey)
 							if (existing) {
 								existing.count += 1
 								existing.entityId = input.entityId
-								if (changedStatus) existing.statusAfter = changedStatus
+								if (existing.statusAfter !== changedStatus) {
+									existing.statusAfter = undefined
+								}
 							} else {
-								pushMap.set(summaryKey, {
-									projectId: input.projectId,
-									projectName: extractProjectName(input),
-									entityType: type,
-									action,
-									toolAction: input.action,
-									entityId: input.entityId,
-									count: 1,
-									actorLabel,
-									statusAfter: changedStatus,
-								})
+								pushMap.set(summaryKey, summary)
 							}
 						} else {
-							safeDispatchPush(pushDispatcher, actor.userId, {
-								projectId: input.projectId,
-								projectName: extractProjectName(input),
-								entityType: type,
-								action,
-								toolAction: input.action,
-								entityId: input.entityId,
-								count: 1,
-								actorLabel,
-								statusAfter: changedStatus,
-							})
+							safeDispatchPush(pushDispatcher, actor.userId, summary)
 						}
 					}
 					return recorded

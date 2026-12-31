@@ -151,7 +151,7 @@ function decodePemToDer(pem: string): ArrayBuffer {
 
 async function signJwt(
 	config: FcmConfig,
-	nowMs: number,
+	nowMilliseconds: number,
 	cachedKey: CryptoKey | null,
 ): Promise<{ jwt: string; key: CryptoKey }> {
 	const key =
@@ -163,7 +163,7 @@ async function signJwt(
 			false,
 			['sign'],
 		))
-	const issuedAtSeconds = Math.floor(nowMs / 1000)
+	const issuedAtSeconds = Math.floor(nowMilliseconds / 1000)
 	const header = encodeJsonBase64Url({ alg: 'RS256', typ: 'JWT' })
 	const claims = encodeJsonBase64Url({
 		iss: config.clientEmail,
@@ -209,20 +209,20 @@ export function createFcmClient(
 	config: FcmConfig,
 	options: { fetchImpl?: typeof fetch; now?: () => number } = {},
 ): FcmClient {
-	const fetchImpl = options.fetchImpl ?? fetch
+	const fetchFunction = options.fetchImpl ?? fetch
 	const now = options.now ?? Date.now
 	let cachedAccessToken: string | null = null
-	let cachedTokenExpiresAtMs = 0
+	let cachedTokenExpiresAtMilliseconds = 0
 	let cachedSigningKey: CryptoKey | null = null
 
 	const getAccessToken = async (): Promise<string> => {
-		const currentMs = now()
-		if (cachedAccessToken && currentMs < cachedTokenExpiresAtMs) {
+		const currentMilliseconds = now()
+		if (cachedAccessToken && currentMilliseconds < cachedTokenExpiresAtMilliseconds) {
 			return cachedAccessToken
 		}
-		const signed = await signJwt(config, currentMs, cachedSigningKey)
+		const signed = await signJwt(config, currentMilliseconds, cachedSigningKey)
 		cachedSigningKey = signed.key
-		const response = await fetchImpl(GOOGLE_OAUTH_TOKEN_URL, {
+		const response = await fetchFunction(GOOGLE_OAUTH_TOKEN_URL, {
 			method: 'POST',
 			headers: { 'content-type': 'application/x-www-form-urlencoded' },
 			body: new URLSearchParams({
@@ -238,7 +238,7 @@ export function createFcmClient(
 			throw new Error('FCM OAuth2 response missing access_token')
 		}
 		cachedAccessToken = tokenResponse.access_token
-		cachedTokenExpiresAtMs = currentMs + OAUTH_CACHE_TTL_MS
+		cachedTokenExpiresAtMilliseconds = currentMilliseconds + OAUTH_CACHE_TTL_MS
 		return cachedAccessToken
 	}
 
@@ -247,7 +247,7 @@ export function createFcmClient(
 			try {
 				const accessToken = await getAccessToken()
 				const endpoint = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(config.projectId)}/messages:send`
-				const response = await fetchImpl(endpoint, {
+				const response = await fetchFunction(endpoint, {
 					method: 'POST',
 					headers: {
 						authorization: `Bearer ${accessToken}`,
@@ -275,13 +275,17 @@ export function createFcmClient(
 				if (response.ok) {
 					return 'sent'
 				}
+				if (response.status === 401) {
+					cachedAccessToken = null
+					cachedTokenExpiresAtMilliseconds = 0
+				}
 				if (await isInvalidTokenResponse(response)) {
 					return 'invalid_token'
 				}
 				console.error(`[FCM Send Error]: HTTP ${response.status}`)
 				return 'failed'
 			} catch (error) {
-				console.error('[FCM Send Error]:', error instanceof Error ? error.message : error)
+				console.error('[FCM Send Error]:', error instanceof Error ? error.message : 'unknown error')
 				return 'failed'
 			}
 		},

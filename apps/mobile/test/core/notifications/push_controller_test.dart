@@ -95,6 +95,8 @@ void main() {
 
       await registrar.start();
       await registrar.start();
+      await registrar.reset();
+      await registrar.start();
 
       expect(gateway.permissionRequestCount, 1);
       expect(registered, isEmpty);

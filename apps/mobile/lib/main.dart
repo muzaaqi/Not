@@ -14,13 +14,17 @@ import 'features/auth/data/auth_models.dart';
 import 'features/auth/providers/auth_controller.dart';
 import 'features/projects/providers/projects_providers.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+Future<void> _initializeFirebaseSafely() async {
   try {
     await Firebase.initializeApp();
   } on Object {
-    Firebase.apps;
+    return;
   }
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await _initializeFirebaseSafely();
   runApp(const ProviderScope(child: MainApp()));
 }
 

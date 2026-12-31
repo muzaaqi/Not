@@ -100,6 +100,7 @@ class PushTokenRegistrar {
   StreamSubscription<Map<String, dynamic>>? _openedAppSubscription;
   bool _started = false;
   bool _permissionRequested = false;
+  bool _permissionGranted = false;
   String? _activeToken;
 
   Future<void> start() async {
@@ -118,10 +119,10 @@ class PushTokenRegistrar {
 
     if (!_permissionRequested) {
       _permissionRequested = true;
-      final granted = await _gateway.requestPermission();
-      if (!granted) {
-        return;
-      }
+      _permissionGranted = await _gateway.requestPermission();
+    }
+    if (!_permissionGranted) {
+      return;
     }
 
     _tokenRefreshSubscription = _gateway.onTokenRefresh.listen((token) {
@@ -166,6 +167,7 @@ class PushTokenRegistrar {
 
   Future<void> reset() async {
     _started = false;
+    _activeToken = null;
     await _tokenRefreshSubscription?.cancel();
     _tokenRefreshSubscription = null;
     await _openedAppSubscription?.cancel();

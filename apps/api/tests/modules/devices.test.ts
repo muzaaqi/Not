@@ -44,10 +44,11 @@ function createFakeDevicesDb(initialRows: FakeTokenRow[] = []) {
 	let selectCount = 0
 
 	const makeDb = () => ({
-		transaction: async <T>(work: (transaction: unknown) => Promise<T>) => work(makeDb()),
+		transaction: async <Result>(work: (transaction: unknown) => Promise<Result>) => work(makeDb()),
 		select: () => ({
 			from: () => ({
 				where: () => ({
+					orderBy: async () => rows.filter((row) => row.deletedAt === null),
 					limit: async () => {
 						selectCount += 1
 						return selectCount === 1 ? [] : rows.filter((row) => row.deletedAt === null)
@@ -189,6 +190,29 @@ describe('devices schemas and authorization', () => {
 		expect(rows[0]?.deletedAt).not.toBeNull()
 		expect(rows[1]?.userId).toBe('user-b')
 		expect(rows[1]?.deletedAt).toBeNull()
+	})
+
+	it('caps active tokens per user and soft-deletes overflow rows', async () => {
+		const initialRows: FakeTokenRow[] = Array.from({ length: 10 }, (_, index) => ({
+			id: `row-${index + 1}`,
+			userId: 'user-a',
+			token: `fcm-token-existing-${String(index + 1).padStart(10, '0')}`,
+			platform: 'android',
+			deletedAt: null,
+			lastSeenAt: new Date(Date.UTC(2026, 11, 30, 0, index)),
+			version: 1,
+		}))
+		const { db, rows } = createFakeDevicesDb(initialRows)
+
+		const result = await DevicesService.registerPushToken(
+			db,
+			{ userId: 'user-a', kind: 'human', apiKeyId: null, label: null },
+			{ token: VALID_TOKEN, platform: 'android' },
+		)
+
+		expect(result).toEqual({ registered: true })
+		expect(rows.length).toBe(11)
+		expect(rows.some((row) => row.deletedAt !== null)).toBe(true)
 	})
 
 	it('exposes registerPushToken, unregisterPushToken, listActiveTokensForUser, and markTokenInvalid', () => {
