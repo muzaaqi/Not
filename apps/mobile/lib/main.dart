@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,7 +14,13 @@ import 'features/auth/data/auth_models.dart';
 import 'features/auth/providers/auth_controller.dart';
 import 'features/projects/providers/projects_providers.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+  } on Object {
+    Firebase.apps;
+  }
   runApp(const ProviderScope(child: MainApp()));
 }
 
