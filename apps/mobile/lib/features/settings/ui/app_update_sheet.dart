@@ -94,6 +94,7 @@ class AppUpdateSheetBody extends ConsumerWidget {
                 NotButton(
                   label: AppStrings.cancel,
                   variant: NotButtonVariant.outline,
+                  expand: true,
                   onPressed: controller.cancelDownload,
                 ),
               ],
@@ -135,6 +136,7 @@ class AppUpdateSheetBody extends ConsumerWidget {
                       child: NotButton(
                         label: AppStrings.openAndroidSettings,
                         variant: NotButtonVariant.outline,
+                        expand: true,
                         onPressed: () {
                           controller.openPermissionSettings();
                         },
@@ -144,6 +146,7 @@ class AppUpdateSheetBody extends ConsumerWidget {
                     Expanded(
                       child: NotButton(
                         label: AppStrings.retry,
+                        expand: true,
                         onPressed: () {
                           controller.downloadAndInstall();
                         },
@@ -163,6 +166,7 @@ class AppUpdateSheetBody extends ConsumerWidget {
                 const SizedBox(height: NotSpacing.md),
                 NotButton(
                   label: AppStrings.retry,
+                  expand: true,
                   onPressed: () {
                     if (release == null) {
                       controller.checkForUpdates(force: true);
@@ -178,6 +182,7 @@ class AppUpdateSheetBody extends ConsumerWidget {
               children: [
                 NotButton(
                   label: AppStrings.downloadAndInstall,
+                  expand: true,
                   onPressed: release == null
                       ? null
                       : () {
@@ -188,6 +193,7 @@ class AppUpdateSheetBody extends ConsumerWidget {
                 NotButton(
                   label: AppStrings.later,
                   variant: NotButtonVariant.outline,
+                  expand: true,
                   onPressed: () {
                     controller.dismissCurrentRelease();
                     Navigator.of(context).pop();

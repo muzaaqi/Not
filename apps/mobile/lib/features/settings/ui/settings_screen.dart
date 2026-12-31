@@ -419,7 +419,7 @@ class SettingsScreen extends ConsumerWidget {
                 NotButton(
                   label: AppStrings.signOut,
                   icon: LucideIcons.logOut,
-                  variant: NotButtonVariant.outline,
+                  variant: NotButtonVariant.destructive,
                   expand: true,
                   onPressed: () => _confirmSignOut(context, ref),
                 ),
@@ -613,7 +613,7 @@ class SettingsScreen extends ConsumerWidget {
                               ) ...[
                                 if (index > 0)
                                   Divider(
-                                    height: NotSpacing.lg,
+                                    height: NotSpacing.xl,
                                     color: scheme.outlineVariant.withValues(
                                       alpha: 0.6,
                                     ),
@@ -697,6 +697,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.deleteAccountTitle,
                   value: '',
+                  isDestructive: true,
                   onTap: () => _confirmDeleteAccount(context, ref),
                 ),
               ],
@@ -883,16 +884,19 @@ class _SettingsActionRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onTap,
+    this.isDestructive = false,
   });
 
   final String label;
   final String value;
   final VoidCallback onTap;
+  final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final textTheme = context.textTheme;
+    final foregroundColor = isDestructive ? scheme.error : null;
 
     return ListTile(
       minTileHeight: NotSizes.minTouchTarget + NotSpacing.xs,
@@ -900,21 +904,24 @@ class _SettingsActionRow extends StatelessWidget {
         horizontal: NotSpacing.lg,
         vertical: NotSpacing.xxs,
       ),
-      title: Text(label, style: textTheme.bodyMedium),
+      title: Text(
+        label,
+        style: textTheme.bodyMedium?.copyWith(color: foregroundColor),
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             value,
             style: textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
+              color: isDestructive ? scheme.error : scheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(width: NotSpacing.xs),
           Icon(
             LucideIcons.chevronRight,
             size: NotIconSize.sm,
-            color: scheme.onSurfaceVariant,
+            color: isDestructive ? scheme.error : scheme.onSurfaceVariant,
           ),
         ],
       ),
@@ -937,66 +944,70 @@ class _ApiKeyRow extends StatelessWidget {
         ? '${AppStrings.apiKeyExpiresLabel} ${DateFormat.yMMMd().format(apiKey.expiresAt!.toLocal())}'
         : AppStrings.apiKeyNoExpiryLabel;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: NotSpacing.xs,
-                runSpacing: NotSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(apiKey.name, style: textTheme.titleSmall),
-                  NotBadge(
-                    label: apiKey.scope == ApiKeyScope.readWrite
-                        ? AppStrings.apiKeyScopeReadWrite
-                        : AppStrings.apiKeyScopeReadOnly,
-                    variant: apiKey.scope == ApiKeyScope.readWrite
-                        ? NotBadgeVariant.doing
-                        : NotBadgeVariant.outline,
-                  ),
-                  if (apiKey.projectIds != null &&
-                      apiKey.projectIds!.isNotEmpty)
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: NotSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: NotSpacing.sm,
+                  runSpacing: NotSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(apiKey.name, style: textTheme.titleSmall),
                     NotBadge(
-                      label:
-                          '${apiKey.projectIds!.length} ${apiKey.projectIds!.length == 1 ? AppStrings.apiKeyProjectSingular : AppStrings.apiKeyProjectsSelectedSuffix}',
-                      variant: NotBadgeVariant.outline,
+                      label: apiKey.scope == ApiKeyScope.readWrite
+                          ? AppStrings.apiKeyScopeReadWrite
+                          : AppStrings.apiKeyScopeReadOnly,
+                      variant: apiKey.scope == ApiKeyScope.readWrite
+                          ? NotBadgeVariant.doing
+                          : NotBadgeVariant.outline,
                     ),
-                  if (!apiKey.enabled)
-                    const NotBadge(
-                      label: AppStrings.apiKeyDisabledLabel,
-                      variant: NotBadgeVariant.outline,
-                    ),
-                ],
-              ),
-              const SizedBox(height: NotSpacing.xxs),
-              Text(
-                '${apiKey.start}...',
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontFamily: NotTypography.monoFamily,
+                    if (apiKey.projectIds != null &&
+                        apiKey.projectIds!.isNotEmpty)
+                      NotBadge(
+                        label:
+                            '${apiKey.projectIds!.length} ${apiKey.projectIds!.length == 1 ? AppStrings.apiKeyProjectSingular : AppStrings.apiKeyProjectsSelectedSuffix}',
+                        variant: NotBadgeVariant.outline,
+                      ),
+                    if (!apiKey.enabled)
+                      const NotBadge(
+                        label: AppStrings.apiKeyDisabledLabel,
+                        variant: NotBadgeVariant.outline,
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: NotSpacing.xxs),
-              Text(
-                expiryText,
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                const SizedBox(height: NotSpacing.sm),
+                Text(
+                  '${apiKey.start}...',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontFamily: NotTypography.monoFamily,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: NotSpacing.xs),
+                Text(
+                  expiryText,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        NotButton(
-          variant: NotButtonVariant.icon,
-          icon: LucideIcons.trash2,
-          semanticLabel: '${AppStrings.revokeApiKey} ${apiKey.name}',
-          onPressed: onRevoke,
-        ),
-      ],
+          const SizedBox(width: NotSpacing.sm),
+          NotButton(
+            variant: NotButtonVariant.icon,
+            icon: LucideIcons.trash2,
+            semanticLabel: '${AppStrings.revokeApiKey} ${apiKey.name}',
+            onPressed: onRevoke,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1158,6 +1169,7 @@ class _CreateApiKeySheetBodyState
               child: NotButton(
                 label: AppStrings.cancel,
                 variant: NotButtonVariant.outline,
+                expand: true,
                 onPressed: _submitting
                     ? null
                     : () => Navigator.of(context).pop(),
@@ -1167,6 +1179,7 @@ class _CreateApiKeySheetBodyState
             Expanded(
               child: NotButton(
                 label: AppStrings.createApiKey,
+                expand: true,
                 isLoading: _submitting,
                 onPressed: _submit,
               ),
