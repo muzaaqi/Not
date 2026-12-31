@@ -97,7 +97,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           padding: const EdgeInsets.fromLTRB(
             NotSpacing.lg,
             NotSpacing.md,
-            NotSpacing.lg,
+            NotSpacing.sm,
             NotSpacing.sm,
           ),
           child: ConstrainedBox(

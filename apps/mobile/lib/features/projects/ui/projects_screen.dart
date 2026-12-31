@@ -87,7 +87,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
           padding: const EdgeInsets.fromLTRB(
             NotSpacing.lg,
             NotSpacing.md,
-            NotSpacing.lg,
+            NotSpacing.sm,
             NotSpacing.sm,
           ),
           child: ConstrainedBox(

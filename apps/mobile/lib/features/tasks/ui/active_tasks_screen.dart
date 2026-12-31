@@ -262,7 +262,7 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
           padding: const EdgeInsets.fromLTRB(
             NotSpacing.lg,
             NotSpacing.md,
-            NotSpacing.lg,
+            NotSpacing.sm,
             NotSpacing.sm,
           ),
           child: ConstrainedBox(
