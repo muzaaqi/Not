@@ -11,6 +11,12 @@ import 'models/delete_account_response200.dart'
 import 'models/delete_agent_keys_by_key_id_response200.dart'
     as models
     show DeleteAgentKeysByKeyIdResponse200;
+import 'models/delete_devices_push_token_request.dart'
+    as models
+    show DeleteDevicesPushTokenRequest;
+import 'models/delete_devices_push_token_response200.dart'
+    as models
+    show DeleteDevicesPushTokenResponse200;
 import 'models/delete_links_by_link_id_response200.dart'
     as models
     show DeleteLinksByLinkIdResponse200;
@@ -107,6 +113,12 @@ import 'models/post_agent_keys_request.dart'
 import 'models/post_agent_keys_response201.dart'
     as models
     show PostAgentKeysResponse201;
+import 'models/post_devices_push_token_request.dart'
+    as models
+    show PostDevicesPushTokenRequest;
+import 'models/post_devices_push_token_response200.dart'
+    as models
+    show PostDevicesPushTokenResponse200;
 import 'models/post_links_request.dart' as models show PostLinksRequest;
 import 'models/post_links_response201.dart' as models show PostLinksResponse201;
 import 'models/post_notes_by_note_id_images_response201.dart'
@@ -239,6 +251,66 @@ class ApiClient {
       cancelToken: cancelToken,
     );
     return models.DeleteAccountResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.PostDevicesPushTokenResponse200> postDevicesPushToken({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required models.PostDevicesPushTokenRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/devices/push-token",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.PostDevicesPushTokenResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.DeleteDevicesPushTokenResponse200> deleteDevicesPushToken({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required models.DeleteDevicesPushTokenRequest body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/devices/push-token",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.DeleteDevicesPushTokenResponse200.fromJson(
       response.data as Map<String, Object?>,
     );
   }

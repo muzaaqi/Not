@@ -9,6 +9,7 @@ import { accountModule } from './modules/account'
 import { agentActivityModule } from './modules/agent-activity'
 import { agentKeysModule } from './modules/agent-keys'
 import { attachmentsModule } from './modules/attachments'
+import { devicesModule } from './modules/devices'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
@@ -148,6 +149,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		})
 		.use(publicModule())
 		.use(accountModule(acquireDb, options))
+		.use(devicesModule(acquireDb, options))
 		.use(searchModule(acquireDb, options))
 		.use(trashModule(acquireDb, options))
 		.use(agentKeysModule(acquireDb, options))
