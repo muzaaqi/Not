@@ -105,7 +105,9 @@ export function readFcmConfig(environment: Record<string, string | undefined>): 
 	const rawPrivateKey = requireEnv(environment, 'API_FCM_PRIVATE_KEY').trim()
 	const privateKey = rawPrivateKey.replace(/\\n/g, '\n')
 	if (!projectId || !clientEmail || !privateKey) {
-		throw new ConfigError('API_FCM_PROJECT_ID, API_FCM_CLIENT_EMAIL, and API_FCM_PRIVATE_KEY must be non-empty')
+		throw new ConfigError(
+			'API_FCM_PROJECT_ID, API_FCM_CLIENT_EMAIL, and API_FCM_PRIVATE_KEY must be non-empty',
+		)
 	}
 	return { projectId, clientEmail, privateKey }
 }

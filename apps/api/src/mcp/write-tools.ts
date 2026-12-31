@@ -300,9 +300,7 @@ function readTaskStatus(snapshot: Record<string, unknown> | null | undefined): T
 	return undefined
 }
 
-function extractProjectName(
-	input: Parameters<typeof AgentActivityService.record>[1],
-): string {
+function extractProjectName(input: Parameters<typeof AgentActivityService.record>[1]): string {
 	const afterName = input.afterSnapshot?.name
 	if (typeof afterName === 'string' && afterName.trim().length > 0) {
 		return afterName.trim()

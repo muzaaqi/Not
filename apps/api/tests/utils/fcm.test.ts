@@ -33,7 +33,12 @@ describe('buildAgentPushPayload', () => {
 		}
 
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'project.changed', action: 'created', toolAction: 'create_project' }),
+			buildAgentPushPayload({
+				...base,
+				entityType: 'project.changed',
+				action: 'created',
+				toolAction: 'create_project',
+			}),
 		).toMatchObject({
 			title: 'Not',
 			body: 'Antigravity created project Not App',
@@ -42,14 +47,30 @@ describe('buildAgentPushPayload', () => {
 		})
 
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'project.changed', action: 'updated', toolAction: 'update_project' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'project.changed',
+				action: 'updated',
+				toolAction: 'update_project',
+			}).body,
 		).toBe('Antigravity updated project Not App')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'project.changed', action: 'deleted', toolAction: 'delete_project' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'project.changed',
+				action: 'deleted',
+				toolAction: 'delete_project',
+			}).body,
 		).toBe('Antigravity deleted project Not App')
 
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'task.changed', action: 'created', toolAction: 'create_task', count: 3 }),
+			buildAgentPushPayload({
+				...base,
+				entityType: 'task.changed',
+				action: 'created',
+				toolAction: 'create_task',
+				count: 3,
+			}),
 		).toMatchObject({
 			title: 'Not App',
 			body: 'Antigravity added 3 tasks',
@@ -57,7 +78,12 @@ describe('buildAgentPushPayload', () => {
 			tag: 'agent:proj-1:task',
 		})
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'task.changed', action: 'created', toolAction: 'duplicate_task' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'task.changed',
+				action: 'created',
+				toolAction: 'duplicate_task',
+			}).body,
 		).toBe('Antigravity duplicated a task')
 		expect(
 			buildAgentPushPayload({
@@ -69,29 +95,61 @@ describe('buildAgentPushPayload', () => {
 			}).body,
 		).toBe('Antigravity moved a task to Done')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'task.changed', action: 'updated', toolAction: 'update_task' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'task.changed',
+				action: 'updated',
+				toolAction: 'update_task',
+			}).body,
 		).toBe('Antigravity updated a task')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'task.changed', action: 'moved', toolAction: 'move_task' }).body,
+			buildAgentPushPayload({ ...base, entityType: 'task.changed', action: 'moved', toolAction: 'move_task' })
+				.body,
 		).toBe('Antigravity moved a task to another project')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'task.changed', action: 'reordered', toolAction: 'reorder_tasks' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'task.changed',
+				action: 'reordered',
+				toolAction: 'reorder_tasks',
+			}).body,
 		).toBe('Antigravity reordered tasks')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'task.changed', action: 'deleted', toolAction: 'delete_task' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'task.changed',
+				action: 'deleted',
+				toolAction: 'delete_task',
+			}).body,
 		).toBe('Antigravity deleted a task')
 
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'note.changed', action: 'created', toolAction: 'create_note' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'note.changed',
+				action: 'created',
+				toolAction: 'create_note',
+			}).body,
 		).toBe('Antigravity added a note')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'note.changed', action: 'updated', toolAction: 'update_note' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'note.changed',
+				action: 'updated',
+				toolAction: 'update_note',
+			}).body,
 		).toBe('Antigravity updated a note')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'note.changed', action: 'updated', toolAction: 'append_to_note' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'note.changed',
+				action: 'updated',
+				toolAction: 'append_to_note',
+			}).body,
 		).toBe('Antigravity appended to a note')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'note.changed', action: 'moved', toolAction: 'move_note' }).body,
+			buildAgentPushPayload({ ...base, entityType: 'note.changed', action: 'moved', toolAction: 'move_note' })
+				.body,
 		).toBe('Antigravity moved a note to another project')
 		expect(
 			buildAgentPushPayload({
@@ -102,14 +160,29 @@ describe('buildAgentPushPayload', () => {
 			}).body,
 		).toBe('Antigravity restored a note revision')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'note.changed', action: 'deleted', toolAction: 'delete_note' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'note.changed',
+				action: 'deleted',
+				toolAction: 'delete_note',
+			}).body,
 		).toBe('Antigravity deleted a note')
 
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'link.changed', action: 'created', toolAction: 'link_task_note' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'link.changed',
+				action: 'created',
+				toolAction: 'link_task_note',
+			}).body,
 		).toBe('Antigravity linked a note to a task')
 		expect(
-			buildAgentPushPayload({ ...base, entityType: 'link.changed', action: 'deleted', toolAction: 'unlink_task_note' }).body,
+			buildAgentPushPayload({
+				...base,
+				entityType: 'link.changed',
+				action: 'deleted',
+				toolAction: 'unlink_task_note',
+			}).body,
 		).toBe('Antigravity unlinked a note from a task')
 
 		const fallback = buildAgentPushPayload({
@@ -172,9 +245,12 @@ describe('createFcmClient', () => {
 					const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
 					if (url.includes('oauth2.googleapis.com/token')) {
 						oauthCalls += 1
-						return new Response(JSON.stringify({ access_token: `oauth-token-${oauthCalls}`, expires_in: 3600 }), {
-							status: 200,
-						})
+						return new Response(
+							JSON.stringify({ access_token: `oauth-token-${oauthCalls}`, expires_in: 3600 }),
+							{
+								status: 200,
+							},
+						)
 					}
 					fcmCalls += 1
 					const handler = nextResponses.shift()

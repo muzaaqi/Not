@@ -2,11 +2,7 @@ import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { devicePushTokens } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
-import type {
-	RegisterPushTokenBody,
-	RegisterPushTokenResponse,
-	UnregisterPushTokenResponse,
-} from './model'
+import type { RegisterPushTokenBody, RegisterPushTokenResponse, UnregisterPushTokenResponse } from './model'
 
 export const DevicesService = {
 	registerPushToken: async (
@@ -75,7 +71,11 @@ export const DevicesService = {
 		return { registered: true }
 	},
 
-	unregisterPushToken: async (db: Db, userId: string, token: string): Promise<UnregisterPushTokenResponse> => {
+	unregisterPushToken: async (
+		db: Db,
+		userId: string,
+		token: string,
+	): Promise<UnregisterPushTokenResponse> => {
 		const now = new Date()
 		await db
 			.update(devicePushTokens)

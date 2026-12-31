@@ -2,10 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { createApp } from '../../src/app'
 import type { Db, DbProvider } from '../../src/db/client'
 import type { ActorContext } from '../../src/middleware/auth'
-import {
-	RegisterPushTokenBodySchema,
-	UnregisterPushTokenBodySchema,
-} from '../../src/modules/devices/model'
+import { RegisterPushTokenBodySchema, UnregisterPushTokenBodySchema } from '../../src/modules/devices/model'
 import { DevicesService } from '../../src/modules/devices/service'
 
 const dummyAuthConfig = {

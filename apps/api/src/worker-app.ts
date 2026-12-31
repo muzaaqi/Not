@@ -130,10 +130,7 @@ const workerPushDispatcher: PushDispatcher = {
 				})
 			}
 		})().catch((error: unknown) => {
-			console.error(
-				'[FCM Dispatch Error]:',
-				error instanceof Error ? error.stack || error.message : error,
-			)
+			console.error('[FCM Dispatch Error]:', error instanceof Error ? error.stack || error.message : error)
 		})
 		store.ctx.waitUntil(dispatchPromise)
 	},

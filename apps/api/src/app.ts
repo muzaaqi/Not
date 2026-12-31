@@ -27,8 +27,8 @@ import {
 	TooManyRequestsError,
 	UnprocessableError,
 } from './utils/errors'
-import { toOpenApiSchema } from './utils/openapi-schema'
 import type { PushDispatcher } from './utils/fcm'
+import { toOpenApiSchema } from './utils/openapi-schema'
 import type { RealtimePublisher } from './utils/realtime'
 import { applySecurityHeaders, withSecurityHeaders } from './utils/security-headers'
 import { type AttachmentStorage, MemoryAttachmentStorage } from './utils/storage'

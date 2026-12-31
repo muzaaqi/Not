@@ -56,11 +56,7 @@ function resolveEntityTag(summary: AgentPushSummary): string {
 		return `agent:project:${summary.projectId}`
 	}
 	const kind =
-		summary.entityType === 'task.changed'
-			? 'task'
-			: summary.entityType === 'note.changed'
-				? 'note'
-				: 'link'
+		summary.entityType === 'task.changed' ? 'task' : summary.entityType === 'note.changed' ? 'note' : 'link'
 	return `agent:${summary.projectId}:${kind}`
 }
 
@@ -102,9 +98,7 @@ function formatAgentActionBody(summary: AgentPushSummary): string {
 		case 'delete_note':
 			return `${actor} deleted ${formatPlural(count, 'note', 'notes')}`
 		case 'link_task_note':
-			return count === 1
-				? `${actor} linked a note to a task`
-				: `${actor} linked ${count} notes to tasks`
+			return count === 1 ? `${actor} linked a note to a task` : `${actor} linked ${count} notes to tasks`
 		case 'unlink_task_note':
 			return count === 1
 				? `${actor} unlinked a note from a task`
@@ -155,7 +149,11 @@ function decodePemToDer(pem: string): ArrayBuffer {
 	return bytes.buffer
 }
 
-async function signJwt(config: FcmConfig, nowMs: number, cachedKey: CryptoKey | null): Promise<{ jwt: string; key: CryptoKey }> {
+async function signJwt(
+	config: FcmConfig,
+	nowMs: number,
+	cachedKey: CryptoKey | null,
+): Promise<{ jwt: string; key: CryptoKey }> {
 	const key =
 		cachedKey ??
 		(await crypto.subtle.importKey(
@@ -175,11 +173,7 @@ async function signJwt(config: FcmConfig, nowMs: number, cachedKey: CryptoKey | 
 		exp: issuedAtSeconds + 3600,
 	})
 	const signingInput = `${header}.${claims}`
-	const signature = await crypto.subtle.sign(
-		'RSASSA-PKCS1-v1_5',
-		key,
-		new TextEncoder().encode(signingInput),
-	)
+	const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(signingInput))
 	return {
 		jwt: `${signingInput}.${encodeBase64Url(new Uint8Array(signature))}`,
 		key,
