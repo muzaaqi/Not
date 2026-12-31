@@ -107,12 +107,10 @@ class _NotFloatingNavState extends State<NotFloatingNav> {
                 ),
               ),
               clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: NotSizes.floatingNavHeight,
-                ),
+              child: SizedBox(
+                height: NotSizes.floatingNavHeight,
                 child: Padding(
-                  padding: const EdgeInsets.all(NotSpacing.xs),
+                  padding: const EdgeInsets.all(NotSpacing.xs + NotSpacing.xxs),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final totalWidth = constraints.maxWidth;
@@ -151,23 +149,21 @@ class _NotFloatingNavState extends State<NotFloatingNav> {
                                 ),
                               ),
                             ),
-                            IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (var index = 0; index < count; index++)
-                                    Expanded(
-                                      child: _NavTabItem(
-                                        destination: widget.destinations[index],
-                                        isSelected: index == activeIndex,
-                                        onTap: () => widget.onSelect(index),
-                                        scheme: scheme,
-                                        notColors: notColors,
-                                        textTheme: textTheme,
-                                      ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var index = 0; index < count; index++)
+                                  Expanded(
+                                    child: _NavTabItem(
+                                      destination: widget.destinations[index],
+                                      isSelected: index == activeIndex,
+                                      onTap: () => widget.onSelect(index),
+                                      scheme: scheme,
+                                      notColors: notColors,
+                                      textTheme: textTheme,
                                     ),
-                                ],
-                              ),
+                                  ),
+                              ],
                             ),
                           ],
                         ),
