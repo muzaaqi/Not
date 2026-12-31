@@ -5,6 +5,8 @@ import {
 	accounts,
 	apikeys,
 	cardColor,
+	devicePlatform,
+	devicePushTokens,
 	noteRevisions,
 	notes,
 	projectMembers,
@@ -147,5 +149,33 @@ describe('schema invariants', () => {
 			expect(columns.color.notNull).toBe(false)
 			expect(columns.color.enumValues).toEqual(['slate', 'lavender', 'sky', 'sage', 'amber', 'rose'])
 		}
+	})
+
+	it('defines device_push_tokens with snake_case columns, shared fields, and active token partial unique index', () => {
+		expect(devicePlatform.enumValues).toEqual(['android'])
+
+		const columns = getColumns(devicePushTokens)
+		const columnNames = Object.values(columns).map((column) => column.name)
+		for (const columnName of columnNames) {
+			expect(columnName).toMatch(SNAKE_CASE_PATTERN)
+		}
+		for (const sharedColumn of SHARED_COLUMNS) {
+			expect(columnNames).toContain(sharedColumn)
+		}
+		expect(columnNames).toContain('user_id')
+		expect(columnNames).toContain('token')
+		expect(columnNames).toContain('platform')
+		expect(columnNames).toContain('last_seen_at')
+
+		const tableConfig = getTableConfig(devicePushTokens)
+		const activeTokenIndex = tableConfig.indexes.find(
+			(item) => item.config.name === 'device_push_tokens_active_token_uidx',
+		)
+		const userActiveIndex = tableConfig.indexes.find(
+			(item) => item.config.name === 'device_push_tokens_user_active_idx',
+		)
+		expect(activeTokenIndex?.config.unique).toBe(true)
+		expect(activeTokenIndex?.config.where).toBeDefined()
+		expect(userActiveIndex).toBeDefined()
 	})
 })

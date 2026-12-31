@@ -85,3 +85,4 @@ apps/mobile/android/**/GeneratedPluginRegistrant.java
 **/*.keystore
 **/*.jks
 .neon
+google-services.json

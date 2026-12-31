@@ -31,6 +31,10 @@ export class RealtimeHub extends DurableObject {
 		return broadcastRealtimePayload(this.ctx.getWebSockets(), payload)
 	}
 
+	async hasActiveConnections(): Promise<boolean> {
+		return this.ctx.getWebSockets().length > 0
+	}
+
 	override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
 		const byteLength =
 			typeof message === 'string' ? new TextEncoder().encode(message).byteLength : message.byteLength

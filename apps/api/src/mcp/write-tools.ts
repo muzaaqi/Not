@@ -18,6 +18,7 @@ import { TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
 import { NullableCardColorInputSchema } from '../utils/card-color'
 import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
+import type { AgentPushSummary, PushDispatcher, TaskStatusValue } from '../utils/fcm'
 import {
 	createRealtimeEvent,
 	type RealtimeEvent,
@@ -273,29 +274,88 @@ function mapActivityToRealtimeEvent(input: Parameters<typeof AgentActivityServic
 	return { type, action }
 }
 
+function safeDispatchPush(
+	dispatcher: PushDispatcher | undefined,
+	userId: string,
+	summary: AgentPushSummary,
+): void {
+	if (!dispatcher) return
+	try {
+		const outcome = dispatcher.dispatchAgentSummary(userId, summary)
+		if (outcome && typeof outcome.then === 'function') {
+			outcome.catch((error: unknown) => {
+				console.error('[FCM Dispatch Error]:', error instanceof Error ? error.message : 'unknown error')
+			})
+		}
+	} catch (error) {
+		console.error('[FCM Dispatch Error]:', error instanceof Error ? error.message : 'unknown error')
+	}
+}
+
+function readTaskStatus(snapshot: Record<string, unknown> | null | undefined): TaskStatusValue | undefined {
+	const value = snapshot?.status
+	if (value === 'todo' || value === 'doing' || value === 'done') {
+		return value
+	}
+	return undefined
+}
+
+function extractProjectName(input: Parameters<typeof AgentActivityService.record>[1]): string {
+	const afterName = input.afterSnapshot?.name
+	if (typeof afterName === 'string' && afterName.trim().length > 0) {
+		return afterName.trim()
+	}
+	const beforeName = input.beforeSnapshot?.name
+	if (typeof beforeName === 'string' && beforeName.trim().length > 0) {
+		return beforeName.trim()
+	}
+	return 'Not'
+}
+
 export function registerWriteTools(
 	server: McpServer,
 	db: Db,
 	actor: ActorContext,
 	baseServices: McpWriteServices = defaultMcpWriteServices,
 	realtimePublisher?: RealtimePublisher,
+	pushDispatcher?: PushDispatcher,
 ): void {
 	const pendingEventsByTransaction = new WeakMap<object, RealtimeEvent[]>()
-	const services: McpWriteServices = realtimePublisher
+	const pendingPushByTransaction = new WeakMap<object, Map<string, AgentPushSummary>>()
+	const shouldInterceptWrites = Boolean(realtimePublisher || pushDispatcher)
+	const actorLabel = actor.label?.trim() || 'Agent'
+	const services: McpWriteServices = shouldInterceptWrites
 		? {
 				...baseServices,
 				withTransaction: async (targetDb, work) => {
 					const pendingEvents: RealtimeEvent[] = []
+					const pendingPushes = new Map<string, AgentPushSummary>()
 					const result = await baseServices.withTransaction(targetDb, async (transaction) => {
 						pendingEventsByTransaction.set(transaction as object, pendingEvents)
+						pendingPushByTransaction.set(transaction as object, pendingPushes)
 						try {
 							return await work(transaction)
 						} finally {
 							pendingEventsByTransaction.delete(transaction as object)
+							pendingPushByTransaction.delete(transaction as object)
 						}
 					})
 					for (const event of pendingEvents) {
 						safePublishRealtime(realtimePublisher, actor.userId, event)
+					}
+					if (pushDispatcher && pendingPushes.size > 0) {
+						for (const summary of pendingPushes.values()) {
+							let projectName = summary.projectName
+							if (projectName === 'Not' && summary.entityType !== 'project.changed') {
+								try {
+									const project = await baseServices.getProject(db, actor.userId, summary.projectId)
+									projectName = project.name
+								} catch {
+									projectName = 'Not'
+								}
+							}
+							safeDispatchPush(pushDispatcher, actor.userId, { ...summary, projectName })
+						}
 					}
 					return result
 				},
@@ -317,6 +377,41 @@ export function registerWriteTools(
 						pendingEvents.push(event)
 					} else {
 						safePublishRealtime(realtimePublisher, actor.userId, event)
+					}
+					if (pushDispatcher) {
+						const statusBefore = readTaskStatus(input.beforeSnapshot)
+						const statusAfter = readTaskStatus(input.afterSnapshot)
+						const changedStatus =
+							input.action === 'update_task' && statusAfter && statusBefore !== statusAfter
+								? statusAfter
+								: undefined
+						const summaryKey = `${input.projectId}:${type}:${input.action}`
+						const summary: AgentPushSummary = {
+							projectId: input.projectId,
+							projectName: extractProjectName(input),
+							entityType: type,
+							action,
+							toolAction: input.action,
+							entityId: input.entityId,
+							count: 1,
+							actorLabel,
+							statusAfter: changedStatus,
+						}
+						const pushMap = pendingPushByTransaction.get(transaction as object)
+						if (pushMap) {
+							const existing = pushMap.get(summaryKey)
+							if (existing) {
+								existing.count += 1
+								existing.entityId = input.entityId
+								if (existing.statusAfter !== changedStatus) {
+									existing.statusAfter = undefined
+								}
+							} else {
+								pushMap.set(summaryKey, summary)
+							}
+						} else {
+							safeDispatchPush(pushDispatcher, actor.userId, summary)
+						}
 					}
 					return recorded
 				},

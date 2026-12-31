@@ -1,6 +1,7 @@
 export * from './agent-activity'
 export * from './auth'
 export * from './base'
+export * from './devices'
 export * from './links'
 export * from './notes'
 export * from './projects'

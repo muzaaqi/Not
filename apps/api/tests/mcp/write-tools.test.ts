@@ -1128,4 +1128,85 @@ describe('registerWriteTools', () => {
 			console.error = originalConsoleError
 		}
 	})
+
+	it('dispatches post-commit agent push summaries, skips dry_run/rollback, and isolates errors', async () => {
+		const dispatched: Array<{ userId: string; summary: Record<string, unknown> }> = []
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services, undefined, {
+			dispatchAgentSummary: (userId, summary) => {
+				dispatched.push({ userId, summary })
+			},
+		})
+
+		await getRegisteredTool(server, 'create_task')({ project_id: projectA, title: 'Dry task', dry_run: true })
+		expect(dispatched).toHaveLength(0)
+
+		const created = await getRegisteredTool(
+			server,
+			'create_task',
+		)({ project_id: projectA, title: 'Push task' })
+		expect(created.isError).toBeUndefined()
+		expect(dispatched).toHaveLength(1)
+		expect(dispatched[0]).toMatchObject({
+			userId: readWriteAgent.userId,
+			summary: {
+				projectId: projectA,
+				projectName: 'Basis Data',
+				entityType: 'task.changed',
+				action: 'created',
+				toolAction: 'create_task',
+				count: 1,
+				actorLabel: 'claude-rw',
+			},
+		})
+
+		const rollingBackServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		const rollbackDispatched: unknown[] = []
+		registerWriteTools(
+			rollingBackServer,
+			fakeDb,
+			readWriteAgent,
+			{
+				...services,
+				withTransaction: async (targetDb, work) => {
+					await services.withTransaction(targetDb, async (transaction) => {
+						await work(transaction)
+						throw new Error('rollback')
+					})
+					throw new Error('unreachable')
+				},
+			},
+			undefined,
+			{
+				dispatchAgentSummary: (_userId, summary) => {
+					rollbackDispatched.push(summary)
+				},
+			},
+		)
+		const failed = await getRegisteredTool(
+			rollingBackServer,
+			'create_task',
+		)({ project_id: projectA, title: 'Rollback task' })
+		expect(failed.isError).toBe(true)
+		expect(rollbackDispatched).toHaveLength(0)
+
+		const originalConsoleError = console.error
+		console.error = () => {}
+		try {
+			const failingPushServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+			registerWriteTools(failingPushServer, fakeDb, readWriteAgent, services, undefined, {
+				dispatchAgentSummary: () => {
+					throw new Error('FCM failure')
+				},
+			})
+			const stillOk = await getRegisteredTool(
+				failingPushServer,
+				'create_task',
+			)({ project_id: projectA, title: 'Resilient push task' })
+			expect(stillOk.isError).toBeUndefined()
+		} finally {
+			console.error = originalConsoleError
+		}
+	})
 })

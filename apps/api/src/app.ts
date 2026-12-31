@@ -9,6 +9,7 @@ import { accountModule } from './modules/account'
 import { agentActivityModule } from './modules/agent-activity'
 import { agentKeysModule } from './modules/agent-keys'
 import { attachmentsModule } from './modules/attachments'
+import { devicesModule } from './modules/devices'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
 import { projectsModule } from './modules/projects'
@@ -26,6 +27,7 @@ import {
 	TooManyRequestsError,
 	UnprocessableError,
 } from './utils/errors'
+import type { PushDispatcher } from './utils/fcm'
 import { toOpenApiSchema } from './utils/openapi-schema'
 import type { RealtimePublisher } from './utils/realtime'
 import { applySecurityHeaders, withSecurityHeaders } from './utils/security-headers'
@@ -34,6 +36,7 @@ import { type AttachmentStorage, MemoryAttachmentStorage } from './utils/storage
 export type CreateAppOptions = AuthProviderOptions & {
 	attachmentStorage?: AttachmentStorage
 	realtimePublisher?: RealtimePublisher
+	pushDispatcher?: PushDispatcher
 }
 
 const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
@@ -140,7 +143,12 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 				request,
 				options,
 				async (db, actor) => {
-					const response = await createNotMcpHandler(db, actor, options.realtimePublisher).fetch(request)
+					const response = await createNotMcpHandler(
+						db,
+						actor,
+						options.realtimePublisher,
+						options.pushDispatcher,
+					).fetch(request)
 					return withSecurityHeaders(response)
 				},
 				{ requireAnyPermission: true },
@@ -148,6 +156,7 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		})
 		.use(publicModule())
 		.use(accountModule(acquireDb, options))
+		.use(devicesModule(acquireDb, options))
 		.use(searchModule(acquireDb, options))
 		.use(trashModule(acquireDb, options))
 		.use(agentKeysModule(acquireDb, options))

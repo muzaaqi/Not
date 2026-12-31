@@ -1,13 +1,23 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createApp } from './app'
 import { perRequestProvider } from './db/client'
-import { parseCorsOrigins, readAuthConfig } from './utils/env'
+import { withDb } from './db/with-db'
+import { DevicesService } from './modules/devices/service'
+import { type FcmConfig, parseCorsOrigins, readAuthConfig, readFcmConfig } from './utils/env'
+import {
+	type AgentPushSummary,
+	buildAgentPushPayload,
+	createFcmClient,
+	type FcmClient,
+	type PushDispatcher,
+} from './utils/fcm'
 import type { RealtimeEvent, RealtimePublisher } from './utils/realtime'
 import { type AttachmentStorage, R2AttachmentStorage, type R2BucketLike } from './utils/storage'
 
 export type RealtimeHubStubLike = {
 	fetch: (request: Request) => Promise<Response>
 	broadcast: (payload: string) => Promise<number>
+	hasActiveConnections: () => Promise<boolean>
 }
 
 export type RealtimeHubNamespaceLike = {
@@ -28,6 +38,9 @@ export type WorkerEnvLike = {
 	API_GOOGLE_CLIENT_SECRET?: string
 	ATTACHMENTS?: R2BucketLike
 	REALTIME_HUB?: RealtimeHubNamespaceLike
+	API_FCM_PROJECT_ID?: string
+	API_FCM_CLIENT_EMAIL?: string
+	API_FCM_PRIVATE_KEY?: string
 }
 
 type RequestRealtimeContext = {
@@ -39,6 +52,8 @@ export const realtimeStorage = new AsyncLocalStorage<RequestRealtimeContext>()
 
 let cachedCorsOrigins: string[] = []
 let cachedR2Bucket: R2BucketLike | null = null
+let cachedFcmConfig: FcmConfig | null = null
+let cachedFcmClient: FcmClient | null = null
 
 export function getCachedCorsOrigins(): string[] {
 	return cachedCorsOrigins
@@ -83,11 +98,66 @@ const workerRealtimePublisher: RealtimePublisher = {
 	},
 }
 
+const workerPushDispatcher: PushDispatcher = {
+	dispatchAgentSummary: (userId: string, summary: AgentPushSummary) => {
+		const store = realtimeStorage.getStore()
+		const fcmClient = cachedFcmClient
+		if (!store || !fcmClient) return
+		const dispatchPromise = (async () => {
+			if (store.hub) {
+				const stub = store.hub.get(store.hub.idFromName(`user:${userId}`))
+				if (await stub.hasActiveConnections()) {
+					return
+				}
+			}
+			const tokens = await withDb(acquireHyperdriveDb, (db) =>
+				DevicesService.listActiveTokensForUser(db, userId),
+			)
+			if (tokens.length === 0) return
+			const payload = buildAgentPushPayload(summary)
+			const invalidTokens: string[] = []
+			for (const token of tokens) {
+				const outcome = await fcmClient.sendToToken(token, payload)
+				if (outcome === 'invalid_token') {
+					invalidTokens.push(token)
+				}
+			}
+			if (invalidTokens.length > 0) {
+				await withDb(acquireHyperdriveDb, async (db) => {
+					for (const token of invalidTokens) {
+						await DevicesService.markTokenInvalid(db, token)
+					}
+				})
+			}
+		})().catch((error: unknown) => {
+			console.error('[FCM Dispatch Error]:', error instanceof Error ? error.message : 'unknown error')
+		})
+		store.ctx.waitUntil(dispatchPromise)
+	},
+}
+
 export async function loadWorkerConfig(): Promise<WorkerEnvLike> {
 	const { env } = await import('cloudflare:workers')
 	const typedEnv = env as unknown as WorkerEnvLike
 	cachedCorsOrigins = parseCorsOrigins(typedEnv.API_CORS_ORIGINS, { allowDefaultLocalhost: false })
 	cachedR2Bucket = typedEnv.ATTACHMENTS ?? null
+	const nextFcmConfig = readFcmConfig({
+		API_FCM_PROJECT_ID: typedEnv.API_FCM_PROJECT_ID,
+		API_FCM_CLIENT_EMAIL: typedEnv.API_FCM_CLIENT_EMAIL,
+		API_FCM_PRIVATE_KEY: typedEnv.API_FCM_PRIVATE_KEY,
+	})
+	if (!nextFcmConfig) {
+		cachedFcmConfig = null
+		cachedFcmClient = null
+	} else if (
+		!cachedFcmConfig ||
+		cachedFcmConfig.projectId !== nextFcmConfig.projectId ||
+		cachedFcmConfig.clientEmail !== nextFcmConfig.clientEmail ||
+		cachedFcmConfig.privateKey !== nextFcmConfig.privateKey
+	) {
+		cachedFcmConfig = nextFcmConfig
+		cachedFcmClient = createFcmClient(nextFcmConfig)
+	}
 	return typedEnv
 }
 
@@ -99,6 +169,7 @@ export const acquireHyperdriveDb = perRequestProvider(async () => {
 export const workerAuthOptions = {
 	attachmentStorage: workerAttachmentStorage,
 	realtimePublisher: workerRealtimePublisher,
+	pushDispatcher: workerPushDispatcher,
 	getCorsOrigins: () => cachedCorsOrigins,
 	getAuthConfig: async () => {
 		const { env } = await import('cloudflare:workers')

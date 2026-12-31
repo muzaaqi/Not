@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/settings/providers/app_update_providers.dart';
 import '../../features/settings/ui/app_update_sheet.dart';
 import '../../features/tasks/ui/quick_capture_sheet.dart';
+import '../notifications/push_providers.dart';
 import '../platform/android_intent_bridge.dart';
 import '../realtime/realtime_providers.dart';
 import '../strings/app_strings.dart';
@@ -114,6 +115,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     ref.watch(realtimeControllerProvider);
+    ref.watch(pushNotificationControllerProvider);
     return Scaffold(
       extendBody: true,
       backgroundColor: context.colorScheme.surface,
