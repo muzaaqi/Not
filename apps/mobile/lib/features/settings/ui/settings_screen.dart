@@ -367,24 +367,10 @@ class SettingsScreen extends ConsumerWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(NotRadius.full),
-                          ),
-                          child: Center(
-                            child: Icon(
-                              LucideIcons.user,
-                              size: NotIconSize.md,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
+                      NotProfileAvatar(
+                        imageUrl: user.image,
+                        name: user.name,
+                        size: 40,
                       ),
                       const SizedBox(width: NotSpacing.md),
                       Expanded(

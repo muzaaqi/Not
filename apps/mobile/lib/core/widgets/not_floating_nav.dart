@@ -10,7 +10,7 @@ class NotNavDestination {
   final IconData icon;
 }
 
-class NotFloatingNav extends StatelessWidget {
+class NotFloatingNav extends StatefulWidget {
   const NotFloatingNav({
     super.key,
     required this.destinations,
@@ -27,6 +27,52 @@ class NotFloatingNav extends StatelessWidget {
   final String addSemanticLabel;
 
   @override
+  State<NotFloatingNav> createState() => _NotFloatingNavState();
+}
+
+class _NotFloatingNavState extends State<NotFloatingNav> {
+  double? _dragFraction;
+  int? _lastDragIndex;
+
+  int _indexFromLocalX(double localX, double totalWidth) {
+    final count = widget.destinations.length;
+    if (count <= 1 || totalWidth <= 0) {
+      return 0;
+    }
+    final normalized = (localX / totalWidth).clamp(0.0, 0.9999);
+    return (normalized * count).floor().clamp(0, count - 1);
+  }
+
+  void _updateDrag(double localX, double totalWidth) {
+    final count = widget.destinations.length;
+    if (count <= 1 || totalWidth <= 0) {
+      return;
+    }
+    final itemWidth = totalWidth / count;
+    final clampedOffset = (localX - itemWidth / 2).clamp(
+      0.0,
+      totalWidth - itemWidth,
+    );
+    final fraction = clampedOffset / (totalWidth - itemWidth);
+    final hoveredIndex = _indexFromLocalX(localX, totalWidth);
+    setState(() {
+      _dragFraction = fraction;
+      _lastDragIndex = hoveredIndex;
+    });
+  }
+
+  void _finishDrag() {
+    final targetIndex = _lastDragIndex;
+    setState(() {
+      _dragFraction = null;
+      _lastDragIndex = null;
+    });
+    if (targetIndex != null && targetIndex != widget.selectedIndex) {
+      widget.onSelect(targetIndex);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final notColors = context.notColors;
@@ -34,6 +80,14 @@ class NotFloatingNav extends StatelessWidget {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final duration = disableAnimations ? Duration.zero : NotDuration.fast;
     final shadows = NotShadows.floating(scheme);
+    final count = widget.destinations.length;
+    final activeIndex = _lastDragIndex ?? widget.selectedIndex;
+    final alignmentX = count <= 1
+        ? 0.0
+        : -1.0 +
+              2.0 *
+                  (_dragFraction ??
+                      (widget.selectedIndex / (count - 1).toDouble()));
 
     return Row(
       children: [
@@ -59,28 +113,66 @@ class NotFloatingNav extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(NotSpacing.xs),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (
-                          var index = 0;
-                          index < destinations.length;
-                          index++
-                        )
-                          Expanded(
-                            child: _NavTabItem(
-                              destination: destinations[index],
-                              isSelected: index == selectedIndex,
-                              onTap: () => onSelect(index),
-                              scheme: scheme,
-                              notColors: notColors,
-                              textTheme: textTheme,
-                              duration: duration,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final totalWidth = constraints.maxWidth;
+                      final pillWidth = count == 0
+                          ? totalWidth
+                          : totalWidth / count;
+
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragStart: (details) =>
+                            _updateDrag(details.localPosition.dx, totalWidth),
+                        onHorizontalDragUpdate: (details) =>
+                            _updateDrag(details.localPosition.dx, totalWidth),
+                        onHorizontalDragEnd: (_) => _finishDrag(),
+                        onHorizontalDragCancel: _finishDrag,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: AnimatedAlign(
+                                alignment: Alignment(alignmentX, 0),
+                                duration: _dragFraction != null
+                                    ? Duration.zero
+                                    : duration,
+                                curve: NotCurves.standard,
+                                child: SizedBox(
+                                  width: pillWidth,
+                                  height: double.infinity,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: notColors.primarySoft,
+                                      borderRadius: BorderRadius.circular(
+                                        NotRadius.full,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (var index = 0; index < count; index++)
+                                    Expanded(
+                                      child: _NavTabItem(
+                                        destination: widget.destinations[index],
+                                        isSelected: index == activeIndex,
+                                        onTap: () => widget.onSelect(index),
+                                        scheme: scheme,
+                                        notColors: notColors,
+                                        textTheme: textTheme,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -90,7 +182,7 @@ class NotFloatingNav extends StatelessWidget {
         const SizedBox(width: NotSizes.floatingNavGap),
         Semantics(
           button: true,
-          label: addSemanticLabel,
+          label: widget.addSemanticLabel,
           excludeSemantics: true,
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -105,7 +197,7 @@ class NotFloatingNav extends StatelessWidget {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: onAddPressed,
+                  onTap: widget.onAddPressed,
                   customBorder: const CircleBorder(),
                   focusColor: scheme.onPrimary.withValues(alpha: 0.16),
                   child: Center(
@@ -133,7 +225,6 @@ class _NavTabItem extends StatelessWidget {
     required this.scheme,
     required this.notColors,
     required this.textTheme,
-    required this.duration,
   });
 
   final NotNavDestination destination;
@@ -142,14 +233,12 @@ class _NavTabItem extends StatelessWidget {
   final ColorScheme scheme;
   final NotColors notColors;
   final TextTheme textTheme;
-  final Duration duration;
 
   @override
   Widget build(BuildContext context) {
     final foreground = isSelected
         ? notColors.primarySoftForeground
         : scheme.onSurfaceVariant;
-    final targetColor = isSelected ? notColors.primarySoft : Colors.transparent;
     final borderRadius = BorderRadius.circular(NotRadius.full);
 
     return Semantics(
@@ -157,18 +246,10 @@ class _NavTabItem extends StatelessWidget {
       selected: isSelected,
       label: destination.label,
       excludeSemantics: true,
-      child: TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: targetColor),
-        duration: duration,
-        curve: NotCurves.standard,
-        builder: (context, animatedColor, child) {
-          return Material(
-            color: animatedColor ?? targetColor,
-            shape: RoundedRectangleBorder(borderRadius: borderRadius),
-            clipBehavior: Clip.antiAlias,
-            child: child,
-          );
-        },
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: borderRadius),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           borderRadius: borderRadius,

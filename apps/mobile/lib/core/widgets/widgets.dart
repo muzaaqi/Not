@@ -9,6 +9,7 @@ export 'not_filter_bar.dart';
 export 'not_floating_nav.dart';
 export 'not_input.dart';
 export 'not_offline_banner.dart';
+export 'not_profile_avatar.dart';
 export 'not_progress_bar.dart';
 export 'not_search_bar.dart';
 export 'not_segmented_control.dart';

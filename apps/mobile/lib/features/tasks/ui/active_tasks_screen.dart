@@ -281,14 +281,8 @@ class _ActiveTasksScreenState extends ConsumerState<ActiveTasksScreen> {
                     style: context.textTheme.headlineMedium,
                   ),
                 ),
-                if (totalCount > 0) ...[
-                  const SizedBox(width: NotSpacing.sm),
-                  NotBadge(
-                    icon: LucideIcons.clock,
-                    label: '$totalCount',
-                    variant: NotBadgeVariant.doing,
-                  ),
-                ],
+                const SizedBox(width: NotSpacing.sm),
+                const NotProfileAvatarButton(),
               ],
             ),
           ),

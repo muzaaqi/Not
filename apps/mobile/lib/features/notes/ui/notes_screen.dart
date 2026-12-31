@@ -116,14 +116,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                     style: context.textTheme.headlineMedium,
                   ),
                 ),
-                if (totalCount > 0) ...[
-                  const SizedBox(width: NotSpacing.sm),
-                  NotBadge(
-                    icon: LucideIcons.notebookText,
-                    label: '$totalCount',
-                    variant: NotBadgeVariant.neutral,
-                  ),
-                ],
+                const SizedBox(width: NotSpacing.sm),
+                const NotProfileAvatarButton(),
               ],
             ),
           ),

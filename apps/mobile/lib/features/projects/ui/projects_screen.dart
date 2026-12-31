@@ -106,14 +106,8 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                     style: context.textTheme.headlineMedium,
                   ),
                 ),
-                if (activeProjectCount > 0) ...[
-                  const SizedBox(width: NotSpacing.sm),
-                  NotBadge(
-                    icon: LucideIcons.folderKanban,
-                    label: '$activeProjectCount',
-                    variant: NotBadgeVariant.neutral,
-                  ),
-                ],
+                const SizedBox(width: NotSpacing.sm),
+                const NotProfileAvatarButton(),
               ],
             ),
           ),

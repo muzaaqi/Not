@@ -135,14 +135,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     style: textTheme.headlineMedium,
                   ),
                 ),
-                NotButton(
-                  variant: NotButtonVariant.icon,
-                  icon: LucideIcons.settings,
-                  semanticLabel: AppStrings.settingsTitle,
-                  onPressed: () {
-                    GoRouter.maybeOf(context)?.push(AppRoutes.settings);
-                  },
-                ),
+                const NotProfileAvatarButton(),
               ],
             ),
           ),
