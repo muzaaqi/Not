@@ -4,6 +4,7 @@ import {
 	isOriginAllowed,
 	parseCorsOrigins,
 	readAuthConfig,
+	readFcmConfig,
 	validateApiConfig,
 } from '../../src/utils/env'
 
@@ -116,5 +117,21 @@ describe('validateApiConfig', () => {
 		]) {
 			expect(() => parseCorsOrigins(invalidOrigin)).toThrow(ConfigError)
 		}
+	})
+
+	it('readFcmConfig returns undefined when unset, rejects partial config, and normalizes escaped newlines', () => {
+		expect(readFcmConfig({})).toBeUndefined()
+		expect(() => readFcmConfig({ API_FCM_PROJECT_ID: 'not-app' })).toThrow(ConfigError)
+		expect(
+			readFcmConfig({
+				API_FCM_PROJECT_ID: 'not-app',
+				API_FCM_CLIENT_EMAIL: 'fcm@not-app.iam.gserviceaccount.com',
+				API_FCM_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n',
+			}),
+		).toEqual({
+			projectId: 'not-app',
+			clientEmail: 'fcm@not-app.iam.gserviceaccount.com',
+			privateKey: '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n',
+		})
 	})
 })

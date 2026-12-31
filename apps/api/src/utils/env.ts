@@ -7,6 +7,12 @@ export type AuthConfig = {
 	googleClientSecret: string
 }
 
+export type FcmConfig = {
+	projectId: string
+	clientEmail: string
+	privateKey: string
+}
+
 export type ApiConfig = {
 	databaseUrl: string
 	port: number
@@ -23,6 +29,8 @@ const AUTH_ENV_KEYS = [
 	'API_GOOGLE_CLIENT_ID',
 	'API_GOOGLE_CLIENT_SECRET',
 ] as const
+
+const FCM_ENV_KEYS = ['API_FCM_PROJECT_ID', 'API_FCM_CLIENT_EMAIL', 'API_FCM_PRIVATE_KEY'] as const
 
 function requireEnv(environment: Record<string, string | undefined>, name: string): string {
 	const value = environment[name]
@@ -87,6 +95,19 @@ export function readAuthConfig(environment: Record<string, string | undefined>):
 	const hasAny = AUTH_ENV_KEYS.some((key) => Boolean(environment[key]))
 	if (!hasAny) return undefined
 	return readRequiredAuthConfig(environment)
+}
+
+export function readFcmConfig(environment: Record<string, string | undefined>): FcmConfig | undefined {
+	const hasAny = FCM_ENV_KEYS.some((key) => Boolean(environment[key]))
+	if (!hasAny) return undefined
+	const projectId = requireEnv(environment, 'API_FCM_PROJECT_ID').trim()
+	const clientEmail = requireEnv(environment, 'API_FCM_CLIENT_EMAIL').trim()
+	const rawPrivateKey = requireEnv(environment, 'API_FCM_PRIVATE_KEY').trim()
+	const privateKey = rawPrivateKey.replace(/\\n/g, '\n')
+	if (!projectId || !clientEmail || !privateKey) {
+		throw new ConfigError('API_FCM_PROJECT_ID, API_FCM_CLIENT_EMAIL, and API_FCM_PRIVATE_KEY must be non-empty')
+	}
+	return { projectId, clientEmail, privateKey }
 }
 
 export function validateApiConfig(environment: Record<string, string | undefined>): ApiConfig {
