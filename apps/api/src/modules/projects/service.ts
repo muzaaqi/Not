@@ -4,7 +4,7 @@ import type { Db } from '../../db/client'
 import { notes, projectMembers, projects, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { CardColorSchema } from '../../utils/card-color'
-import { ConflictError } from '../../utils/errors'
+import { ConflictError, versionConflictError } from '../../utils/errors'
 import {
 	buildPinnedUpdatedIdCursorCondition,
 	decodeCursor,
@@ -71,6 +71,7 @@ type MemberProjectState = {
 	isInbox: boolean
 	pinnedAt: Date | null
 	archivedAt: Date | null
+	version: number
 }
 
 async function lockMemberProjectForUpdate(
@@ -83,6 +84,7 @@ async function lockMemberProjectForUpdate(
 			isInbox: projects.isInbox,
 			pinnedAt: projects.pinnedAt,
 			archivedAt: projects.archivedAt,
+			version: projects.version,
 		})
 		.from(projects)
 		.innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
@@ -270,15 +272,18 @@ export const ProjectsService = {
 				.where(and(...whereConditions))
 				.returning(projectSelect)
 
-			if (!updated) throw new ConflictError('Version conflict')
+			if (!updated) throw versionConflictError(existing.version)
 			return toProject(updated)
 		})
 	},
 
 	countDeleteImpact: async (
 		db: Db,
+		userId: string,
 		projectId: string,
+		allowedProjectIds?: string[] | null,
 	): Promise<{ affectedTaskCount: number; affectedNoteCount: number }> => {
+		await assertProjectMember(db, userId, projectId, { allowedProjectIds })
 		const [taskCountRow] = await db
 			.select({ total: count() })
 			.from(tasks)
@@ -327,7 +332,7 @@ export const ProjectsService = {
 					version: projects.version,
 				})
 
-			if (!deleted?.deletedAt) throw new ConflictError('Version conflict')
+			if (!deleted?.deletedAt) throw versionConflictError(existing.version)
 
 			await transaction
 				.update(projectMembers)

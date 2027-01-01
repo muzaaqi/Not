@@ -95,6 +95,8 @@ const LinkTaskNoteInputSchema = z.object({
 	dry_run: z.boolean().optional(),
 })
 
+const TASK_DESCRIPTION_PREVIEW_LENGTH = 240
+
 export type McpWriteServices = {
 	withTransaction: <Result>(db: Db, work: (transaction: Db) => Promise<Result>) => Promise<Result>
 	getProject: typeof ProjectsService.getById
@@ -106,10 +108,11 @@ export type McpWriteServices = {
 	updateTask: typeof TasksService.update
 	moveTask: typeof TasksService.move
 	duplicateTask: typeof TasksService.duplicate
-	duplicateTaskWithCount?: typeof TasksService.duplicateWithCount
-	countTaskDeleteImpact?: typeof TasksService.countDeleteImpact
-	countNoteDeleteImpact?: typeof NotesService.countDeleteImpact
-	countProjectDeleteImpact?: typeof ProjectsService.countDeleteImpact
+	duplicateTaskWithCount: typeof TasksService.duplicateWithCount
+	countTaskDeleteImpact: typeof TasksService.countDeleteImpact
+	countNoteDeleteImpact: typeof NotesService.countDeleteImpact
+	countProjectDeleteImpact: typeof ProjectsService.countDeleteImpact
+	getProjectContextNote: typeof NotesService.getProjectContextNote
 	reorderTasks: typeof TasksService.reorder
 	removeTask: typeof TasksService.remove
 	createNote: typeof NotesService.create
@@ -143,6 +146,7 @@ const defaultMcpWriteServices: McpWriteServices = {
 	countTaskDeleteImpact: TasksService.countDeleteImpact,
 	countNoteDeleteImpact: NotesService.countDeleteImpact,
 	countProjectDeleteImpact: ProjectsService.countDeleteImpact,
+	getProjectContextNote: NotesService.getProjectContextNote,
 	reorderTasks: TasksService.reorder,
 	removeTask: TasksService.remove,
 	createNote: NotesService.create,
@@ -189,7 +193,7 @@ export function toBoundedTaskOutput(task: Task) {
 		parent_id: task.parent_id,
 		title: task.title,
 		status: task.status,
-		description_preview: truncateUtf16Safe(task.description, NOTE_BODY_PREVIEW_LENGTH),
+		description_preview: truncateUtf16Safe(task.description, TASK_DESCRIPTION_PREVIEW_LENGTH),
 		description_length: task.description.length,
 		color: task.color,
 		position: task.position,
@@ -690,6 +694,9 @@ export function registerWriteTools(
 							}
 						},
 						execute: async (transaction) => {
+							const previousContextNote = args.is_context
+								? await services.getProjectContextNote(transaction, actor.userId, args.project_id)
+								: null
 							const note = await services.createNote(
 								transaction,
 								args.project_id,
@@ -710,7 +717,9 @@ export function registerWriteTools(
 								entityType: 'note',
 								entityId: note.id,
 								action: 'create_note',
-								beforeSnapshot: null,
+								beforeSnapshot: previousContextNote
+									? { previous_context_note_id: previousContextNote.id }
+									: null,
 								afterSnapshot: {
 									title: note.title,
 									color: note.color,

@@ -239,9 +239,12 @@ export function registerProjectWriteTools(
 						if (existing.version !== args.expected_version) {
 							throw versionConflictError(existing.version)
 						}
-						const impact = services.countProjectDeleteImpact
-							? await services.countProjectDeleteImpact(db, existing.id)
-							: { affectedTaskCount: 0, affectedNoteCount: 0 }
+						const impact = await services.countProjectDeleteImpact(
+							db,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						return {
 							action: 'delete_project',
 							project_id: existing.id,
@@ -259,9 +262,12 @@ export function registerProjectWriteTools(
 							pinned_at: existing.pinned_at,
 							archived_at: existing.archived_at,
 						}
-						const impact = services.countProjectDeleteImpact
-							? await services.countProjectDeleteImpact(transaction, existing.id)
-							: { affectedTaskCount: 0, affectedNoteCount: 0 }
+						const impact = await services.countProjectDeleteImpact(
+							transaction,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						const deleted = await services.removeProject(
 							transaction,
 							actor.userId,

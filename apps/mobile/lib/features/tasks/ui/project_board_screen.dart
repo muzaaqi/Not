@@ -513,7 +513,7 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                                   padding: EdgeInsets.symmetric(
                                     vertical: NotSpacing.md,
                                   ),
-                                  child: Divider(height: 1),
+                                  child: Divider(height: NotBorder.width),
                                 );
                               }
                               return const SizedBox(height: NotSpacing.md);

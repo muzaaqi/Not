@@ -323,7 +323,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       projectId: note.projectId,
       title: note.title,
       bodyPreview: preview,
-      color: note.color,
       pinnedAt: note.pinnedAt,
       isContext: note.isContext,
       createdBy: note.createdBy,

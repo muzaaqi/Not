@@ -232,6 +232,22 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 				color: 'amber',
 			}
 		},
+		duplicateTaskWithCount: async (dbHandle, _userId, _id, _actor, options) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				task: {
+					...makeTaskFixture(projectA, 1),
+					id: parentTaskId,
+					status: options?.status ?? 'todo',
+					color: 'amber',
+				},
+				copiedSubtaskCount: 2,
+			}
+		},
+		countTaskDeleteImpact: async () => ({ affectedSubtaskCount: 1, affectedLinkCount: 2 }),
+		countNoteDeleteImpact: async () => ({ affectedLinkCount: 3 }),
+		countProjectDeleteImpact: async () => ({ affectedTaskCount: 4, affectedNoteCount: 2 }),
+		getProjectContextNote: async () => null,
 		reorderTasks: async (dbHandle, _userId, projectId, body) => {
 			observedDbHandles.push(dbHandle)
 			return body.items.map((item, index) => ({
@@ -1209,5 +1225,186 @@ describe('registerWriteTools', () => {
 		} finally {
 			console.error = originalConsoleError
 		}
+	})
+})
+
+describe('Plan 1 MCP improvement regressions', () => {
+	it('returns compact task output by default and full task when verbose is true', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const longDescription = 'a'.repeat(300)
+		const compactResult = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Compact task',
+			description: longDescription,
+		})
+		expect(compactResult.isError).toBeUndefined()
+		const compactPayload = JSON.parse(readToolText(compactResult)) as { task: Record<string, unknown> }
+		expect(compactPayload.task.description).toBeUndefined()
+		expect(compactPayload.task.description_length).toBe(300)
+		expect((compactPayload.task.description_preview as string).length).toBe(240)
+
+		const verboseResult = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Verbose task',
+			description: longDescription,
+			verbose: true,
+		})
+		expect(verboseResult.isError).toBeUndefined()
+		const verbosePayload = JSON.parse(readToolText(verboseResult)) as { task: Record<string, unknown> }
+		expect(verbosePayload.task.description).toBe(longDescription)
+	})
+
+	it('rejects duplicate_task idempotency reuse with a different status and reports copied_subtask_count', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const first = await getRegisteredTool(
+			server,
+			'duplicate_task',
+		)({
+			task_id: taskId,
+			status: 'todo',
+			idempotency_key: 'dup-status-key',
+		})
+		expect(first.isError).toBeUndefined()
+		const firstPayload = JSON.parse(readToolText(first)) as {
+			task: { status: string }
+			copied_subtask_count: number
+		}
+		expect(firstPayload.task.status).toBe('todo')
+		expect(firstPayload.copied_subtask_count).toBe(2)
+
+		const mismatch = await getRegisteredTool(
+			server,
+			'duplicate_task',
+		)({
+			task_id: taskId,
+			status: 'doing',
+			idempotency_key: 'dup-status-key',
+		})
+		expect(mismatch.isError).toBe(true)
+	})
+
+	it('records previous_context_note_id when create_note or update_note replaces the project context note', async () => {
+		const previousNoteId = '77777777-7777-4777-8777-777777777777'
+		const { services, recordedActivities } = makeFakeServices({
+			getProjectContextNote: async () => ({
+				...makeNoteFixture(projectA, '# Old context', 1),
+				id: previousNoteId,
+				is_context: true,
+			}),
+		})
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const created = await getRegisteredTool(
+			server,
+			'create_note',
+		)({
+			project_id: projectA,
+			title: 'New context',
+			is_context: true,
+		})
+		expect(created.isError).toBeUndefined()
+		expect(recordedActivities[0]?.beforeSnapshot).toEqual({
+			previous_context_note_id: previousNoteId,
+		})
+
+		const updated = await getRegisteredTool(
+			server,
+			'update_note',
+		)({
+			note_id: noteId,
+			expected_version: 1,
+			is_context: true,
+		})
+		expect(updated.isError).toBeUndefined()
+		const updateBefore = recordedActivities[1]?.beforeSnapshot as Record<string, unknown> | undefined
+		expect(updateBefore?.previous_context_note_id).toBe(previousNoteId)
+	})
+
+	it('enforces tasks:write and same-project check on create_note with task_id', async () => {
+		const { services, recordedActivities } = makeFakeServices()
+		const notesOnlyAgent: ActorContext = {
+			...readWriteAgent,
+			permissions: { projects: ['read'], tasks: ['read'], notes: ['read', 'write'] },
+		}
+		const notesOnlyServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(notesOnlyServer, fakeDb, notesOnlyAgent, services)
+		const denied = await getRegisteredTool(
+			notesOnlyServer,
+			'create_note',
+		)({ project_id: projectA, title: 'Linked note', task_id: taskId })
+		expect(denied.isError).toBe(true)
+
+		const crossProjectServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		const { services: crossServices } = makeFakeServices({
+			getTask: async (_db, _userId, id) => ({ ...makeTaskFixture(projectB, 1), id }),
+		})
+		registerWriteTools(crossProjectServer, fakeDb, readWriteAgent, crossServices)
+		const crossResult = await getRegisteredTool(
+			crossProjectServer,
+			'create_note',
+		)({ project_id: projectA, title: 'Linked note', task_id: taskId })
+		expect(crossResult.isError).toBe(true)
+
+		const okServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(okServer, fakeDb, readWriteAgent, services)
+		const ok = await getRegisteredTool(
+			okServer,
+			'create_note',
+		)({ project_id: projectA, title: 'Linked note', task_id: taskId })
+		expect(ok.isError).toBeUndefined()
+		const payload = JSON.parse(readToolText(ok)) as { link?: { task_id: string } }
+		expect(payload.link?.task_id).toBe(taskId)
+		expect(recordedActivities.map((entry) => entry.action)).toEqual(['create_note', 'link_task_note'])
+	})
+
+	it('includes current_version on conflict and affected counts on delete previews', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const conflict = await getRegisteredTool(
+			server,
+			'unlink_task_note',
+		)({
+			link_id: linkId,
+			expected_version: 9,
+			dry_run: true,
+		})
+		expect(conflict.isError).toBe(true)
+		expect(readToolText(conflict)).toContain('current_version')
+
+		const deleteTaskPreview = await getRegisteredTool(
+			server,
+			'delete_task',
+		)({ task_id: taskId, expected_version: 1, dry_run: true })
+		expect(deleteTaskPreview.isError).toBeUndefined()
+		const taskPreview = JSON.parse(readToolText(deleteTaskPreview)) as {
+			preview: { affected_subtask_count: number; affected_link_count: number }
+		}
+		expect(taskPreview.preview.affected_subtask_count).toBe(1)
+		expect(taskPreview.preview.affected_link_count).toBe(2)
+
+		const deleteNotePreview = await getRegisteredTool(
+			server,
+			'delete_note',
+		)({ note_id: noteId, expected_version: 1, dry_run: true })
+		expect(deleteNotePreview.isError).toBeUndefined()
+		const notePreview = JSON.parse(readToolText(deleteNotePreview)) as {
+			preview: { affected_link_count: number }
+		}
+		expect(notePreview.preview.affected_link_count).toBe(3)
 	})
 })

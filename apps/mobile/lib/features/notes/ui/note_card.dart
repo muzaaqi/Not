@@ -198,15 +198,15 @@ class NoteCard extends StatelessWidget {
                         ),
                       if (note.isContext)
                         const NotBadge(
-                          icon: LucideIcons.bookOpen,
+                          icon: LucideIcons.sparkles,
                           label: AppStrings.contextLabel,
-                          variant: NotBadgeVariant.primarySoft,
+                          variant: NotBadgeVariant.doing,
                         ),
                       if (note.pinnedAt != null)
                         const NotBadge(
                           icon: LucideIcons.pin,
                           label: AppStrings.pinnedLabel,
-                          variant: NotBadgeVariant.neutral,
+                          variant: NotBadgeVariant.primarySoft,
                         ),
                       if (hasDiagram)
                         const NotBadge(

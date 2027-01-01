@@ -171,6 +171,7 @@ export function registerExtraTaskWriteTools(
 					idempotencyKey: args.idempotency_key,
 					requestPayload: {
 						task_id: args.task_id,
+						status: args.status,
 					},
 					dryRun: args.dry_run,
 					services,
@@ -186,14 +187,13 @@ export function registerExtraTaskWriteTools(
 						}
 					},
 					execute: async (transaction) => {
-						const duplicatedResult = services.duplicateTaskWithCount
-							? await services.duplicateTaskWithCount(transaction, actor.userId, args.task_id, actor, {
-									status: args.status,
-								})
-							: {
-									task: await services.duplicateTask(transaction, actor.userId, args.task_id, actor),
-									copiedSubtaskCount: 0,
-								}
+						const duplicatedResult = await services.duplicateTaskWithCount(
+							transaction,
+							actor.userId,
+							args.task_id,
+							actor,
+							{ status: args.status },
+						)
 						const duplicated = duplicatedResult.task
 						await services.recordActivity(transaction, {
 							userId: actor.userId,
@@ -324,9 +324,12 @@ export function registerExtraTaskWriteTools(
 						if (existing.version !== args.expected_version) {
 							throw versionConflictError(existing.version)
 						}
-						const impact = services.countTaskDeleteImpact
-							? await services.countTaskDeleteImpact(db, existing.id)
-							: { affectedSubtaskCount: 0, affectedLinkCount: 0 }
+						const impact = await services.countTaskDeleteImpact(
+							db,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						return {
 							action: 'delete_task',
 							task_id: existing.id,
@@ -346,9 +349,12 @@ export function registerExtraTaskWriteTools(
 							position: existing.position,
 							parent_id: existing.parent_id,
 						}
-						const impact = services.countTaskDeleteImpact
-							? await services.countTaskDeleteImpact(transaction, existing.id)
-							: { affectedSubtaskCount: 0, affectedLinkCount: 0 }
+						const impact = await services.countTaskDeleteImpact(
+							transaction,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						const deleted = await services.removeTask(
 							transaction,
 							actor.userId,

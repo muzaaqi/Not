@@ -4,7 +4,7 @@ import type { Db } from '../../db/client'
 import { noteRevisions, notes, projectMembers, projects, taskNoteLinks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import type { CardColor } from '../../utils/card-color'
-import { ConflictError, HttpError, UnprocessableError } from '../../utils/errors'
+import { ConflictError, HttpError, UnprocessableError, versionConflictError } from '../../utils/errors'
 import {
 	buildPinnedUpdatedIdCursorCondition,
 	decodeCursor,
@@ -439,7 +439,7 @@ export const NotesService = {
 				)
 				.returning(noteSelect)
 
-			if (!updated) throw new ConflictError('Version conflict')
+			if (!updated) throw versionConflictError(existing.version)
 			if (contentChanged && actor) {
 				await insertNoteRevision(transaction, existing, actor, now)
 			}
@@ -467,7 +467,7 @@ export const NotesService = {
 				throw new ConflictError('Note was moved concurrently')
 			}
 			if (existing.version !== body.expected_version) {
-				throw new ConflictError('Version conflict')
+				throw versionConflictError(existing.version)
 			}
 			const nextBody = buildAppendedMarkdown(existing.bodyMarkdown, body.content, body.separator)
 			await insertNoteRevision(transaction, existing, actor, now)
@@ -487,7 +487,7 @@ export const NotesService = {
 					),
 				)
 				.returning(noteSelect)
-			if (!updated) throw new ConflictError('Version conflict')
+			if (!updated) throw versionConflictError(existing.version)
 			return {
 				note: toNote(updated),
 				before: {
@@ -511,7 +511,7 @@ export const NotesService = {
 			throw new ConflictError('Note is already in the target project')
 		}
 		if (current.version !== body.expected_version) {
-			throw new ConflictError('Version conflict')
+			throw versionConflictError(current.version)
 		}
 
 		const now = new Date()
@@ -529,7 +529,7 @@ export const NotesService = {
 				throw new ConflictError('Note was moved concurrently')
 			}
 			if (lockedNote.version !== body.expected_version) {
-				throw new ConflictError('Version conflict')
+				throw versionConflictError(lockedNote.version)
 			}
 
 			await LinksService.softDeleteActiveLinksForNote(transaction, noteId, now)
@@ -552,7 +552,7 @@ export const NotesService = {
 				)
 				.returning(noteSelect)
 
-			if (!moved) throw new ConflictError('Version conflict')
+			if (!moved) throw versionConflictError(lockedNote.version)
 			return toNote(moved)
 		})
 	},
@@ -597,7 +597,7 @@ export const NotesService = {
 					version: notes.version,
 				})
 
-			if (!deleted?.deletedAt) throw new ConflictError('Version conflict')
+			if (!deleted?.deletedAt) throw versionConflictError(existing.version)
 			await LinksService.softDeleteActiveLinksForNote(transaction, noteId, now)
 
 			return {
@@ -741,7 +741,14 @@ export const NotesService = {
 		return row ? toNote(row) : null
 	},
 
-	countDeleteImpact: async (db: Db, noteId: string): Promise<{ affectedLinkCount: number }> => {
+	countDeleteImpact: async (
+		db: Db,
+		userId: string,
+		noteId: string,
+		allowedProjectIds?: string[] | null,
+	): Promise<{ affectedLinkCount: number }> => {
+		const existing = await requireMemberNote(db, userId, noteId)
+		await assertProjectMember(db, userId, existing.projectId, { allowedProjectIds })
 		const [linkCountRow] = await db
 			.select({ total: count() })
 			.from(taskNoteLinks)
@@ -841,7 +848,7 @@ export const NotesService = {
 				throw new ConflictError('Note was moved concurrently')
 			}
 			if (currentNote.version !== expectedVersion) {
-				throw new ConflictError('Version conflict')
+				throw versionConflictError(currentNote.version)
 			}
 			const [revision] = await transaction
 				.select()
@@ -869,7 +876,7 @@ export const NotesService = {
 					),
 				)
 				.returning(noteSelect)
-			if (!updated) throw new ConflictError('Version conflict')
+			if (!updated) throw versionConflictError(currentNote.version)
 			return toNote(updated)
 		})
 	},

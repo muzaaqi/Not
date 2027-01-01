@@ -119,12 +119,19 @@ export function registerNoteAndLinkWriteTools(
 						}
 					},
 					execute: async (transaction) => {
+						const previousContextNote =
+							args.is_context === true
+								? await services.getProjectContextNote(transaction, actor.userId, existing.project_id)
+								: null
 						const beforeSnapshot = {
 							title: existing.title,
 							body_markdown: existing.body_markdown,
 							color: existing.color,
 							pinned_at: existing.pinned_at,
 							is_context: existing.is_context,
+							...(previousContextNote && previousContextNote.id !== existing.id
+								? { previous_context_note_id: previousContextNote.id }
+								: {}),
 						}
 						const updated = await services.updateNote(
 							transaction,
@@ -196,7 +203,7 @@ export function registerNoteAndLinkWriteTools(
 						const targetProject = await services.getProject(db, actor.userId, args.target_project_id)
 						assertUnarchivedProject(targetProject)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						return {
 							action: 'move_note',
@@ -266,7 +273,7 @@ export function registerNoteAndLinkWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						const revision = await services.getNoteRevision(db, actor.userId, args.note_id, args.revision_id)
 						return {
@@ -339,9 +346,12 @@ export function registerNoteAndLinkWriteTools(
 						if (existing.version !== args.expected_version) {
 							throw versionConflictError(existing.version)
 						}
-						const impact = services.countNoteDeleteImpact
-							? await services.countNoteDeleteImpact(db, existing.id)
-							: { affectedLinkCount: 0 }
+						const impact = await services.countNoteDeleteImpact(
+							db,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						return {
 							action: 'delete_note',
 							note_id: existing.id,
@@ -357,9 +367,12 @@ export function registerNoteAndLinkWriteTools(
 							pinned_at: existing.pinned_at,
 							is_context: existing.is_context,
 						}
-						const impact = services.countNoteDeleteImpact
-							? await services.countNoteDeleteImpact(transaction, existing.id)
-							: { affectedLinkCount: 0 }
+						const impact = await services.countNoteDeleteImpact(
+							transaction,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						const deleted = await services.removeNote(
 							transaction,
 							actor.userId,
@@ -413,7 +426,7 @@ export function registerNoteAndLinkWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						return {
 							action: 'unlink_task_note',

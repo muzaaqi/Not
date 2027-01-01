@@ -260,7 +260,7 @@ describe('projects routes', () => {
 			}),
 		)
 		expect(staleResponse.status).toBe(409)
-		expect(await staleResponse.json()).toEqual({ error: 'Version conflict' })
+		expect(await staleResponse.json()).toEqual({ error: 'Version conflict (current_version: 4)' })
 
 		const archiveGeneralResponse = await app.handle(
 			new Request(`http://localhost/projects/${inboxRow.id}`, {
@@ -358,7 +358,7 @@ describe('projects routes', () => {
 			new Request(`http://localhost/projects/${baseRow.id}?expected_version=2`, { method: 'DELETE' }),
 		)
 		expect(staleDelete.status).toBe(409)
-		expect(await staleDelete.json()).toEqual({ error: 'Version conflict' })
+		expect(await staleDelete.json()).toEqual({ error: 'Version conflict (current_version: 3)' })
 		expect(members[0]?.deletedAt).toBeNull()
 
 		const foreignApp = createApp(provider, {

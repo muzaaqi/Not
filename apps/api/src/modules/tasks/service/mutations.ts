@@ -175,7 +175,7 @@ export const taskMutations = {
 					version: tasks.version,
 				})
 
-			if (!deleted?.deletedAt) throw new ConflictError('Version conflict')
+			if (!deleted?.deletedAt) throw versionConflictError(existing.version)
 
 			const allSubtasks = await transaction
 				.select({ id: tasks.id })
@@ -220,7 +220,7 @@ export const taskMutations = {
 			throw new ConflictError('Task is already in the target project')
 		}
 		if (current.version !== body.expected_version) {
-			throw new ConflictError('Version conflict')
+			throw versionConflictError(current.version)
 		}
 
 		const nextStatus = body.status ?? current.status
@@ -242,7 +242,7 @@ export const taskMutations = {
 				throw new ConflictError('Subtasks cannot be moved independently')
 			}
 			if (lockedParent.version !== body.expected_version) {
-				throw new ConflictError('Version conflict')
+				throw versionConflictError(lockedParent.version)
 			}
 
 			const subtasks = await transaction
@@ -278,7 +278,7 @@ export const taskMutations = {
 				)
 				.returning(taskSelect)
 
-			if (!moved) throw new ConflictError('Version conflict')
+			if (!moved) throw versionConflictError(lockedParent.version)
 
 			await transaction
 				.update(tasks)
@@ -294,8 +294,12 @@ export const taskMutations = {
 
 	countDeleteImpact: async (
 		db: Db,
+		userId: string,
 		taskId: string,
+		allowedProjectIds?: string[] | null,
 	): Promise<{ affectedSubtaskCount: number; affectedLinkCount: number }> => {
+		const existing = await requireMemberTask(db, userId, taskId)
+		await assertProjectMember(db, userId, existing.projectId, { allowedProjectIds })
 		const activeSubtasks = await db
 			.select({ id: tasks.id })
 			.from(tasks)
