@@ -12,6 +12,7 @@ import { attachmentsModule } from './modules/attachments'
 import { devicesModule } from './modules/devices'
 import { linksModule } from './modules/links'
 import { notesModule } from './modules/notes'
+import { oauthModule } from './modules/oauth'
 import { projectsModule } from './modules/projects'
 import { publicModule } from './modules/public'
 import { searchModule } from './modules/search'
@@ -41,6 +42,19 @@ export type CreateAppOptions = AuthProviderOptions & {
 
 const AUTH_OPENAPI_EXCLUDE_PATTERN = /^\/api\/auth(\/|$)/
 const MCP_OPENAPI_EXCLUDE_PATTERN = /^\/mcp(\/|$)/
+const WELL_KNOWN_OPENAPI_EXCLUDE_PATTERN = /^\/\.well-known(\/|$)/
+const OAUTH_PAGES_OPENAPI_EXCLUDE_PATTERN = /^\/oauth\/(sign-in|consent)(\/|$)/
+
+async function buildMcpChallengeHeader(request: Request, options: AuthProviderOptions): Promise<string> {
+	const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
+	const baseUrl = (authConfig?.baseUrl ?? new URL(request.url).origin).replace(/\/+$/, '')
+	const parts = [`Bearer resource_metadata="${baseUrl}/.well-known/oauth-protected-resource/mcp"`]
+	const authorization = request.headers.get('authorization')?.trim() ?? ''
+	if (/^Bearer\s+/i.test(authorization)) {
+		parts.push('error="invalid_token"')
+	}
+	return parts.join(', ')
+}
 
 function resolveErrorStatus(error: unknown): number | undefined {
 	if (typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number') {
@@ -62,14 +76,14 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 				origin: (request: Request) => isOriginAllowed(request.headers.get('origin'), getAllowedOrigins()),
 				methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
 				allowedHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name'],
-				exposeHeaders: ['set-auth-token', 'Retry-After'],
+				exposeHeaders: ['set-auth-token', 'Retry-After', 'WWW-Authenticate'],
 				credentials: true,
 			}),
 		)
 		.onBeforeHandle('global', ({ set }) => {
 			applySecurityHeaders(set.headers)
 		})
-		.onError('global', ({ error, set }) => {
+		.onError('global', async ({ error, request, set }) => {
 			applySecurityHeaders(set.headers)
 			const errorName = error instanceof Error ? error.name : undefined
 			const errorStatus = resolveErrorStatus(error)
@@ -84,6 +98,9 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 			}
 			if (errorStatus === 401 || errorName === 'UnauthorizedError') {
 				set.status = 401
+				if (new URL(request.url).pathname === '/mcp') {
+					set.headers['www-authenticate'] = await buildMcpChallengeHeader(request, options)
+				}
 				return { error: 'Unauthorized' }
 			}
 			if (errorStatus === 403 || errorName === 'ForbiddenError') {
@@ -119,7 +136,14 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 		.use(
 			openapi({
 				documentation: { info: { title: 'Not API', version: '0.1.0' } },
-				exclude: { paths: [AUTH_OPENAPI_EXCLUDE_PATTERN, MCP_OPENAPI_EXCLUDE_PATTERN] },
+				exclude: {
+					paths: [
+						AUTH_OPENAPI_EXCLUDE_PATTERN,
+						MCP_OPENAPI_EXCLUDE_PATTERN,
+						WELL_KNOWN_OPENAPI_EXCLUDE_PATTERN,
+						OAUTH_PAGES_OPENAPI_EXCLUDE_PATTERN,
+					],
+				},
 				mapJsonSchema: { zod: toOpenApiSchema },
 			}),
 		)
@@ -151,10 +175,11 @@ export function createApp(acquireDb: DbProvider, options: CreateAppOptions = {})
 					).fetch(request)
 					return withSecurityHeaders(response)
 				},
-				{ requireAnyPermission: true },
+				{ requireAnyPermission: true, allowBearerSession: false },
 			)
 		})
 		.use(publicModule())
+		.use(oauthModule(acquireDb, options))
 		.use(accountModule(acquireDb, options))
 		.use(devicesModule(acquireDb, options))
 		.use(searchModule(acquireDb, options))

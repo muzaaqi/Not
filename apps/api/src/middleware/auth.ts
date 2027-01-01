@@ -1,9 +1,13 @@
+import { requireMcpAuth } from '@better-auth/mcp'
+import { and, eq } from 'drizzle-orm'
 import type { Db, DbProvider } from '../db/client'
+import { oauthClients, oauthConsents } from '../db/schema/oauth'
 import { withDb } from '../db/with-db'
 import { createAuth } from '../utils/auth'
 import type { AuthConfig } from '../utils/env'
 import { ForbiddenError, HttpError, TooManyRequestsError } from '../utils/errors'
 import type { PushDispatcher } from '../utils/fcm'
+import { permissionsFromScopes } from '../utils/oauth-scopes'
 import type { RealtimePublisher } from '../utils/realtime'
 
 export type ApiKeyResource = 'projects' | 'tasks' | 'notes'
@@ -64,13 +68,25 @@ export type VerifyApiKeyResult = {
 	} | null
 }
 
-type ResolveActorDependencies = {
-	verifyApiKey?: (key: string) => Promise<VerifyApiKeyResult>
-	getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>
+export type VerifiedOAuthToken = {
+	userId: string
+	clientId: string
+	clientName: string | null
+	scopes: string[]
+	allowedProjectIds?: string[] | null
 }
 
+export type ResolveActorDependencies = {
+	verifyApiKey?: (key: string) => Promise<VerifyApiKeyResult>
+	verifyOAuthAccessToken?: (token: string) => Promise<VerifiedOAuthToken | null>
+	getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>
+	allowBearerSession?: boolean
+}
+
+const BEARER_TOKEN_PATTERN = /^Bearer\s+(\S+)$/i
 const BEARER_API_KEY_PATTERN = /^Bearer\s+(not_\S+)$/i
 const BEARER_API_KEY_ATTEMPT_PATTERN = /^Bearer\s+not_/i
+const JWT_SHAPE_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const VALID_RESOURCES = new Set<ApiKeyResource>(['projects', 'tasks', 'notes'])
 const VALID_ACTIONS = new Set<ApiKeyAction>(['read', 'write'])
@@ -79,6 +95,13 @@ export class UnauthorizedError extends HttpError {
 	constructor(message = 'Unauthorized') {
 		super(401, message, 'UnauthorizedError')
 	}
+}
+
+export function extractBearerToken(headers: Headers): string | null {
+	const authorization = headers.get('authorization')?.trim()
+	if (!authorization) return null
+	const match = authorization.match(BEARER_TOKEN_PATTERN)
+	return match?.[1] ?? null
 }
 
 export function extractBearerApiKey(headers: Headers): string | null {
@@ -200,6 +223,102 @@ export function assertActorPermissions(actor: ActorContext, required: Permission
 	}
 }
 
+export async function verifyActiveOAuthGrant(
+	db: Db,
+	userId: string,
+	clientId: string,
+	scopes: string[],
+): Promise<{
+	clientName: string | null
+	effectiveScopes: string[]
+	allowedProjectIds: string[] | null
+} | null> {
+	const [clientRow] = await db
+		.select({ name: oauthClients.name, disabled: oauthClients.disabled })
+		.from(oauthClients)
+		.where(eq(oauthClients.clientId, clientId))
+		.limit(1)
+	if (!clientRow || clientRow.disabled === true) {
+		return null
+	}
+	const [consentRow] = await db
+		.select({
+			scopes: oauthConsents.scopes,
+			allowedProjectIds: oauthConsents.allowedProjectIds,
+		})
+		.from(oauthConsents)
+		.where(and(eq(oauthConsents.userId, userId), eq(oauthConsents.clientId, clientId)))
+		.limit(1)
+	if (!consentRow) {
+		return null
+	}
+	const grantedConsentScopes = new Set(consentRow.scopes ?? [])
+	const effectiveScopes = scopes.filter((scope) => grantedConsentScopes.has(scope))
+	if (effectiveScopes.length === 0) {
+		return null
+	}
+	return {
+		clientName: clientRow.name ?? null,
+		effectiveScopes,
+		allowedProjectIds: consentRow.allowedProjectIds ?? null,
+	}
+}
+
+async function defaultVerifyOAuthAccessToken(
+	db: Db,
+	auth: ReturnType<typeof createAuth>,
+	authConfig: AuthConfig,
+	token: string,
+): Promise<VerifiedOAuthToken | null> {
+	const baseUrl = authConfig.baseUrl.replace(/\/+$/, '')
+	const issuer = `${baseUrl}/api/auth`
+	const resource = `${baseUrl}/mcp`
+	let verifiedClaims: Record<string, unknown> | null = null
+	const handler = requireMcpAuth(
+		auth,
+		(_request, accessTokenClaims) => {
+			verifiedClaims = accessTokenClaims
+			return new Response(null, { status: 204 })
+		},
+		{ resource, issuer },
+	)
+	const response = await handler(
+		new Request(resource, {
+			headers: { authorization: `Bearer ${token}` },
+		}),
+	)
+	if (!response.ok || !verifiedClaims) {
+		return null
+	}
+	const claims = verifiedClaims as Record<string, unknown>
+	const userId = typeof claims.sub === 'string' && claims.sub.length > 0 ? claims.sub : null
+	const clientId =
+		typeof claims.client_id === 'string' && claims.client_id.length > 0
+			? claims.client_id
+			: typeof claims.azp === 'string' && claims.azp.length > 0
+				? claims.azp
+				: null
+	if (!userId || !clientId) {
+		return null
+	}
+	const scopeClaim = typeof claims.scope === 'string' ? claims.scope : ''
+	const scopes = scopeClaim
+		.split(/\s+/)
+		.map((value) => value.trim())
+		.filter((value) => value.length > 0)
+	const activeGrant = await verifyActiveOAuthGrant(db, userId, clientId, scopes)
+	if (!activeGrant) {
+		return null
+	}
+	return {
+		userId,
+		clientId,
+		clientName: activeGrant.clientName,
+		scopes: activeGrant.effectiveScopes,
+		allowedProjectIds: activeGrant.allowedProjectIds,
+	}
+}
+
 export async function resolveActor(
 	db: Db,
 	headers: Headers,
@@ -241,6 +360,32 @@ export async function resolveActor(
 		}
 	}
 
+	const bearerToken = extractBearerToken(headers)
+	if (bearerToken !== null) {
+		const treatAsOAuthToken = dependencies.allowBearerSession === false || JWT_SHAPE_PATTERN.test(bearerToken)
+		if (treatAsOAuthToken) {
+			const verifiedOAuth = dependencies.verifyOAuthAccessToken
+				? await dependencies.verifyOAuthAccessToken(bearerToken)
+				: await defaultVerifyOAuthAccessToken(db, createAuthInstance(), authConfig, bearerToken)
+			if (!verifiedOAuth) {
+				return null
+			}
+			const permissions = permissionsFromScopes(verifiedOAuth.scopes)
+			const actor: ActorContext = {
+				userId: verifiedOAuth.userId,
+				kind: 'agent',
+				apiKeyId: null,
+				label: verifiedOAuth.clientName,
+				permissions,
+				allowedProjectIds: verifiedOAuth.allowedProjectIds ?? null,
+			}
+			if (!hasAnyPermission(actor)) {
+				throw new ForbiddenError('OAuth token does not grant required scopes')
+			}
+			return actor
+		}
+	}
+
 	const session = dependencies.getSession
 		? await dependencies.getSession(headers)
 		: await createAuthInstance().api.getSession({ headers })
@@ -259,11 +404,13 @@ type AuthOptions = {
 	requireAnyRead?: boolean
 	requireAnyPermission?: boolean
 	requireHuman?: boolean
+	allowBearerSession?: boolean
 }
 
 async function resolveActorForRequest(
 	headers: Headers,
 	options: AuthProviderOptions,
+	allowBearerSession = true,
 ): Promise<(db: Db) => Promise<ActorContext | null>> {
 	const resolveActorOverride = options.resolveActorOverride
 	if (resolveActorOverride) {
@@ -272,7 +419,7 @@ async function resolveActorForRequest(
 	const authConfig = options.authConfig ?? (await options.getAuthConfig?.())
 	if (!authConfig) throw new UnauthorizedError()
 	const trustedOrigins = options.getCorsOrigins?.() ?? options.corsOrigins ?? []
-	return (db: Db) => resolveActor(db, headers, authConfig, trustedOrigins)
+	return (db: Db) => resolveActor(db, headers, authConfig, trustedOrigins, { allowBearerSession })
 }
 
 async function authenticateActor(
@@ -304,7 +451,7 @@ export async function withAuthenticatedDb<Result>(
 	work: (db: Db, actor: ActorContext) => Promise<Result>,
 	authOptions: AuthOptions = {},
 ): Promise<Result> {
-	const resolve = await resolveActorForRequest(headers, options)
+	const resolve = await resolveActorForRequest(headers, options, authOptions.allowBearerSession)
 	return withDb(acquireDb, async (db) => {
 		const actor = await authenticateActor(db, resolve, authOptions)
 		return work(db, actor)
@@ -321,7 +468,7 @@ export async function withAuthenticatedStreamingDb(
 	if (request.signal.aborted) {
 		return new Response(null, { status: 499 })
 	}
-	const resolve = await resolveActorForRequest(request.headers, options)
+	const resolve = await resolveActorForRequest(request.headers, options, authOptions.allowBearerSession)
 	const handle = await acquireDb()
 	let releasePromise: Promise<void> | null = null
 	const releaseOnce = () => {

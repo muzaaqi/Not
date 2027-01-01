@@ -23,6 +23,9 @@ import 'models/delete_links_by_link_id_response200.dart'
 import 'models/delete_notes_by_note_id_response200.dart'
     as models
     show DeleteNotesByNoteIdResponse200;
+import 'models/delete_oauth_connections_by_client_id_response200.dart'
+    as models
+    show DeleteOauthConnectionsByClientIdResponse200;
 import 'models/delete_projects_by_project_id_response200.dart'
     as models
     show DeleteProjectsByProjectIdResponse200;
@@ -52,6 +55,9 @@ import 'models/get_notes_include_archived_projects.dart'
     as models
     show GetNotesIncludeArchivedProjects;
 import 'models/get_notes_response200.dart' as models show GetNotesResponse200;
+import 'models/get_oauth_connections_response200.dart'
+    as models
+    show GetOauthConnectionsResponse200;
 import 'models/get_projects_by_project_id_notes_response200.dart'
     as models
     show GetProjectsByProjectIdNotesResponse200;
@@ -203,6 +209,55 @@ class ApiClient {
       cancelToken: cancelToken,
     );
     return models.GetHealthResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.GetOauthConnectionsResponse200> getOauthConnections({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/oauth/connections",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.GetOauthConnectionsResponse200.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.DeleteOauthConnectionsByClientIdResponse200>
+  deleteOauthConnectionsByClientId({
+    Map<String, Object?> extra = const {},
+    CancelToken? cancelToken,
+    Options? options,
+    required String clientId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(clientId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/oauth/connections/" + Uri.encodeComponent(clientId),
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.DeleteOauthConnectionsByClientIdResponse200.fromJson(
       response.data as Map<String, Object?>,
     );
   }

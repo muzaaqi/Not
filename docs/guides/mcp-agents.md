@@ -16,6 +16,23 @@ Create scoped API keys from the mobile app under **Settings -> Agent API keys** 
 
 Agent API keys can never manage `/agent-keys` or revert `/agent-activity`.
 
+## Connect from Claude Web and Gemini (OAuth 2.1)
+
+Web assistants such as Claude (`claude.ai` custom connectors) and Gemini Connected Apps connect through OAuth 2.1 + PKCE with Dynamic Client Registration:
+
+- **MCP Server URL:** `https://api.not.muzone.my.id/mcp`
+- **Client ID / Client secret:** leave empty (Dynamic Client Registration creates a public client automatically).
+- Sign in with Google, review the requested scopes (`not:read` and/or `not:write`), and select **Allow**.
+- **Scopes:**
+  - `not:read`: read-only access to projects, tasks, and notes.
+  - `not:write`: read and write access to projects, tasks, and notes.
+- OAuth connections always act as an `agent` and cannot access human-only endpoints (`/agent-keys`, `/agent-activity`, `/oauth/connections`, or account/device management).
+- View or revoke connected apps in the mobile app under **Settings -> Connected apps**.
+
+API keys (`Bearer not_<key>`) remain the recommended method for Antigravity and CLI clients.
+
+When deploying the API outside Cloudflare Workers (Docker or standalone Bun), configure your reverse proxy to strip any client-supplied `cf-connecting-ip` header so rate-limit keys cannot be spoofed.
+
 ## Read Tools (10)
 
 | Tool                  | Required Scopes                                                         | Limits                                                                                                                                                                                                        |

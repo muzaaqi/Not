@@ -22,7 +22,9 @@ import '../../projects/data/project_model.dart';
 import '../../projects/providers/projects_providers.dart';
 import '../data/api_key_model.dart';
 import '../data/app_update_model.dart';
+import '../data/oauth_connections_repository.dart';
 import '../providers/app_update_providers.dart';
+import '../providers/oauth_connections_provider.dart';
 import '../providers/settings_providers.dart';
 import 'app_update_sheet.dart';
 
@@ -332,6 +334,74 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  void _showMessage(BuildContext context, String message) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger != null && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(message),
+          ),
+        );
+    }
+  }
+
+  Future<void> _confirmRevokeConnection(
+    BuildContext context,
+    WidgetRef ref,
+    OAuthConnection connection,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NotRadius.xl4),
+          ),
+          title: const Text(AppStrings.revokeConnectionConfirmTitle),
+          content: Text(
+            '${connection.displayName} (${connection.redirectHost}). ${AppStrings.revokeConnectionConfirmBody}',
+          ),
+          actions: [
+            NotButton(
+              label: AppStrings.cancel,
+              variant: NotButtonVariant.outline,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+            ),
+            NotButton(
+              label: AppStrings.revokeConnection,
+              variant: NotButtonVariant.destructive,
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    try {
+      await ref
+          .read(oAuthConnectionsControllerProvider.notifier)
+          .revokeConnection(connection.clientId);
+      if (context.mounted) {
+        _showMessage(context, AppStrings.connectionRevoked);
+      }
+    } on ApiError catch (error) {
+      if (context.mounted) {
+        _showMessage(context, error.message);
+      }
+    } on Object {
+      if (context.mounted) {
+        _showMessage(context, AppStrings.errorUnknown);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = context.colorScheme;
@@ -341,6 +411,7 @@ class SettingsScreen extends ConsumerWidget {
     final projectSwipe = ref.watch(projectSwipeActionsProvider);
     final noteSwipe = ref.watch(noteSwipeActionsProvider);
     final apiKeysAsync = ref.watch(apiKeysProvider);
+    final connectionsAsync = ref.watch(oauthConnectionsProvider);
 
     final user = authState is AuthenticatedState ? authState.user : null;
     final isOfflineSession =
@@ -642,6 +713,64 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: NotSpacing.xl),
+          const _SectionHeader(
+            title: AppStrings.settingsConnectedAppsSection,
+            description: AppStrings.settingsConnectedAppsDescription,
+          ),
+          const SizedBox(height: NotSpacing.sm),
+          NotCard(
+            size: NotCardSize.sm,
+            color: scheme.surfaceContainer,
+            borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+            showShadow: false,
+            child: connectionsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: NotSpacing.lg),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (error, _) => _ApiKeysStateBlock(
+                icon: error is NetworkError
+                    ? LucideIcons.wifiOff
+                    : LucideIcons.circleAlert,
+                title: AppStrings.errorLoadConnectedApps,
+                description: error is ApiError
+                    ? error.message
+                    : AppStrings.errorUnknown,
+                actionLabel: AppStrings.retry,
+                onAction: () => ref.invalidate(oauthConnectionsProvider),
+              ),
+              data: (connections) {
+                if (connections.isEmpty) {
+                  return const _ApiKeysStateBlock(
+                    icon: LucideIcons.plug,
+                    title: AppStrings.emptyConnectedAppsTitle,
+                    description: AppStrings.emptyConnectedAppsBody,
+                  );
+                }
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var index = 0; index < connections.length; index += 1) ...[
+                      if (index > 0)
+                        Divider(
+                          height: NotSpacing.xl,
+                          color: scheme.outlineVariant.withValues(alpha: 0.6),
+                        ),
+                      _OAuthConnectionRow(
+                        connection: connections[index],
+                        onRevoke: () => _confirmRevokeConnection(
+                          context,
+                          ref,
+                          connections[index],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: NotSpacing.xl),
@@ -1350,6 +1479,64 @@ class _OneTimeApiKeyDialogState extends State<_OneTimeApiKeyDialog> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _OAuthConnectionRow extends StatelessWidget {
+  const _OAuthConnectionRow({
+    required this.connection,
+    required this.onRevoke,
+  });
+
+  final OAuthConnection connection;
+  final VoidCallback onRevoke;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                connection.displayName,
+                style: textTheme.titleSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: NotSpacing.xxs),
+              Text(
+                connection.redirectHost,
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: NotSpacing.xs),
+              NotBadge(
+                label: connection.canWrite
+                    ? AppStrings.oauthScopeReadWrite
+                    : AppStrings.oauthScopeReadOnly,
+                variant: connection.canWrite
+                    ? NotBadgeVariant.doing
+                    : NotBadgeVariant.neutral,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: NotSpacing.sm),
+        NotButton(
+          label: AppStrings.revokeConnection,
+          variant: NotButtonVariant.destructive,
+          onPressed: onRevoke,
+        ),
+      ],
     );
   }
 }

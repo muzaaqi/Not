@@ -7,8 +7,16 @@ import {
 	cardColor,
 	devicePlatform,
 	devicePushTokens,
+	jwks,
 	noteRevisions,
 	notes,
+	oauthAccessTokens,
+	oauthClientAssertions,
+	oauthClientResources,
+	oauthClients,
+	oauthConsents,
+	oauthRefreshTokens,
+	oauthResources,
 	projectMembers,
 	projects,
 	rateLimits,
@@ -149,6 +157,48 @@ describe('schema invariants', () => {
 			expect(columns.color.notNull).toBe(false)
 			expect(columns.color.enumValues).toEqual(['slate', 'lavender', 'sky', 'sage', 'amber', 'rose'])
 		}
+	})
+
+	it('defines Better Auth OAuth and JWKS tables with snake_case columns, indexes, and foreign keys', () => {
+		const oauthTables = [
+			jwks,
+			oauthClients,
+			oauthResources,
+			oauthClientResources,
+			oauthRefreshTokens,
+			oauthAccessTokens,
+			oauthConsents,
+			oauthClientAssertions,
+		]
+		for (const table of oauthTables) {
+			const columnNames = Object.values(getColumns(table)).map((column) => column.name)
+			for (const columnName of columnNames) {
+				expect(columnName).toMatch(SNAKE_CASE_PATTERN)
+			}
+			for (const indexConfig of getTableConfig(table).indexes) {
+				expect(indexConfig.config.name).toMatch(SNAKE_CASE_PATTERN)
+			}
+		}
+
+		const clientColumns = getColumns(oauthClients)
+		expect(clientColumns.clientId.isUnique).toBe(true)
+
+		const refreshConfig = getTableConfig(oauthRefreshTokens)
+		const refreshFkTables = refreshConfig.foreignKeys.map(
+			(foreignKey) => getTableConfig(foreignKey.reference().foreignTable).name,
+		)
+		expect(refreshFkTables).toContain('oauth_clients')
+		expect(refreshFkTables).toContain('sessions')
+		expect(refreshFkTables).toContain('users')
+
+		const accessConfig = getTableConfig(oauthAccessTokens)
+		const accessFkTables = accessConfig.foreignKeys.map(
+			(foreignKey) => getTableConfig(foreignKey.reference().foreignTable).name,
+		)
+		expect(accessFkTables).toContain('oauth_clients')
+		expect(accessFkTables).toContain('sessions')
+		expect(accessFkTables).toContain('users')
+		expect(accessFkTables).toContain('oauth_refresh_tokens')
 	})
 
 	it('defines device_push_tokens with snake_case columns, shared fields, and active token partial unique index', () => {
