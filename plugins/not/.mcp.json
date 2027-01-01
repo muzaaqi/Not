@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "not": {
+      "type": "http",
+      "url": "https://api.not.muzone.my.id/mcp"
+    }
+  }
+}
