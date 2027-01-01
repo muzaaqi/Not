@@ -118,6 +118,7 @@ export const SearchService = {
 					title: tasks.title,
 					descriptionPreview: sql<string>`left(${tasks.description}, ${NOTE_BODY_PREVIEW_LENGTH})`,
 					status: tasks.status,
+					version: tasks.version,
 					updatedAt: tasks.updatedAt,
 					rank: rankExpression,
 				})
@@ -138,6 +139,7 @@ export const SearchService = {
 					title: row.title,
 					description_preview: row.descriptionPreview,
 					status: row.status,
+					version: row.version,
 					updated_at: row.updatedAt.toISOString(),
 					rank: Number(row.rank),
 				})
@@ -165,6 +167,7 @@ export const SearchService = {
 					title: notes.title,
 					bodyPreview: sql<string>`left(${notes.bodyMarkdown}, ${NOTE_BODY_PREVIEW_LENGTH})`,
 					pinnedAt: notes.pinnedAt,
+					version: notes.version,
 					updatedAt: notes.updatedAt,
 					rank: rankExpression,
 				})
@@ -185,6 +188,7 @@ export const SearchService = {
 					title: row.title,
 					body_preview: row.bodyPreview,
 					pinned_at: row.pinnedAt ? row.pinnedAt.toISOString() : null,
+					version: row.version,
 					updated_at: row.updatedAt.toISOString(),
 					rank: Number(row.rank),
 				})

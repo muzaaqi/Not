@@ -97,6 +97,7 @@ void main() {
         'body_preview': 'Short preview',
         'color': null,
         'pinned_at': null,
+        'is_context': false,
         'created_by': 'agent',
         'created_by_label': 'claude',
         'created_at': '2026-12-20T10:00:00.000Z',
@@ -111,6 +112,33 @@ void main() {
       expect(serialized['body_preview'], 'Short preview');
       expect(serialized.containsKey('body_markdown'), isFalse);
       expect(serialized['project_id'], rawNoteSummary['project_id']);
+    },
+  );
+
+  test(
+    'oauth connection DTO accepts allowed_project_ids null and list values',
+    () {
+      final allProjects = GetOauthConnectionsResponse200DataItem.fromJson({
+        'client_id': 'client-1',
+        'client_name': 'Gemini',
+        'redirect_host': 'gemini.google.com',
+        'scopes': ['not:read'],
+        'allowed_project_ids': null,
+        'created_at': '2027-01-01T00:00:00.000Z',
+      });
+      expect(allProjects.allowedProjectIds?.value, isNull);
+
+      final scoped = GetOauthConnectionsResponse200DataItem.fromJson({
+        'client_id': 'client-2',
+        'client_name': 'Claude',
+        'redirect_host': 'claude.ai',
+        'scopes': ['not:read', 'not:write'],
+        'allowed_project_ids': ['00000000-0000-0000-0000-000000000001'],
+        'created_at': '2027-01-01T00:00:00.000Z',
+      });
+      expect(scoped.allowedProjectIds?.value, [
+        '00000000-0000-0000-0000-000000000001',
+      ]);
     },
   );
 

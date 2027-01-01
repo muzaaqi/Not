@@ -324,6 +324,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       title: note.title,
       bodyPreview: preview,
       pinnedAt: note.pinnedAt,
+      isContext: note.isContext,
       createdBy: note.createdBy,
       createdByLabel: note.createdByLabel,
       version: note.version,

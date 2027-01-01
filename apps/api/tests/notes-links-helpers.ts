@@ -21,6 +21,7 @@ export type FakeNoteRow = {
 	bodyMarkdown: string
 	color: CardColor | null
 	pinnedAt: Date | null
+	isContext: boolean
 	createdBy: 'human' | 'agent'
 	createdByUserId: string
 	createdByApiKeyId: string | null
@@ -38,6 +39,7 @@ export const baseNoteRow: FakeNoteRow = {
 	bodyMarkdown: '# Schema\n\n```mermaid\nerDiagram\n  TASK ||--o{ LINK : has\n```\n',
 	color: null,
 	pinnedAt: null,
+	isContext: false,
 	createdBy: 'human',
 	createdByUserId: 'user-1',
 	createdByApiKeyId: null,
@@ -302,6 +304,7 @@ export function createNotesLinksFakeProvider(options: {
 					bodyPreview: note.bodyMarkdown.slice(0, 240),
 					color: note.color,
 					pinnedAt: note.pinnedAt,
+					isContext: note.isContext,
 					createdBy: note.createdBy,
 					createdByLabel: note.createdByLabel,
 					createdAt: note.createdAt,
@@ -393,6 +396,7 @@ export function createNotesLinksFakeProvider(options: {
 								bodyMarkdown: (item.bodyMarkdown as string | undefined) ?? '',
 								color: (item.color as CardColor | null | undefined) ?? null,
 								pinnedAt: (item.pinnedAt as Date | null | undefined) ?? null,
+								isContext: (item.isContext as boolean | undefined) ?? false,
 								createdBy: (item.createdBy as 'human' | 'agent' | undefined) ?? 'human',
 								createdByUserId: String(item.createdByUserId ?? 'user-1'),
 								createdByApiKeyId: (item.createdByApiKeyId as string | null | undefined) ?? null,
@@ -538,6 +542,7 @@ export function createNotesLinksFakeProvider(options: {
 			const notesSnapshot = storeNotes.map((note) => ({
 				...note,
 				pinnedAt: cloneDate(note.pinnedAt),
+				isContext: note.isContext,
 				createdAt: new Date(note.createdAt.getTime()),
 				updatedAt: new Date(note.updatedAt.getTime()),
 				deletedAt: cloneDate(note.deletedAt),

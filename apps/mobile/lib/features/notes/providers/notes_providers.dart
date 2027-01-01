@@ -81,6 +81,7 @@ class NotesController extends _$NotesController {
     String bodyMarkdown = '',
     NotCardColor? color,
     bool pinned = false,
+    bool isContext = false,
   }) {
     return ref
         .read(notesRepositoryProvider)
@@ -90,6 +91,7 @@ class NotesController extends _$NotesController {
           bodyMarkdown: bodyMarkdown,
           color: color,
           pinned: pinned,
+          isContext: isContext,
         );
   }
 
@@ -116,6 +118,7 @@ class NotesController extends _$NotesController {
     NotCardColor? color,
     bool clearColor = false,
     bool? pinned,
+    bool? isContext,
   }) {
     return ref
         .read(notesRepositoryProvider)
@@ -126,6 +129,7 @@ class NotesController extends _$NotesController {
           color: color,
           clearColor: clearColor,
           pinned: pinned,
+          isContext: isContext,
         );
   }
 

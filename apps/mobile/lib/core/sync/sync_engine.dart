@@ -344,6 +344,7 @@ class SyncEngine {
             bodyMarkdown: cachedBody,
             color: item.color?.toJson(),
             pinnedAt: item.pinnedAt,
+            isContext: item.isContext,
             createdBy: item.createdBy.toJson(),
             createdByLabel: item.createdByLabel,
             version: item.version,
@@ -748,6 +749,7 @@ class SyncEngine {
           bodyMarkdown: note.bodyMarkdown,
           color: note.color?.toJson(),
           pinnedAt: note.pinnedAt,
+          isContext: note.isContext,
           createdBy: note.createdBy.toJson(),
           createdByLabel: note.createdByLabel,
           version: note.version,
@@ -778,6 +780,7 @@ class SyncEngine {
               PostProjectsByProjectIdNotesRequestColor.fromJson,
             ),
             pinned: payload['pinned'] as bool?,
+            isContext: payload['is_context'] as bool?,
           ),
         );
         await database.remapEntityId(
@@ -822,6 +825,9 @@ class SyncEngine {
           pinnedAt: currentLocal != null
               ? currentLocal.pinnedAt
               : remote.pinnedAt,
+          isContext: currentLocal != null
+              ? currentLocal.isContext
+              : remote.isContext,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
           version: remote.version,
@@ -843,6 +849,7 @@ class SyncEngine {
               PatchNotesByNoteIdRequestColor.fromJson,
             ),
             pinned: payload['pinned'] as bool?,
+            isContext: payload['is_context'] as bool?,
           ),
         );
         await database.updateQueuedExpectedVersion(
@@ -874,6 +881,9 @@ class SyncEngine {
           pinnedAt: currentLocal != null
               ? currentLocal.pinnedAt
               : remote.pinnedAt,
+          isContext: currentLocal != null
+              ? currentLocal.isContext
+              : remote.isContext,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
           version: remote.version,
@@ -913,6 +923,7 @@ class SyncEngine {
           bodyMarkdown: remote.bodyMarkdown,
           color: remote.color?.toJson(),
           pinnedAt: remote.pinnedAt,
+          isContext: remote.isContext,
           createdBy: remote.createdBy.toJson(),
           createdByLabel: remote.createdByLabel,
           version: remote.version,

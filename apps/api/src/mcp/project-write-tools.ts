@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Db } from '../db/client'
 import { type ActorContext, assertActorProjectScope, PERMISSIONS } from '../middleware/auth'
 import { NullableCardColorInputSchema } from '../utils/card-color'
-import { ConflictError, ForbiddenError, MAX_EXPECTED_VERSION } from '../utils/errors'
+import { ConflictError, ForbiddenError, MAX_EXPECTED_VERSION, versionConflictError } from '../utils/errors'
 import {
 	assertUnarchivedProject,
 	executeIdempotentWrite,
@@ -155,7 +155,7 @@ export function registerProjectWriteTools(
 							throw new ConflictError('Cannot archive the General project')
 						}
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						return {
 							action: 'update_project',
@@ -237,13 +237,21 @@ export function registerProjectWriteTools(
 							throw new ConflictError('Cannot delete the General project')
 						}
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
+						const impact = await services.countProjectDeleteImpact(
+							db,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						return {
 							action: 'delete_project',
 							project_id: existing.id,
 							name: existing.name,
 							current_version: existing.version,
+							affected_task_count: impact.affectedTaskCount,
+							affected_note_count: impact.affectedNoteCount,
 						}
 					},
 					execute: async (transaction) => {
@@ -254,6 +262,12 @@ export function registerProjectWriteTools(
 							pinned_at: existing.pinned_at,
 							archived_at: existing.archived_at,
 						}
+						const impact = await services.countProjectDeleteImpact(
+							transaction,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						const deleted = await services.removeProject(
 							transaction,
 							actor.userId,
@@ -274,7 +288,11 @@ export function registerProjectWriteTools(
 								version: deleted.version,
 							},
 						})
-						return { deleted }
+						return {
+							deleted,
+							affected_task_count: impact.affectedTaskCount,
+							affected_note_count: impact.affectedNoteCount,
+						}
 					},
 				})
 			}),

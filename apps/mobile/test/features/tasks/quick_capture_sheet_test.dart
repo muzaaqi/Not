@@ -36,6 +36,7 @@ class _FakeNotesController extends NotesController {
     String bodyMarkdown = '',
     NotCardColor? color,
     bool pinned = false,
+    bool isContext = false,
   }) async {
     _log.lastNoteProjectId = projectId;
     _log.lastNoteTitle = title;

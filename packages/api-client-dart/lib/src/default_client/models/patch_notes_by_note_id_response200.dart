@@ -11,6 +11,7 @@ class PatchNotesByNoteIdResponse200 {
     required this.bodyMarkdown,
     required this.color,
     required this.pinnedAt,
+    required this.isContext,
     required this.createdBy,
     required this.createdByLabel,
     required this.createdAt,
@@ -42,6 +43,7 @@ class PatchNotesByNoteIdResponse200 {
       pinnedAt: json["pinned_at"] == null
           ? null
           : DateTime.parse(json["pinned_at"] as String).toUtc(),
+      isContext: json["is_context"] as bool,
       createdBy: PatchNotesByNoteIdResponse200CreatedBy.fromJson(
         json["created_by"],
       ),
@@ -64,6 +66,8 @@ class PatchNotesByNoteIdResponse200 {
 
   final DateTime? pinnedAt;
 
+  final bool isContext;
+
   final PatchNotesByNoteIdResponse200CreatedBy createdBy;
 
   final String? createdByLabel;
@@ -81,6 +85,7 @@ class PatchNotesByNoteIdResponse200 {
     "body_markdown",
     "color",
     "pinned_at",
+    "is_context",
     "created_by",
     "created_by_label",
     "created_at",
@@ -95,6 +100,7 @@ class PatchNotesByNoteIdResponse200 {
     "body_markdown": this.bodyMarkdown,
     "color": this.color?.toJson(),
     "pinned_at": this.pinnedAt?.toUtc().toIso8601String(),
+    "is_context": this.isContext,
     "created_by": this.createdBy.toJson(),
     "created_by_label": this.createdByLabel,
     "created_at": this.createdAt.toUtc().toIso8601String(),

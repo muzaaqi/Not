@@ -123,6 +123,9 @@ abstract final class AppStrings {
   static const String clearFilters = 'Clear filters';
   static const String boardComingSoon = 'Board view coming next.';
   static const String pinnedLabel = 'Pinned';
+  static const String contextLabel = 'Context';
+  static const String setAsProjectContext = 'Set as project context';
+  static const String removeProjectContext = 'Remove as project context';
   static const String archivedLabel = 'Archived';
   static const String viewArchived = 'View archived';
   static const String onlyArchivedProjectsBody =
@@ -523,6 +526,9 @@ abstract final class AppStrings {
     clearFilters,
     boardComingSoon,
     pinnedLabel,
+    contextLabel,
+    setAsProjectContext,
+    removeProjectContext,
     archivedLabel,
     viewArchived,
     onlyArchivedProjectsBody,

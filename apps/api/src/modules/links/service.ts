@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { notes, projectMembers, projects, taskNoteLinks, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
-import { ConflictError, HttpError } from '../../utils/errors'
+import { ConflictError, HttpError, versionConflictError } from '../../utils/errors'
 import { findPgError, PG_RAISE_EXCEPTION, PG_UNIQUE_VIOLATION } from '../../utils/pg-errors'
 import type { CreateNoteBody, PaginatedNoteSummaries } from '../notes/model'
 import { NotesService } from '../notes/service'
@@ -317,7 +317,7 @@ export const LinksService = {
 					deletedAt: taskNoteLinks.deletedAt,
 					version: taskNoteLinks.version,
 				})
-			if (!deleted?.deletedAt) throw new ConflictError('Version conflict')
+			if (!deleted?.deletedAt) throw versionConflictError(existing.version)
 			return {
 				id: deleted.id,
 				deleted_at: deleted.deletedAt.toISOString(),

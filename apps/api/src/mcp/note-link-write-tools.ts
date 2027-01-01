@@ -4,7 +4,7 @@ import type { Db } from '../db/client'
 import { type ActorContext, assertActorProjectScope, PERMISSIONS } from '../middleware/auth'
 import { MAX_NOTE_BODY_CHARS } from '../modules/notes/model'
 import { NullableCardColorInputSchema } from '../utils/card-color'
-import { ConflictError, MAX_EXPECTED_VERSION } from '../utils/errors'
+import { ConflictError, MAX_EXPECTED_VERSION, versionConflictError } from '../utils/errors'
 import {
 	assertUnarchivedProject,
 	executeIdempotentWrite,
@@ -22,6 +22,7 @@ const UpdateNoteInputSchema = z.object({
 	body_markdown: z.string().max(MAX_NOTE_BODY_CHARS).optional(),
 	color: NullableCardColorInputSchema,
 	pinned: z.boolean().optional(),
+	is_context: z.boolean().optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
 })
@@ -75,7 +76,8 @@ export function registerNoteAndLinkWriteTools(
 					args.title === undefined &&
 					args.body_markdown === undefined &&
 					args.color === undefined &&
-					args.pinned === undefined
+					args.pinned === undefined &&
+					args.is_context === undefined
 				) {
 					throw new ConflictError('At least one field must be provided for update')
 				}
@@ -93,6 +95,7 @@ export function registerNoteAndLinkWriteTools(
 						body_markdown: args.body_markdown,
 						color: args.color,
 						pinned: args.pinned,
+						is_context: args.is_context,
 					},
 					dryRun: args.dry_run,
 					services,
@@ -100,7 +103,7 @@ export function registerNoteAndLinkWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						return {
 							action: 'update_note',
@@ -111,15 +114,24 @@ export function registerNoteAndLinkWriteTools(
 								...(args.body_markdown !== undefined ? { body_length: args.body_markdown.length } : {}),
 								...(args.color !== undefined ? { color: args.color } : {}),
 								...(args.pinned !== undefined ? { pinned: args.pinned } : {}),
+								...(args.is_context !== undefined ? { is_context: args.is_context } : {}),
 							},
 						}
 					},
 					execute: async (transaction) => {
+						const previousContextNote =
+							args.is_context === true
+								? await services.getProjectContextNote(transaction, actor.userId, existing.project_id)
+								: null
 						const beforeSnapshot = {
 							title: existing.title,
 							body_markdown: existing.body_markdown,
 							color: existing.color,
 							pinned_at: existing.pinned_at,
+							is_context: existing.is_context,
+							...(previousContextNote && previousContextNote.id !== existing.id
+								? { previous_context_note_id: previousContextNote.id }
+								: {}),
 						}
 						const updated = await services.updateNote(
 							transaction,
@@ -131,6 +143,7 @@ export function registerNoteAndLinkWriteTools(
 								body_markdown: args.body_markdown,
 								color: args.color,
 								pinned: args.pinned,
+								is_context: args.is_context,
 							},
 							actor,
 						)
@@ -147,6 +160,7 @@ export function registerNoteAndLinkWriteTools(
 								title: updated.title,
 								color: updated.color,
 								pinned_at: updated.pinned_at,
+								is_context: updated.is_context,
 								version: updated.version,
 							},
 						})
@@ -189,7 +203,7 @@ export function registerNoteAndLinkWriteTools(
 						const targetProject = await services.getProject(db, actor.userId, args.target_project_id)
 						assertUnarchivedProject(targetProject)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						return {
 							action: 'move_note',
@@ -259,7 +273,7 @@ export function registerNoteAndLinkWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						const revision = await services.getNoteRevision(db, actor.userId, args.note_id, args.revision_id)
 						return {
@@ -330,13 +344,20 @@ export function registerNoteAndLinkWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
+						const impact = await services.countNoteDeleteImpact(
+							db,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						return {
 							action: 'delete_note',
 							note_id: existing.id,
 							title: existing.title,
 							current_version: existing.version,
+							affected_link_count: impact.affectedLinkCount,
 						}
 					},
 					execute: async (transaction) => {
@@ -344,7 +365,14 @@ export function registerNoteAndLinkWriteTools(
 							title: existing.title,
 							color: existing.color,
 							pinned_at: existing.pinned_at,
+							is_context: existing.is_context,
 						}
+						const impact = await services.countNoteDeleteImpact(
+							transaction,
+							actor.userId,
+							existing.id,
+							actor.allowedProjectIds,
+						)
 						const deleted = await services.removeNote(
 							transaction,
 							actor.userId,
@@ -366,7 +394,7 @@ export function registerNoteAndLinkWriteTools(
 								version: deleted.version,
 							},
 						})
-						return { deleted }
+						return { deleted, affected_link_count: impact.affectedLinkCount }
 					},
 				})
 			}),
@@ -398,7 +426,7 @@ export function registerNoteAndLinkWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						return {
 							action: 'unlink_task_note',

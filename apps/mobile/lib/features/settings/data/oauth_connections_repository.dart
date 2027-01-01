@@ -9,6 +9,7 @@ class OAuthConnection {
     required this.clientName,
     required this.redirectHost,
     required this.scopes,
+    this.allowedProjectIds,
     required this.createdAt,
   });
 
@@ -16,6 +17,7 @@ class OAuthConnection {
   final String? clientName;
   final String redirectHost;
   final List<String> scopes;
+  final List<String>? allowedProjectIds;
   final DateTime? createdAt;
 
   String get displayName {
@@ -45,6 +47,7 @@ class OAuthConnectionsRepository {
               clientName: item.clientName,
               redirectHost: item.redirectHost,
               scopes: item.scopes,
+              allowedProjectIds: item.allowedProjectIds?.value,
               createdAt: item.createdAt != null
                   ? DateTime.tryParse(item.createdAt!)
                   : null,

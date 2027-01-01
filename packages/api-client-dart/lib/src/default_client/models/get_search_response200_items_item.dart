@@ -15,6 +15,7 @@ class GetSearchResponse200ItemsItemObject
     required this.title,
     required this.descriptionPreview,
     required this.status,
+    required this.version,
     required this.updatedAt,
     required this.rank,
   });
@@ -41,6 +42,7 @@ class GetSearchResponse200ItemsItemObject
       status: GetSearchResponse200ItemsItemObjectStatus.fromJson(
         json["status"],
       ),
+      version: _readJsonInteger(json["version"]),
       updatedAt: DateTime.parse(json["updated_at"] as String).toUtc(),
       rank: json["rank"] as num,
     );
@@ -62,6 +64,8 @@ class GetSearchResponse200ItemsItemObject
 
   final GetSearchResponse200ItemsItemObjectStatus status;
 
+  final int version;
+
   final DateTime updatedAt;
 
   final num rank;
@@ -75,6 +79,7 @@ class GetSearchResponse200ItemsItemObject
     "title",
     "description_preview",
     "status",
+    "version",
     "updated_at",
     "rank",
   };
@@ -88,6 +93,7 @@ class GetSearchResponse200ItemsItemObject
     "title": this.title,
     "description_preview": this.descriptionPreview,
     "status": this.status.toJson(),
+    "version": this.version,
     "updated_at": this.updatedAt.toUtc().toIso8601String(),
     "rank": this.rank,
   };
@@ -104,6 +110,7 @@ class GetSearchResponse200ItemsItemObject2
     required this.title,
     required this.bodyPreview,
     required this.pinnedAt,
+    required this.version,
     required this.updatedAt,
     required this.rank,
   });
@@ -133,6 +140,7 @@ class GetSearchResponse200ItemsItemObject2
       pinnedAt: json["pinned_at"] == null
           ? null
           : DateTime.parse(json["pinned_at"] as String).toUtc(),
+      version: _readJsonInteger(json["version"]),
       updatedAt: DateTime.parse(json["updated_at"] as String).toUtc(),
       rank: json["rank"] as num,
     );
@@ -154,6 +162,8 @@ class GetSearchResponse200ItemsItemObject2
 
   final DateTime? pinnedAt;
 
+  final int version;
+
   final DateTime updatedAt;
 
   final num rank;
@@ -167,6 +177,7 @@ class GetSearchResponse200ItemsItemObject2
     "title",
     "body_preview",
     "pinned_at",
+    "version",
     "updated_at",
     "rank",
   };
@@ -180,6 +191,7 @@ class GetSearchResponse200ItemsItemObject2
     "title": this.title,
     "body_preview": this.bodyPreview,
     "pinned_at": this.pinnedAt?.toUtc().toIso8601String(),
+    "version": this.version,
     "updated_at": this.updatedAt.toUtc().toIso8601String(),
     "rank": this.rank,
   };
@@ -189,7 +201,7 @@ sealed class GetSearchResponse200ItemsItem {
   factory GetSearchResponse200ItemsItem.fromJson(Object? json) {
     final matches = <String>[
       if (_matches1(json)) "Object",
-      if (_matches12(json)) "Object2",
+      if (_matches13(json)) "Object2",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -220,6 +232,7 @@ bool _matches1(Object? value) =>
     (value is! Map<String, Object?> ||
         value.containsKey("description_preview")) &&
     (value is! Map<String, Object?> || value.containsKey("status")) &&
+    (value is! Map<String, Object?> || value.containsKey("version")) &&
     (value is! Map<String, Object?> || value.containsKey("updated_at")) &&
     (value is! Map<String, Object?> || value.containsKey("rank")) &&
     (value is! Map<String, Object?> ||
@@ -247,11 +260,14 @@ bool _matches1(Object? value) =>
         !value.containsKey("status") ||
         _matches9(value["status"])) &&
     (value is! Map<String, Object?> ||
+        !value.containsKey("version") ||
+        _matches10(value["version"])) &&
+    (value is! Map<String, Object?> ||
         !value.containsKey("updated_at") ||
-        _matches10(value["updated_at"])) &&
+        _matches11(value["updated_at"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("rank") ||
-        _matches11(value["rank"])) &&
+        _matches12(value["rank"])) &&
     (value is! Map<String, Object?> ||
         value.keys.every(
           const <String>{
@@ -263,6 +279,7 @@ bool _matches1(Object? value) =>
             "title",
             "description_preview",
             "status",
+            "version",
             "updated_at",
             "rank",
           }.contains,
@@ -278,9 +295,12 @@ bool _matches8(Object? value) => ((value is String));
 bool _matches9(Object? value) =>
     (const <Object?>["todo", "doing", "done"].contains(value)) &&
     ((value is String));
-bool _matches10(Object? value) => ((value is String));
-bool _matches11(Object? value) => (((value is num && value.isFinite)));
-bool _matches12(Object? value) =>
+bool _matches10(Object? value) =>
+    ((value is num &&
+    (value is int || (value.isFinite && value == value.truncateToDouble()))));
+bool _matches11(Object? value) => ((value is String));
+bool _matches12(Object? value) => (((value is num && value.isFinite)));
+bool _matches13(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("entity_type")) &&
     (value is! Map<String, Object?> || value.containsKey("id")) &&
     (value is! Map<String, Object?> || value.containsKey("project_id")) &&
@@ -289,38 +309,42 @@ bool _matches12(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("title")) &&
     (value is! Map<String, Object?> || value.containsKey("body_preview")) &&
     (value is! Map<String, Object?> || value.containsKey("pinned_at")) &&
+    (value is! Map<String, Object?> || value.containsKey("version")) &&
     (value is! Map<String, Object?> || value.containsKey("updated_at")) &&
     (value is! Map<String, Object?> || value.containsKey("rank")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("entity_type") ||
-        _matches13(value["entity_type"])) &&
+        _matches14(value["entity_type"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("id") ||
-        _matches14(value["id"])) &&
+        _matches15(value["id"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("project_id") ||
-        _matches15(value["project_id"])) &&
+        _matches16(value["project_id"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("project_name") ||
-        _matches16(value["project_name"])) &&
+        _matches17(value["project_name"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("project_icon") ||
-        _matches17(value["project_icon"])) &&
+        _matches18(value["project_icon"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("title") ||
-        _matches18(value["title"])) &&
+        _matches19(value["title"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("body_preview") ||
-        _matches19(value["body_preview"])) &&
+        _matches20(value["body_preview"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("pinned_at") ||
-        _matches20(value["pinned_at"])) &&
+        _matches21(value["pinned_at"])) &&
+    (value is! Map<String, Object?> ||
+        !value.containsKey("version") ||
+        _matches22(value["version"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("updated_at") ||
-        _matches21(value["updated_at"])) &&
+        _matches23(value["updated_at"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("rank") ||
-        _matches22(value["rank"])) &&
+        _matches24(value["rank"])) &&
     (value is! Map<String, Object?> ||
         value.keys.every(
           const <String>{
@@ -332,18 +356,31 @@ bool _matches12(Object? value) =>
             "title",
             "body_preview",
             "pinned_at",
+            "version",
             "updated_at",
             "rank",
           }.contains,
         )) &&
     ((value is Map<String, Object?>));
-bool _matches13(Object? value) => (value == "note") && ((value is String));
-bool _matches14(Object? value) => ((value is String));
+bool _matches14(Object? value) => (value == "note") && ((value is String));
 bool _matches15(Object? value) => ((value is String));
 bool _matches16(Object? value) => ((value is String));
-bool _matches17(Object? value) => ((value is String) || (value == null));
-bool _matches18(Object? value) => ((value is String));
+bool _matches17(Object? value) => ((value is String));
+bool _matches18(Object? value) => ((value is String) || (value == null));
 bool _matches19(Object? value) => ((value is String));
-bool _matches20(Object? value) => ((value is String) || (value == null));
-bool _matches21(Object? value) => ((value is String));
-bool _matches22(Object? value) => (((value is num && value.isFinite)));
+bool _matches20(Object? value) => ((value is String));
+bool _matches21(Object? value) => ((value is String) || (value == null));
+bool _matches22(Object? value) =>
+    ((value is num &&
+    (value is int || (value.isFinite && value == value.truncateToDouble()))));
+bool _matches23(Object? value) => ((value is String));
+bool _matches24(Object? value) => (((value is num && value.isFinite)));
+int _readJsonInteger(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is double && value.isFinite && value == value.toInt()) {
+    return value.toInt();
+  }
+  throw FormatException('Expected a JSON integer.', value);
+}

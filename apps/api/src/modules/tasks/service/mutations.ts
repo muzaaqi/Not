@@ -1,9 +1,9 @@
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../../../db/client'
-import { tasks } from '../../../db/schema'
+import { taskNoteLinks, tasks } from '../../../db/schema'
 import type { ActorContext } from '../../../middleware/auth'
 import { CardColorSchema } from '../../../utils/card-color'
-import { ConflictError, MAX_PG_INT, UnprocessableError } from '../../../utils/errors'
+import { ConflictError, MAX_PG_INT, UnprocessableError, versionConflictError } from '../../../utils/errors'
 import { LinksService } from '../../links/service'
 import { assertProjectMember } from '../../projects/access'
 import type {
@@ -12,6 +12,7 @@ import type {
 	MoveTaskBody,
 	ReorderTasksBody,
 	Task,
+	TaskStatus,
 	UpdateTaskBody,
 } from '../model'
 import {
@@ -129,7 +130,7 @@ export const taskMutations = {
 				)
 				.returning(taskSelect)
 
-			if (!updated) throw new ConflictError('Version conflict')
+			if (!updated) throw versionConflictError(existing.version)
 			return toTask(updated)
 		})
 	},
@@ -174,7 +175,7 @@ export const taskMutations = {
 					version: tasks.version,
 				})
 
-			if (!deleted?.deletedAt) throw new ConflictError('Version conflict')
+			if (!deleted?.deletedAt) throw versionConflictError(existing.version)
 
 			const allSubtasks = await transaction
 				.select({ id: tasks.id })
@@ -219,7 +220,7 @@ export const taskMutations = {
 			throw new ConflictError('Task is already in the target project')
 		}
 		if (current.version !== body.expected_version) {
-			throw new ConflictError('Version conflict')
+			throw versionConflictError(current.version)
 		}
 
 		const nextStatus = body.status ?? current.status
@@ -241,7 +242,7 @@ export const taskMutations = {
 				throw new ConflictError('Subtasks cannot be moved independently')
 			}
 			if (lockedParent.version !== body.expected_version) {
-				throw new ConflictError('Version conflict')
+				throw versionConflictError(lockedParent.version)
 			}
 
 			const subtasks = await transaction
@@ -277,7 +278,7 @@ export const taskMutations = {
 				)
 				.returning(taskSelect)
 
-			if (!moved) throw new ConflictError('Version conflict')
+			if (!moved) throw versionConflictError(lockedParent.version)
 
 			await transaction
 				.update(tasks)
@@ -291,7 +292,36 @@ export const taskMutations = {
 		})
 	},
 
-	duplicate: async (db: Db, userId: string, taskId: string, actor: ActorContext): Promise<Task> => {
+	countDeleteImpact: async (
+		db: Db,
+		userId: string,
+		taskId: string,
+		allowedProjectIds?: string[] | null,
+	): Promise<{ affectedSubtaskCount: number; affectedLinkCount: number }> => {
+		const existing = await requireMemberTask(db, userId, taskId)
+		await assertProjectMember(db, userId, existing.projectId, { allowedProjectIds })
+		const activeSubtasks = await db
+			.select({ id: tasks.id })
+			.from(tasks)
+			.where(and(eq(tasks.parentId, taskId), isNull(tasks.deletedAt)))
+		const affectedTaskIds = [taskId, ...activeSubtasks.map((subtask) => subtask.id)]
+		const [linkCountRow] = await db
+			.select({ total: count() })
+			.from(taskNoteLinks)
+			.where(and(inArray(taskNoteLinks.taskId, affectedTaskIds), isNull(taskNoteLinks.deletedAt)))
+		return {
+			affectedSubtaskCount: activeSubtasks.length,
+			affectedLinkCount: Number(linkCountRow?.total ?? 0),
+		}
+	},
+
+	duplicateWithCount: async (
+		db: Db,
+		userId: string,
+		taskId: string,
+		actor: ActorContext,
+		options: { status?: TaskStatus } = {},
+	): Promise<{ task: Task; copiedSubtaskCount: number }> => {
 		const initial = await requireMemberTask(db, userId, taskId)
 		return db.transaction(async (transaction) => {
 			await assertProjectMember(transaction, userId, initial.projectId, {
@@ -304,10 +334,11 @@ export const taskMutations = {
 				throw new ConflictError('Task was moved concurrently')
 			}
 
+			const nextStatus = options.status ?? current.status
 			const nextPosition = await computeNextPosition(
 				transaction,
 				current.projectId,
-				current.status,
+				nextStatus,
 				current.parentId,
 			)
 			const [duplicated] = await transaction
@@ -316,7 +347,7 @@ export const taskMutations = {
 					projectId: current.projectId,
 					parentId: current.parentId,
 					title: current.title,
-					status: current.status,
+					status: nextStatus,
 					description: current.description,
 					color: current.color,
 					position: nextPosition,
@@ -329,6 +360,7 @@ export const taskMutations = {
 
 			if (!duplicated) throw new Error('Failed to duplicate task')
 
+			let copiedSubtaskCount = 0
 			if (current.parentId === null) {
 				const subtasks = await transaction
 					.select(taskSelect)
@@ -345,7 +377,7 @@ export const taskMutations = {
 							projectId: current.projectId,
 							parentId: duplicated.id,
 							title: subtask.title,
-							status: subtask.status,
+							status: options.status ?? subtask.status,
 							description: subtask.description,
 							color: subtask.color,
 							position: (index + 1) * POSITION_STEP,
@@ -355,11 +387,23 @@ export const taskMutations = {
 							createdByLabel: actor.label,
 						})),
 					)
+					copiedSubtaskCount = subtasks.length
 				}
 			}
 
-			return toTask(duplicated)
+			return { task: toTask(duplicated), copiedSubtaskCount }
 		})
+	},
+
+	duplicate: async (
+		db: Db,
+		userId: string,
+		taskId: string,
+		actor: ActorContext,
+		options: { status?: TaskStatus } = {},
+	): Promise<Task> => {
+		const result = await taskMutations.duplicateWithCount(db, userId, taskId, actor, options)
+		return result.task
 	},
 
 	reorder: async (
@@ -421,7 +465,7 @@ export const taskMutations = {
 					)
 					.returning(taskSelect)
 
-				if (!updated) throw new ConflictError('Version conflict')
+				if (!updated) throw versionConflictError()
 				reordered.push(toTask(updated))
 			}
 			return reordered

@@ -11,6 +11,7 @@ class PostTasksByTaskIdNotesResponse201Note {
     required this.bodyMarkdown,
     required this.color,
     required this.pinnedAt,
+    required this.isContext,
     required this.createdBy,
     required this.createdByLabel,
     required this.createdAt,
@@ -44,6 +45,7 @@ class PostTasksByTaskIdNotesResponse201Note {
       pinnedAt: json["pinned_at"] == null
           ? null
           : DateTime.parse(json["pinned_at"] as String).toUtc(),
+      isContext: json["is_context"] as bool,
       createdBy: PostTasksByTaskIdNotesResponse201NoteCreatedBy.fromJson(
         json["created_by"],
       ),
@@ -66,6 +68,8 @@ class PostTasksByTaskIdNotesResponse201Note {
 
   final DateTime? pinnedAt;
 
+  final bool isContext;
+
   final PostTasksByTaskIdNotesResponse201NoteCreatedBy createdBy;
 
   final String? createdByLabel;
@@ -83,6 +87,7 @@ class PostTasksByTaskIdNotesResponse201Note {
     "body_markdown",
     "color",
     "pinned_at",
+    "is_context",
     "created_by",
     "created_by_label",
     "created_at",
@@ -97,6 +102,7 @@ class PostTasksByTaskIdNotesResponse201Note {
     "body_markdown": this.bodyMarkdown,
     "color": this.color?.toJson(),
     "pinned_at": this.pinnedAt?.toUtc().toIso8601String(),
+    "is_context": this.isContext,
     "created_by": this.createdBy.toJson(),
     "created_by_label": this.createdByLabel,
     "created_at": this.createdAt.toUtc().toIso8601String(),

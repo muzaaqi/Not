@@ -2,8 +2,10 @@ import { describe, expect, it } from 'bun:test'
 import { McpServer } from '@modelcontextprotocol/server'
 import type { Db } from '../../src/db/client'
 import {
+	CreateTaskInputSchema,
 	computeRequestHash,
 	executeIdempotentWrite,
+	MAX_BATCH_CREATE_SUBTASKS,
 	type McpWriteServices,
 	registerWriteTools,
 } from '../../src/mcp/write-tools'
@@ -101,6 +103,7 @@ function makeNoteFixture(projectId = projectA, body = '# Hello', version = 1) {
 		body_markdown: body,
 		color: null,
 		pinned_at: null,
+		is_context: false,
 		created_by: 'agent' as const,
 		created_by_label: 'claude-rw',
 		created_at: baseRow.createdAt.toISOString(),
@@ -231,6 +234,22 @@ function makeFakeServices(overrides: Partial<McpWriteServices> = {}): {
 				color: 'amber',
 			}
 		},
+		duplicateTaskWithCount: async (dbHandle, _userId, _id, _actor, options) => {
+			observedDbHandles.push(dbHandle)
+			return {
+				task: {
+					...makeTaskFixture(projectA, 1),
+					id: parentTaskId,
+					status: options?.status ?? 'todo',
+					color: 'amber',
+				},
+				copiedSubtaskCount: 2,
+			}
+		},
+		countTaskDeleteImpact: async () => ({ affectedSubtaskCount: 1, affectedLinkCount: 2 }),
+		countNoteDeleteImpact: async () => ({ affectedLinkCount: 3 }),
+		countProjectDeleteImpact: async () => ({ affectedTaskCount: 4, affectedNoteCount: 2 }),
+		getProjectContextNote: async () => null,
 		reorderTasks: async (dbHandle, _userId, projectId, body) => {
 			observedDbHandles.push(dbHandle)
 			return body.items.map((item, index) => ({
@@ -1208,5 +1227,533 @@ describe('registerWriteTools', () => {
 		} finally {
 			console.error = originalConsoleError
 		}
+	})
+})
+
+describe('Plan 1 MCP improvement regressions', () => {
+	it('returns compact task output by default and full task when verbose is true', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const longDescription = 'a'.repeat(300)
+		const compactResult = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Compact task',
+			description: longDescription,
+		})
+		expect(compactResult.isError).toBeUndefined()
+		const compactPayload = JSON.parse(readToolText(compactResult)) as { task: Record<string, unknown> }
+		expect(compactPayload.task.description).toBeUndefined()
+		expect(compactPayload.task.description_length).toBe(300)
+		expect((compactPayload.task.description_preview as string).length).toBe(240)
+
+		const verboseResult = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Verbose task',
+			description: longDescription,
+			verbose: true,
+		})
+		expect(verboseResult.isError).toBeUndefined()
+		const verbosePayload = JSON.parse(readToolText(verboseResult)) as { task: Record<string, unknown> }
+		expect(verbosePayload.task.description).toBe(longDescription)
+	})
+
+	it('rejects duplicate_task idempotency reuse with a different status and reports copied_subtask_count', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const first = await getRegisteredTool(
+			server,
+			'duplicate_task',
+		)({
+			task_id: taskId,
+			status: 'todo',
+			idempotency_key: 'dup-status-key',
+		})
+		expect(first.isError).toBeUndefined()
+		const firstPayload = JSON.parse(readToolText(first)) as {
+			task: { status: string }
+			copied_subtask_count: number
+		}
+		expect(firstPayload.task.status).toBe('todo')
+		expect(firstPayload.copied_subtask_count).toBe(2)
+
+		const mismatch = await getRegisteredTool(
+			server,
+			'duplicate_task',
+		)({
+			task_id: taskId,
+			status: 'doing',
+			idempotency_key: 'dup-status-key',
+		})
+		expect(mismatch.isError).toBe(true)
+	})
+
+	it('records previous_context_note_id when create_note or update_note replaces the project context note', async () => {
+		const previousNoteId = '77777777-7777-4777-8777-777777777777'
+		const { services, recordedActivities } = makeFakeServices({
+			getProjectContextNote: async () => ({
+				...makeNoteFixture(projectA, '# Old context', 1),
+				id: previousNoteId,
+				is_context: true,
+			}),
+		})
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const created = await getRegisteredTool(
+			server,
+			'create_note',
+		)({
+			project_id: projectA,
+			title: 'New context',
+			is_context: true,
+		})
+		expect(created.isError).toBeUndefined()
+		expect(recordedActivities[0]?.beforeSnapshot).toEqual({
+			previous_context_note_id: previousNoteId,
+		})
+
+		const updated = await getRegisteredTool(
+			server,
+			'update_note',
+		)({
+			note_id: noteId,
+			expected_version: 1,
+			is_context: true,
+		})
+		expect(updated.isError).toBeUndefined()
+		const updateBefore = recordedActivities[1]?.beforeSnapshot as Record<string, unknown> | undefined
+		expect(updateBefore?.previous_context_note_id).toBe(previousNoteId)
+	})
+
+	it('enforces tasks:write and same-project check on create_note with task_id', async () => {
+		const { services, recordedActivities } = makeFakeServices()
+		const notesOnlyAgent: ActorContext = {
+			...readWriteAgent,
+			permissions: { projects: ['read'], tasks: ['read'], notes: ['read', 'write'] },
+		}
+		const notesOnlyServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(notesOnlyServer, fakeDb, notesOnlyAgent, services)
+		const denied = await getRegisteredTool(
+			notesOnlyServer,
+			'create_note',
+		)({ project_id: projectA, title: 'Linked note', task_id: taskId })
+		expect(denied.isError).toBe(true)
+
+		const crossProjectServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		const { services: crossServices } = makeFakeServices({
+			getTask: async (_db, _userId, id) => ({ ...makeTaskFixture(projectB, 1), id }),
+		})
+		registerWriteTools(crossProjectServer, fakeDb, readWriteAgent, crossServices)
+		const crossResult = await getRegisteredTool(
+			crossProjectServer,
+			'create_note',
+		)({ project_id: projectA, title: 'Linked note', task_id: taskId })
+		expect(crossResult.isError).toBe(true)
+
+		const okServer = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(okServer, fakeDb, readWriteAgent, services)
+		const ok = await getRegisteredTool(
+			okServer,
+			'create_note',
+		)({ project_id: projectA, title: 'Linked note', task_id: taskId })
+		expect(ok.isError).toBeUndefined()
+		const payload = JSON.parse(readToolText(ok)) as { link?: { task_id: string } }
+		expect(payload.link?.task_id).toBe(taskId)
+		expect(recordedActivities.map((entry) => entry.action)).toEqual(['create_note', 'link_task_note'])
+	})
+
+	it('includes current_version on conflict and affected counts on delete previews', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const conflict = await getRegisteredTool(
+			server,
+			'unlink_task_note',
+		)({
+			link_id: linkId,
+			expected_version: 9,
+			dry_run: true,
+		})
+		expect(conflict.isError).toBe(true)
+		expect(readToolText(conflict)).toContain('current_version')
+
+		const deleteTaskPreview = await getRegisteredTool(
+			server,
+			'delete_task',
+		)({ task_id: taskId, expected_version: 1, dry_run: true })
+		expect(deleteTaskPreview.isError).toBeUndefined()
+		const taskPreview = JSON.parse(readToolText(deleteTaskPreview)) as {
+			preview: { affected_subtask_count: number; affected_link_count: number }
+		}
+		expect(taskPreview.preview.affected_subtask_count).toBe(1)
+		expect(taskPreview.preview.affected_link_count).toBe(2)
+
+		const deleteNotePreview = await getRegisteredTool(
+			server,
+			'delete_note',
+		)({ note_id: noteId, expected_version: 1, dry_run: true })
+		expect(deleteNotePreview.isError).toBeUndefined()
+		const notePreview = JSON.parse(readToolText(deleteNotePreview)) as {
+			preview: { affected_link_count: number }
+		}
+		expect(notePreview.preview.affected_link_count).toBe(3)
+	})
+})
+
+describe('create_task batch subtasks (Plan 2)', () => {
+	it('creates parent task and subtasks atomically with compact output and coalesced push notification', async () => {
+		let createdIndex = 0
+		const createdIds = [
+			taskId,
+			'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+			'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+		]
+		const createdParentIds: Array<string | null> = []
+		const dispatchedPushes: unknown[] = []
+		const { services, recordedActivities } = makeFakeServices({
+			createTask: async (_dbHandle, _userId, projectId, body) => {
+				const id = createdIds[createdIndex] ?? `task-${createdIndex}`
+				createdIndex += 1
+				createdParentIds.push(body.parent_id ?? null)
+				return {
+					...makeTaskFixture(projectId, 1),
+					id,
+					parent_id: body.parent_id ?? null,
+					title: body.title,
+					description: body.description ?? '',
+					status: body.status ?? 'todo',
+					color: body.color ?? null,
+				}
+			},
+		})
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services, undefined, {
+			dispatchAgentSummary: (_userId, summary) => {
+				dispatchedPushes.push(summary)
+			},
+		})
+
+		const result = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Parent deliverable',
+			subtasks: [
+				{ title: 'Step 1', description: 'First step details', status: 'todo' },
+				{ title: 'Step 2', status: 'doing', color: 'amber' },
+			],
+		})
+		expect(result.isError).toBeUndefined()
+		const payload = JSON.parse(readToolText(result)) as {
+			task: { id: string; title: string }
+			subtasks: Array<Record<string, unknown>>
+		}
+		expect(payload.task.id).toBe(taskId)
+		expect(payload.subtasks).toEqual([
+			{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', version: 1, title: 'Step 1' },
+			{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', version: 1, title: 'Step 2' },
+		])
+		expect(createdParentIds).toEqual([null, taskId, taskId])
+		expect(recordedActivities).toHaveLength(3)
+		expect(recordedActivities.map((entry) => entry.action)).toEqual([
+			'create_task',
+			'create_task',
+			'create_task',
+		])
+		expect(dispatchedPushes).toHaveLength(1)
+		expect((dispatchedPushes[0] as { count: number }).count).toBe(3)
+	})
+
+	it('returns full subtask objects when verbose is true', async () => {
+		let createdIndex = 0
+		const { services } = makeFakeServices({
+			createTask: async (_dbHandle, _userId, projectId, body) => {
+				const id = createdIndex === 0 ? taskId : 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+				createdIndex += 1
+				return {
+					...makeTaskFixture(projectId, 1),
+					id,
+					parent_id: body.parent_id ?? null,
+					title: body.title,
+					description: body.description ?? '',
+					status: body.status ?? 'todo',
+				}
+			},
+		})
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const result = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Parent',
+			verbose: true,
+			subtasks: [{ title: 'Verbose child', description: 'Full body' }],
+		})
+		expect(result.isError).toBeUndefined()
+		const payload = JSON.parse(readToolText(result)) as {
+			subtasks: Array<Record<string, unknown>>
+		}
+		expect(payload.subtasks[0]?.description).toBe('Full body')
+		expect(payload.subtasks[0]?.parent_id).toBe(taskId)
+	})
+
+	it('rejects combining parent_id and non-empty subtasks in both dry_run and execute paths', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const dryRun = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			parent_id: parentTaskId,
+			title: 'Child task',
+			subtasks: [{ title: 'Nested child' }],
+			dry_run: true,
+		})
+		expect(dryRun.isError).toBe(true)
+		expect(readToolText(dryRun)).toContain('Subtasks cannot have nested subtasks')
+
+		const execute = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			parent_id: parentTaskId,
+			title: 'Child task',
+			subtasks: [{ title: 'Nested child' }],
+		})
+		expect(execute.isError).toBe(true)
+		expect(readToolText(execute)).toContain('Subtasks cannot have nested subtasks')
+	})
+
+	it('rejects idempotency_key reuse when subtasks differ', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const first = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Batch parent',
+			subtasks: [{ title: 'A' }],
+			idempotency_key: 'batch-idem-1',
+		})
+		expect(first.isError).toBeUndefined()
+
+		const mismatch = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Batch parent',
+			subtasks: [{ title: 'B' }],
+			idempotency_key: 'batch-idem-1',
+		})
+		expect(mismatch.isError).toBe(true)
+	})
+
+	it('reports subtask_count on dry_run without calling createTask and omits subtasks key when empty', async () => {
+		let createCalls = 0
+		const { services } = makeFakeServices({
+			createTask: async (_dbHandle, _userId, projectId, body) => {
+				createCalls += 1
+				return {
+					...makeTaskFixture(projectId, 1),
+					title: body.title,
+				}
+			},
+		})
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const dryRun = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Dry run parent',
+			subtasks: [{ title: 'Sub 1' }, { title: 'Sub 2', status: 'doing' }],
+			dry_run: true,
+		})
+		expect(dryRun.isError).toBeUndefined()
+		expect(createCalls).toBe(0)
+		const previewPayload = JSON.parse(readToolText(dryRun)) as {
+			preview: { subtask_count: number; subtasks: Array<{ title: string; status: string }> }
+		}
+		expect(previewPayload.preview.subtask_count).toBe(2)
+		expect(previewPayload.preview.subtasks).toHaveLength(2)
+
+		const emptyResult = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'No subtasks',
+			subtasks: [],
+		})
+		expect(emptyResult.isError).toBeUndefined()
+		const emptyPayload = JSON.parse(readToolText(emptyResult)) as Record<string, unknown>
+		expect('subtasks' in emptyPayload).toBe(false)
+	})
+
+	it('enforces max 20 subtasks in CreateTaskInputSchema', () => {
+		const valid20 = CreateTaskInputSchema.safeParse({
+			project_id: projectA,
+			title: 'Valid batch',
+			subtasks: Array.from({ length: MAX_BATCH_CREATE_SUBTASKS }, (_unused, index) => ({
+				title: `Subtask ${index + 1}`,
+			})),
+		})
+		expect(valid20.success).toBe(true)
+
+		const invalid21 = CreateTaskInputSchema.safeParse({
+			project_id: projectA,
+			title: 'Too many subtasks',
+			subtasks: Array.from({ length: MAX_BATCH_CREATE_SUBTASKS + 1 }, (_unused, index) => ({
+				title: `Subtask ${index + 1}`,
+			})),
+		})
+		expect(invalid21.success).toBe(false)
+	})
+
+	it('rolls back without dispatching push when a subtask creation throws mid-batch', async () => {
+		let callCount = 0
+		const dispatchedPushes: unknown[] = []
+		const originalConsoleError = console.error
+		console.error = () => {}
+		try {
+			const { services } = makeFakeServices({
+				createTask: async (_dbHandle, _userId, projectId, body) => {
+					callCount += 1
+					if (callCount === 3) {
+						throw new Error('Subtask insert failed')
+					}
+					return {
+						...makeTaskFixture(projectId, 1),
+						id: callCount === 1 ? taskId : 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+						parent_id: body.parent_id ?? null,
+						title: body.title,
+					}
+				},
+			})
+			const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+			registerWriteTools(server, fakeDb, readWriteAgent, services, undefined, {
+				dispatchAgentSummary: (_userId, summary) => {
+					dispatchedPushes.push(summary)
+				},
+			})
+
+			const failed = await getRegisteredTool(
+				server,
+				'create_task',
+			)({
+				project_id: projectA,
+				title: 'Rollback parent',
+				subtasks: [{ title: 'Sub 1' }, { title: 'Sub 2 boom' }],
+			})
+			expect(failed.isError).toBe(true)
+			expect(dispatchedPushes).toHaveLength(0)
+		} finally {
+			console.error = originalConsoleError
+		}
+	})
+
+	it('returns Not found for out-of-scope project before nested subtask check', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const result = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectB,
+			parent_id: parentTaskId,
+			title: 'Foreign nested attempt',
+			subtasks: [{ title: 'Nested child' }],
+		})
+		expect(result.isError).toBe(true)
+		expect(readToolText(result)).toBe('Not found')
+	})
+
+	it('normalizes omitted vs empty subtasks and includes verbose in idempotency hash', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const omitted = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Idem task',
+			idempotency_key: 'idem-norm-key',
+		})
+		expect(omitted.isError).toBeUndefined()
+		const omittedPayload = JSON.parse(readToolText(omitted)) as Record<string, unknown>
+		expect('subtasks' in omittedPayload).toBe(false)
+
+		const emptyReplay = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Idem task',
+			subtasks: [],
+			idempotency_key: 'idem-norm-key',
+		})
+		expect(emptyReplay.isError).toBeUndefined()
+
+		const verboseMismatch = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Idem task',
+			verbose: true,
+			idempotency_key: 'idem-norm-key',
+		})
+		expect(verboseMismatch.isError).toBe(true)
+	})
+
+	it('bounds description stored in create_task afterSnapshot', async () => {
+		const { services, recordedActivities } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const hugeDescription = 'x'.repeat(2000)
+		const created = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Bounded snapshot task',
+			description: hugeDescription,
+		})
+		expect(created.isError).toBeUndefined()
+		const snapshot = recordedActivities[0]?.afterSnapshot as Record<string, unknown> | undefined
+		expect(snapshot?.description).toBeUndefined()
+		expect(snapshot?.description_length).toBe(2000)
+		const preview = snapshot?.description_preview
+		expect(typeof preview === 'string' ? preview.length : 0).toBe(240)
 	})
 })

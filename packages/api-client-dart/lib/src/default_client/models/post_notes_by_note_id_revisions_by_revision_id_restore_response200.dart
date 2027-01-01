@@ -11,6 +11,7 @@ class PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200 {
     required this.bodyMarkdown,
     required this.color,
     required this.pinnedAt,
+    required this.isContext,
     required this.createdBy,
     required this.createdByLabel,
     required this.createdAt,
@@ -46,6 +47,7 @@ class PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200 {
       pinnedAt: json["pinned_at"] == null
           ? null
           : DateTime.parse(json["pinned_at"] as String).toUtc(),
+      isContext: json["is_context"] as bool,
       createdBy:
           PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200CreatedBy.fromJson(
             json["created_by"],
@@ -69,6 +71,8 @@ class PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200 {
 
   final DateTime? pinnedAt;
 
+  final bool isContext;
+
   final PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200CreatedBy
   createdBy;
 
@@ -87,6 +91,7 @@ class PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200 {
     "body_markdown",
     "color",
     "pinned_at",
+    "is_context",
     "created_by",
     "created_by_label",
     "created_at",
@@ -101,6 +106,7 @@ class PostNotesByNoteIdRevisionsByRevisionIdRestoreResponse200 {
     "body_markdown": this.bodyMarkdown,
     "color": this.color?.toJson(),
     "pinned_at": this.pinnedAt?.toUtc().toIso8601String(),
+    "is_context": this.isContext,
     "created_by": this.createdBy.toJson(),
     "created_by_label": this.createdByLabel,
     "created_at": this.createdAt.toUtc().toIso8601String(),

@@ -847,6 +847,9 @@
                                   "done"
                                 ]
                               },
+                              "version": {
+                                "type": "integer"
+                              },
                               "updated_at": {
                                 "type": "string",
                                 "format": "date-time"
@@ -864,6 +867,7 @@
                               "title",
                               "description_preview",
                               "status",
+                              "version",
                               "updated_at",
                               "rank"
                             ],
@@ -906,6 +910,9 @@
                                 ],
                                 "format": "date-time"
                               },
+                              "version": {
+                                "type": "integer"
+                              },
                               "updated_at": {
                                 "type": "string",
                                 "format": "date-time"
@@ -923,6 +930,7 @@
                               "title",
                               "body_preview",
                               "pinned_at",
+                              "version",
                               "updated_at",
                               "rank"
                             ],
@@ -6445,6 +6453,9 @@
                             ],
                             "format": "date-time"
                           },
+                          "is_context": {
+                            "type": "boolean"
+                          },
                           "created_by": {
                             "type": "string",
                             "enum": [
@@ -6477,6 +6488,7 @@
                           "body_preview",
                           "color",
                           "pinned_at",
+                          "is_context",
                           "created_by",
                           "created_by_label",
                           "created_at",
@@ -6667,6 +6679,9 @@
                             ],
                             "format": "date-time"
                           },
+                          "is_context": {
+                            "type": "boolean"
+                          },
                           "created_by": {
                             "type": "string",
                             "enum": [
@@ -6699,6 +6714,7 @@
                           "body_preview",
                           "color",
                           "pinned_at",
+                          "is_context",
                           "created_by",
                           "created_by_label",
                           "created_at",
@@ -6870,6 +6886,9 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "is_context": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -6911,6 +6930,9 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "is_context": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -6951,6 +6973,9 @@
                     ]
                   },
                   "pinned": {
+                    "type": "boolean"
+                  },
+                  "is_context": {
                     "type": "boolean"
                   }
                 },
@@ -7009,6 +7034,9 @@
                       ],
                       "format": "date-time"
                     },
+                    "is_context": {
+                      "type": "boolean"
+                    },
                     "created_by": {
                       "type": "string",
                       "enum": [
@@ -7041,6 +7069,7 @@
                     "body_markdown",
                     "color",
                     "pinned_at",
+                    "is_context",
                     "created_by",
                     "created_by_label",
                     "created_at",
@@ -7230,6 +7259,9 @@
                       ],
                       "format": "date-time"
                     },
+                    "is_context": {
+                      "type": "boolean"
+                    },
                     "created_by": {
                       "type": "string",
                       "enum": [
@@ -7262,6 +7294,7 @@
                     "body_markdown",
                     "color",
                     "pinned_at",
+                    "is_context",
                     "created_by",
                     "created_by_label",
                     "created_at",
@@ -7424,6 +7457,9 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "is_context": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -7470,6 +7506,9 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "is_context": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -7515,6 +7554,9 @@
                     ]
                   },
                   "pinned": {
+                    "type": "boolean"
+                  },
+                  "is_context": {
                     "type": "boolean"
                   }
                 },
@@ -7573,6 +7615,9 @@
                       ],
                       "format": "date-time"
                     },
+                    "is_context": {
+                      "type": "boolean"
+                    },
                     "created_by": {
                       "type": "string",
                       "enum": [
@@ -7605,6 +7650,7 @@
                     "body_markdown",
                     "color",
                     "pinned_at",
+                    "is_context",
                     "created_by",
                     "created_by_label",
                     "created_at",
@@ -8031,6 +8077,9 @@
                       ],
                       "format": "date-time"
                     },
+                    "is_context": {
+                      "type": "boolean"
+                    },
                     "created_by": {
                       "type": "string",
                       "enum": [
@@ -8063,6 +8112,7 @@
                     "body_markdown",
                     "color",
                     "pinned_at",
+                    "is_context",
                     "created_by",
                     "created_by_label",
                     "created_at",
@@ -8702,6 +8752,9 @@
                       ],
                       "format": "date-time"
                     },
+                    "is_context": {
+                      "type": "boolean"
+                    },
                     "created_by": {
                       "type": "string",
                       "enum": [
@@ -8734,6 +8787,7 @@
                     "body_markdown",
                     "color",
                     "pinned_at",
+                    "is_context",
                     "created_by",
                     "created_by_label",
                     "created_at",
@@ -9162,6 +9216,9 @@
                             ],
                             "format": "date-time"
                           },
+                          "is_context": {
+                            "type": "boolean"
+                          },
                           "created_by": {
                             "type": "string",
                             "enum": [
@@ -9194,6 +9251,7 @@
                           "body_preview",
                           "color",
                           "pinned_at",
+                          "is_context",
                           "created_by",
                           "created_by_label",
                           "created_at",
@@ -9365,6 +9423,9 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "is_context": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -9406,6 +9467,9 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "is_context": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -9446,6 +9510,9 @@
                     ]
                   },
                   "pinned": {
+                    "type": "boolean"
+                  },
+                  "is_context": {
                     "type": "boolean"
                   }
                 },
@@ -9507,6 +9574,9 @@
                           ],
                           "format": "date-time"
                         },
+                        "is_context": {
+                          "type": "boolean"
+                        },
                         "created_by": {
                           "type": "string",
                           "enum": [
@@ -9539,6 +9609,7 @@
                         "body_markdown",
                         "color",
                         "pinned_at",
+                        "is_context",
                         "created_by",
                         "created_by_label",
                         "created_at",

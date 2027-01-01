@@ -142,6 +142,7 @@ class NoteCard extends StatelessWidget {
         note.hasDiagram || note.bodyPreview.contains('```mermaid');
     final hasBadges =
         projectName != null ||
+        note.isContext ||
         note.pinnedAt != null ||
         hasDiagram ||
         linkedTasksCount > 0 ||
@@ -194,6 +195,12 @@ class NoteCard extends StatelessWidget {
                           icon: LucideIcons.folderKanban,
                           label: projectName!,
                           variant: NotBadgeVariant.outline,
+                        ),
+                      if (note.isContext)
+                        const NotBadge(
+                          icon: LucideIcons.sparkles,
+                          label: AppStrings.contextLabel,
+                          variant: NotBadgeVariant.doing,
                         ),
                       if (note.pinnedAt != null)
                         const NotBadge(
