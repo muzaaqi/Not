@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { createApp } from '../../src/app'
 import type { Db, DbProvider } from '../../src/db/client'
+import { buildOauthCsp, escapeHtml } from '../../src/modules/oauth/csp'
+import { renderConsentPage, renderErrorPage, renderSignInPage } from '../../src/modules/oauth/pages'
 
 const dummyAuthConfig = {
 	secret: 'test-secret-value-at-least-32-chars',
@@ -56,5 +58,96 @@ describe('OAuth discovery endpoints', () => {
 			expect(body.resource).toBe('https://api.not.muzone.my.id/mcp')
 			expect(body.authorization_servers).toEqual(['https://api.not.muzone.my.id/api/auth'])
 		}
+	})
+})
+
+describe('OAuth CSP and HTML pages', () => {
+	it('builds strict nonce-based CSP and escapes HTML special characters', () => {
+		expect(buildOauthCsp('abc123')).toBe(
+			"default-src 'none'; script-src 'nonce-abc123'; style-src 'nonce-abc123'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+		)
+		expect(escapeHtml('<img src=x onerror="alert(1)"> & \'test\'')).toBe(
+			'&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &#39;test&#39;',
+		)
+	})
+
+	it('escapes hostile client names and omits inline event handlers in rendered pages', () => {
+		const html = renderConsentPage({
+			nonce: 'nonce-1',
+			clientName: '<img src=x onerror=alert(1)>',
+			redirectHost: 'claude.ai',
+			scopes: ['not:read', 'not:write'],
+			oauthQuery: 'signed-query',
+		})
+		expect(html).not.toContain('<img src=x onerror=alert(1)>')
+		expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+		expect(html).toContain('claude.ai')
+		expect(html).toContain('Read your projects, tasks, and notes')
+		expect(html).toContain('Create and edit projects, tasks, and notes')
+		expect(html).toContain('nonce="nonce-1"')
+
+		const cleanConsentHtml = renderConsentPage({
+			nonce: 'nonce-1',
+			clientName: 'Claude',
+			redirectHost: 'claude.ai',
+			scopes: ['not:read'],
+			oauthQuery: 'signed-query',
+		})
+		expect(cleanConsentHtml).not.toMatch(/\son[a-z]+=/i)
+
+		const signInHtml = renderSignInPage({ nonce: 'nonce-2', oauthQuery: 'signed-query' })
+		expect(signInHtml).toContain('Continue with Google')
+		expect(signInHtml).toContain('nonce="nonce-2"')
+		expect(signInHtml).not.toMatch(/\son[a-z]+=/i)
+
+		const errorHtml = renderErrorPage({ nonce: 'nonce-3', message: 'Invalid authorization request' })
+		expect(errorHtml).toContain('Invalid authorization request')
+	})
+
+	it('serves /oauth/sign-in with fresh nonce CSP and X-Frame-Options DENY', async () => {
+		const app = createApp(makeDummyDbProvider(), { authConfig: dummyAuthConfig })
+		const first = await app.handle(
+			new Request('https://api.not.muzone.my.id/oauth/sign-in?oauth_query=abc'),
+		)
+		const second = await app.handle(
+			new Request('https://api.not.muzone.my.id/oauth/sign-in?oauth_query=abc'),
+		)
+		expect(first.status).toBe(200)
+		expect(first.headers.get('x-frame-options')).toBe('DENY')
+		const firstCsp = first.headers.get('content-security-policy')
+		const secondCsp = second.headers.get('content-security-policy')
+		expect(firstCsp).toContain("frame-ancestors 'none'")
+		expect(firstCsp).not.toBe(secondCsp)
+	})
+
+	it('redirects /oauth/consent to /oauth/sign-in when unauthenticated', async () => {
+		const app = createApp(makeDummyDbProvider(), {
+			authConfig: dummyAuthConfig,
+			resolveActorOverride: async () => null,
+		})
+		const response = await app.handle(
+			new Request('https://api.not.muzone.my.id/oauth/consent?client_id=c1&scope=not:read&oauth_query=q1'),
+		)
+		expect(response.status).toBe(302)
+		expect(response.headers.get('location')).toContain('/oauth/sign-in')
+	})
+
+	it('renders a generic error page when oauth_query is missing or invalid on /oauth/consent', async () => {
+		const app = createApp(makeDummyDbProvider(), {
+			authConfig: dummyAuthConfig,
+			resolveActorOverride: async () => ({
+				userId: 'user-1',
+				kind: 'human',
+				apiKeyId: null,
+				label: null,
+			}),
+		})
+		const response = await app.handle(
+			new Request('https://api.not.muzone.my.id/oauth/consent?client_id=c1&scope=not:read'),
+		)
+		expect(response.status).toBe(400)
+		expect(response.headers.get('x-frame-options')).toBe('DENY')
+		const body = await response.text()
+		expect(body).toContain('Invalid authorization request')
 	})
 })
