@@ -81,7 +81,7 @@ describe('OAuth discovery endpoints', () => {
 describe('OAuth CSP and HTML pages', () => {
 	it('builds strict nonce-based CSP and escapes HTML special characters', () => {
 		expect(buildOauthCsp('abc123')).toBe(
-			"default-src 'none'; script-src 'nonce-abc123'; style-src 'nonce-abc123'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+			"default-src 'none'; script-src 'nonce-abc123'; style-src 'nonce-abc123'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 		)
 		expect(escapeHtml('<img src=x onerror="alert(1)"> & \'test\'')).toBe(
 			'&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &#39;test&#39;',
