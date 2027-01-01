@@ -42,13 +42,23 @@ export { computeRequestHash }
 
 export const IdempotencyKeySchema = z.string().trim().min(1).max(128).optional()
 
-const CreateTaskInputSchema = z.object({
+export const MAX_BATCH_CREATE_SUBTASKS = 20
+
+const CreateSubtaskInputSchema = z.object({
+	title: z.string().trim().min(1).max(200),
+	description: z.string().trim().max(10_000).optional(),
+	status: TaskStatusSchema.optional(),
+	color: NullableCardColorInputSchema,
+})
+
+export const CreateTaskInputSchema = z.object({
 	project_id: z.uuid(),
 	title: z.string().trim().min(1).max(200),
 	description: z.string().trim().max(10_000).optional(),
 	status: TaskStatusSchema.optional(),
 	color: NullableCardColorInputSchema,
 	parent_id: z.uuid().nullable().optional(),
+	subtasks: z.array(CreateSubtaskInputSchema).max(MAX_BATCH_CREATE_SUBTASKS).optional(),
 	verbose: z.boolean().optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
@@ -199,6 +209,14 @@ export function toBoundedTaskOutput(task: Task) {
 		position: task.position,
 		version: task.version,
 		updated_at: task.updated_at,
+	}
+}
+
+export function toCompactSubtaskOutput(task: Task) {
+	return {
+		id: task.id,
+		version: task.version,
+		title: task.title,
 	}
 }
 
@@ -463,11 +481,15 @@ export function registerWriteTools(
 		'create_task',
 		{
 			description:
-				'Create a task or subtask in a project. Title max 200 chars, description max 10000 chars. Returns { task } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scope: tasks:write.',
+				'Create a task or subtask in a project. Title max 200 chars, description max 10000 chars. Optionally pass subtasks (max 20) on a top-level task to create parent and subtasks atomically in one transaction with compact { id, version, title } subtask responses. Returns { task, subtasks? } or { dry_run, valid, preview }. Supports dry_run, verbose, and idempotency_key. Requires scope: tasks:write.',
 			inputSchema: CreateTaskInputSchema,
 		},
 		(args) =>
 			runWriteTool(actor, PERMISSIONS.tasksWrite, async () => {
+				const requestedSubtasks = args.subtasks ?? []
+				if (args.parent_id && requestedSubtasks.length > 0) {
+					throw new ConflictError('Subtasks cannot have nested subtasks')
+				}
 				const project = await services.getProject(db, actor.userId, args.project_id)
 				assertActorProjectScope(actor, project.id)
 				return executeIdempotentWrite({
@@ -482,6 +504,7 @@ export function registerWriteTools(
 						status: args.status,
 						color: args.color,
 						parent_id: args.parent_id,
+						subtasks: args.subtasks,
 					},
 					dryRun: args.dry_run,
 					services,
@@ -504,6 +527,16 @@ export function registerWriteTools(
 							status: args.status ?? 'todo',
 							color: args.color ?? null,
 							parent_id: args.parent_id ?? null,
+							subtask_count: requestedSubtasks.length,
+							...(requestedSubtasks.length > 0
+								? {
+										subtasks: requestedSubtasks.map((subtask) => ({
+											title: subtask.title,
+											status: subtask.status ?? 'todo',
+											color: subtask.color ?? null,
+										})),
+									}
+								: {}),
 						}
 					},
 					execute: async (transaction) => {
@@ -538,7 +571,52 @@ export function registerWriteTools(
 								version: task.version,
 							},
 						})
-						return { task: args.verbose ? task : toBoundedTaskOutput(task) }
+						const createdSubtasks: Task[] = []
+						for (const subtaskInput of requestedSubtasks) {
+							const createdSubtask = await services.createTask(
+								transaction,
+								actor.userId,
+								args.project_id,
+								{
+									title: subtaskInput.title,
+									description: subtaskInput.description,
+									status: subtaskInput.status,
+									color: subtaskInput.color,
+									parent_id: task.id,
+								},
+								actor,
+							)
+							await services.recordActivity(transaction, {
+								userId: actor.userId,
+								apiKeyId: actor.apiKeyId,
+								apiKeyLabel: actor.label,
+								projectId: createdSubtask.project_id,
+								entityType: 'task',
+								entityId: createdSubtask.id,
+								action: 'create_task',
+								beforeSnapshot: null,
+								afterSnapshot: {
+									parent_id: task.id,
+									title: createdSubtask.title,
+									description: createdSubtask.description,
+									status: createdSubtask.status,
+									color: createdSubtask.color,
+									position: createdSubtask.position,
+									version: createdSubtask.version,
+								},
+							})
+							createdSubtasks.push(createdSubtask)
+						}
+						return {
+							task: args.verbose ? task : toBoundedTaskOutput(task),
+							...(createdSubtasks.length > 0
+								? {
+										subtasks: createdSubtasks.map((subtask) =>
+											args.verbose ? subtask : toCompactSubtaskOutput(subtask),
+										),
+									}
+								: {}),
+						}
 					},
 				})
 			}),
