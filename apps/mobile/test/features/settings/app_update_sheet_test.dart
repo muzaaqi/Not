@@ -87,7 +87,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('0.1.0 -> v0.2.0'), findsOneWidget);
+    expect(find.text('v0.1.0 → v0.2.0'), findsOneWidget);
     expect(find.text('Added in-app updates.'), findsOneWidget);
     expect(find.text(AppStrings.downloadAndInstall), findsOneWidget);
     expect(find.text(AppStrings.later), findsOneWidget);

@@ -9,8 +9,13 @@ import '../../../core/widgets/widgets.dart';
 import '../data/app_update_model.dart';
 import '../providers/app_update_providers.dart';
 
+String _normalizeVersionTag(String version) {
+  final trimmed = version.trim();
+  return trimmed.startsWith('v') ? trimmed : 'v$trimmed';
+}
+
 String _formatVersionTransition(String currentVersion, String nextTag) {
-  return '$currentVersion -> $nextTag';
+  return '${_normalizeVersionTag(currentVersion)} → ${_normalizeVersionTag(nextTag)}';
 }
 
 Future<void> showAppUpdateSheet(BuildContext context) {
@@ -177,27 +182,30 @@ class AppUpdateSheetBody extends ConsumerWidget {
                 ),
               ],
             ),
-            _ => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            _ => Row(
               children: [
-                NotButton(
-                  label: AppStrings.downloadAndInstall,
-                  expand: true,
-                  onPressed: release == null
-                      ? null
-                      : () {
-                          controller.downloadAndInstall();
-                        },
+                Expanded(
+                  child: NotButton(
+                    label: AppStrings.later,
+                    variant: NotButtonVariant.outline,
+                    expand: true,
+                    onPressed: () {
+                      controller.dismissCurrentRelease();
+                      Navigator.of(context).pop();
+                    },
+                  ),
                 ),
-                const SizedBox(height: NotSpacing.sm),
-                NotButton(
-                  label: AppStrings.later,
-                  variant: NotButtonVariant.outline,
-                  expand: true,
-                  onPressed: () {
-                    controller.dismissCurrentRelease();
-                    Navigator.of(context).pop();
-                  },
+                const SizedBox(width: NotSpacing.sm),
+                Expanded(
+                  child: NotButton(
+                    label: AppStrings.downloadAndInstall,
+                    expand: true,
+                    onPressed: release == null
+                        ? null
+                        : () {
+                            controller.downloadAndInstall();
+                          },
+                  ),
                 ),
               ],
             ),
