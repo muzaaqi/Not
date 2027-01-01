@@ -123,7 +123,7 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 				)
 			}
 			const url = new URL(request.url)
-			const oauthQuery = url.searchParams.get('oauth_query') ?? ''
+			const oauthQuery = url.searchParams.get('oauth_query') ?? (url.search ? url.search.slice(1) : '')
 
 			const actor = await withDb(acquireDb, (db) =>
 				options.resolveActorOverride
