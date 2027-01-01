@@ -25,11 +25,7 @@ const API_KEY_PREFIX = 'not_'
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 const MAX_OAUTH_CLIENT_NAME_LENGTH = 120
 
-const ALLOWED_TOKEN_ENDPOINT_AUTH_METHODS = new Set([
-	'none',
-	'client_secret_basic',
-	'client_secret_post',
-])
+const ALLOWED_TOKEN_ENDPOINT_AUTH_METHODS = new Set(['none', 'client_secret_basic', 'client_secret_post'])
 
 export function isAllowedRedirectUri(uri: string): boolean {
 	if (typeof uri !== 'string' || uri.trim().length === 0) {
