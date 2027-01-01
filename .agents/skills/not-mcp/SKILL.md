@@ -29,7 +29,7 @@ Before creating or editing anything:
 
 ## 3. How to Structure Work
 
-- **Project Context Note (`is_context: true`, max 1 per project):** Keep one concise Markdown note per project (under 4,000 characters so `get_project_state` never truncates it at 8,000 chars). Store project summary, current milestone, live URLs, and key decisions. Setting `is_context: true` on another note auto-switches the flag in one transaction. Moving a context note across projects clears `is_context`.
+- **Project Context Note (`is_context: true`, max 1 per project):** Keep one concise Markdown note per project (under 4,000 characters so `get_project_state` never truncates it at 8,000 chars). Store project summary, current milestone, live URLs, and key decisions. Setting `is_context: true` on another note auto-switches the flag in one transaction and increments the displaced note's `version` (re-read the previous context note before editing it to avoid a `Version conflict`). Moving a context note across projects clears `is_context`.
 - **Pinned Notes (`pinned: true`, multiple allowed):** Separate from `is_context`. Used only to keep important notes near the top of the Notes list for human users.
 - **Technical Notes:** Store runbooks, checklists, architecture notes, and research in Markdown notes. Pass `task_id` on `create_note` to create and link atomically (requires both `notes:write` and `tasks:write`).
 - **Tasks (top-level):** Represent meaningful deliverables or work items with clear titles and brief descriptions.
