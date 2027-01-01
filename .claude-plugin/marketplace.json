@@ -1,0 +1,14 @@
+{
+  "name": "not-marketplace",
+  "owner": {
+    "name": "muzaaqi",
+    "url": "https://github.com/muzaaqi/Not"
+  },
+  "plugins": [
+    {
+      "name": "not-workspace",
+      "source": "./plugins/not-claude",
+      "description": "Restore project context and manage projects, tasks, subtasks, Markdown notes, and links in Not using the Not MCP server."
+    }
+  ]
+}
