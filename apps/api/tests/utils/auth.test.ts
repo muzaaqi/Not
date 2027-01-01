@@ -121,7 +121,7 @@ describe('OAuth dynamic client registration hardening', () => {
 		)
 		expect(badUriResponse.status).toBe(400)
 
-		const nonPublicResponse = await auth.handler(
+		const unsupportedAuthResponse = await auth.handler(
 			new Request('http://localhost:3001/api/auth/oauth2/register', {
 				method: 'POST',
 				headers: {
@@ -129,13 +129,13 @@ describe('OAuth dynamic client registration hardening', () => {
 					origin: 'http://localhost:3001',
 				},
 				body: JSON.stringify({
-					client_name: 'ConfidentialClient',
+					client_name: 'PrivateKeyClient',
 					redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
-					token_endpoint_auth_method: 'client_secret_basic',
+					token_endpoint_auth_method: 'private_key_jwt',
 				}),
 			}),
 		)
-		expect(nonPublicResponse.status).toBe(400)
+		expect(unsupportedAuthResponse.status).toBe(400)
 
 		const longNameResponse = await auth.handler(
 			new Request('http://localhost:3001/api/auth/oauth2/register', {
