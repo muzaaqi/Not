@@ -10,6 +10,8 @@ import { buildOauthCsp, generateCspNonce } from './csp'
 import {
 	OAuthConnectionListResponseSchema,
 	OAuthConnectionParamsSchema,
+	OAuthConsentPreferencesBodySchema,
+	OAuthConsentPreferencesResponseSchema,
 	OAuthErrorResponseSchema,
 	RevokeOAuthConnectionResponseSchema,
 } from './model'
@@ -154,9 +156,11 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 				.map((value) => value.trim())
 				.filter((value) => value.length > 0)
 
-			const clientRow = clientId
-				? await withDb(acquireDb, (db) => OAuthConnectionsService.getClientForConsent(db, clientId))
-				: null
+			const [clientRow, projects] = await withDb(acquireDb, async (db) => {
+				const client = clientId ? await OAuthConnectionsService.getClientForConsent(db, clientId) : null
+				const userProjects = await OAuthConnectionsService.listUserProjects(db, actor.userId)
+				return [client, userProjects] as const
+			})
 
 			const clientName = clientRow?.name ?? (clientId || 'Unknown application')
 			const redirectHost = extractRedirectHost(
@@ -170,10 +174,58 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 					redirectHost,
 					scopes,
 					oauthQuery,
+					projects,
 				}),
 				nonce,
 			)
 		})
+		.post(
+			'/oauth/consent/preferences',
+			{
+				body: OAuthConsentPreferencesBodySchema,
+				response: {
+					200: OAuthConsentPreferencesResponseSchema,
+					400: OAuthErrorResponseSchema,
+					401: OAuthErrorResponseSchema,
+					403: OAuthErrorResponseSchema,
+				},
+			},
+			async ({ body, request, set }) => {
+				const authConfig = await resolveAuthConfig()
+				if (!authConfig) {
+					set.status = 503
+					return { error: 'OAuth is not configured' }
+				}
+				if (!(await verifyOAuthQueryParams(body.oauth_query, authConfig.secret))) {
+					set.status = 400
+					return { error: 'Invalid authorization request' }
+				}
+				const signedParams = new URLSearchParams(body.oauth_query)
+				const clientId = signedParams.get('client_id') ?? ''
+				const requestedScopes = (signedParams.get('scope') ?? '')
+					.split(/\s+/)
+					.map((value) => value.trim())
+					.filter((value) => value.length > 0)
+				if (!clientId) {
+					set.status = 400
+					return { error: 'Invalid authorization request' }
+				}
+				return withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) =>
+						OAuthConnectionsService.saveConsentPreferences(db, {
+							userId: actor.userId,
+							clientId,
+							requestedScopes,
+							permission: body.permission,
+							projectIds: body.project_ids,
+						}),
+					{ requireHuman: true },
+				)
+			},
+		)
 		.get(
 			'/oauth/connections',
 			{

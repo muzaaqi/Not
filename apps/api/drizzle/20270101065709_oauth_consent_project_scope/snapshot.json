@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "78c09ba9-1dee-4e5e-a47d-76a57d27090a",
+  "prevIds": [
+    "db4f6dd6-b136-44ee-857b-746c9970092b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "oauth_consents",
+        "allowed_project_ids"
+      ],
+      "writes": [
+        "s|col|public.oauth_consents.allowed_project_ids",
+        "n|col|public.oauth_consents.allowed_project_ids",
+        "e|col|public.oauth_consents.allowed_project_ids"
+      ],
+      "reads": [
+        "n|tbl|public.oauth_consents",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "oauth_consents",
+        "name": "allowed_project_ids",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

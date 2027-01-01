@@ -158,6 +158,7 @@ describe('OAuth connections endpoints', () => {
 				client_name: 'Claude',
 				redirect_host: 'claude.ai',
 				scopes: ['not:read', 'not:write'],
+				allowed_project_ids: null,
 				created_at: '2027-01-01T00:00:00.000Z',
 			},
 		])

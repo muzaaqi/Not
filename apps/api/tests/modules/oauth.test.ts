@@ -30,6 +30,11 @@ function makeDummyDbProvider(): DbProvider {
 				where: () => ({
 					limit: async () => [],
 				}),
+				innerJoin: () => ({
+					where: () => ({
+						orderBy: async () => [],
+					}),
+				}),
 			}),
 		}),
 	} as unknown as Db
@@ -108,6 +113,23 @@ describe('OAuth CSP and HTML pages', () => {
 		expect(cleanConsentHtml).not.toMatch(/\son[a-z]+=/i)
 		expect(cleanConsentHtml).toContain("denyButton.addEventListener('click',()=>submit(false))")
 		expect(cleanConsentHtml).toContain("allowButton.addEventListener('click',()=>submit(true))")
+		expect(cleanConsentHtml).toContain('Permission level')
+		expect(cleanConsentHtml).not.toContain('type="radio" name="permission"')
+
+		const writeConsentHtml = renderConsentPage({
+			nonce: 'nonce-1',
+			clientName: 'Claude',
+			redirectHost: 'claude.ai',
+			scopes: ['not:read', 'not:write'],
+			oauthQuery: 'signed-query',
+			projects: [{ id: '00000000-0000-0000-0000-000000000001', name: '<script>Project</script>' }],
+		})
+		expect(writeConsentHtml).toContain('name="permission" value="read_only" checked')
+		expect(writeConsentHtml).toContain('name="permission" value="read_write"')
+		expect(writeConsentHtml).toContain('All projects')
+		expect(writeConsentHtml).toContain('Selected projects')
+		expect(writeConsentHtml).not.toContain('<script>Project</script>')
+		expect(writeConsentHtml).toContain('&lt;script&gt;Project&lt;/script&gt;')
 
 		const signInHtml = renderSignInPage({ nonce: 'nonce-2', oauthQuery: 'signed-query' })
 		expect(signInHtml).toContain('Continue with Google')

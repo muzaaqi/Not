@@ -199,7 +199,11 @@ describe('resolveActor OAuth support', () => {
 				'client-1',
 				['openid', 'not:read'],
 			),
-		).toEqual({ clientName: 'Claude' })
+		).toEqual({
+			clientName: 'Claude',
+			effectiveScopes: ['openid', 'not:read'],
+			allowedProjectIds: null,
+		})
 
 		expect(
 			await verifyActiveOAuthGrant(
@@ -226,6 +230,10 @@ describe('resolveActor OAuth support', () => {
 				'client-1',
 				['not:read', 'not:write'],
 			),
-		).toBeNull()
+		).toEqual({
+			clientName: 'Claude',
+			effectiveScopes: ['not:read'],
+			allowedProjectIds: null,
+		})
 	})
 })

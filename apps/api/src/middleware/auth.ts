@@ -73,6 +73,7 @@ export type VerifiedOAuthToken = {
 	clientId: string
 	clientName: string | null
 	scopes: string[]
+	allowedProjectIds?: string[] | null
 }
 
 export type ResolveActorDependencies = {
@@ -227,7 +228,11 @@ export async function verifyActiveOAuthGrant(
 	userId: string,
 	clientId: string,
 	scopes: string[],
-): Promise<{ clientName: string | null } | null> {
+): Promise<{
+	clientName: string | null
+	effectiveScopes: string[]
+	allowedProjectIds: string[] | null
+} | null> {
 	const [clientRow] = await db
 		.select({ name: oauthClients.name, disabled: oauthClients.disabled })
 		.from(oauthClients)
@@ -237,7 +242,10 @@ export async function verifyActiveOAuthGrant(
 		return null
 	}
 	const [consentRow] = await db
-		.select({ scopes: oauthConsents.scopes })
+		.select({
+			scopes: oauthConsents.scopes,
+			allowedProjectIds: oauthConsents.allowedProjectIds,
+		})
 		.from(oauthConsents)
 		.where(and(eq(oauthConsents.userId, userId), eq(oauthConsents.clientId, clientId)))
 		.limit(1)
@@ -245,10 +253,15 @@ export async function verifyActiveOAuthGrant(
 		return null
 	}
 	const grantedConsentScopes = new Set(consentRow.scopes ?? [])
-	if (scopes.some((scope) => !grantedConsentScopes.has(scope))) {
+	const effectiveScopes = scopes.filter((scope) => grantedConsentScopes.has(scope))
+	if (effectiveScopes.length === 0) {
 		return null
 	}
-	return { clientName: clientRow.name ?? null }
+	return {
+		clientName: clientRow.name ?? null,
+		effectiveScopes,
+		allowedProjectIds: consentRow.allowedProjectIds ?? null,
+	}
 }
 
 async function defaultVerifyOAuthAccessToken(
@@ -301,7 +314,8 @@ async function defaultVerifyOAuthAccessToken(
 		userId,
 		clientId,
 		clientName: activeGrant.clientName,
-		scopes,
+		scopes: activeGrant.effectiveScopes,
+		allowedProjectIds: activeGrant.allowedProjectIds,
 	}
 }
 
@@ -363,7 +377,7 @@ export async function resolveActor(
 				apiKeyId: null,
 				label: verifiedOAuth.clientName,
 				permissions,
-				allowedProjectIds: null,
+				allowedProjectIds: verifiedOAuth.allowedProjectIds ?? null,
 			}
 			if (!hasAnyPermission(actor)) {
 				throw new ForbiddenError('OAuth token does not grant required scopes')

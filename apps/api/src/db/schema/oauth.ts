@@ -185,6 +185,7 @@ export const oauthConsents = pgTable(
 		resources: text('resources').array(),
 		requestedUserInfoClaims: text('requested_user_info_claims').array(),
 		scopes: text('scopes').array().notNull(),
+		allowedProjectIds: text('allowed_project_ids').array(),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true })
 			.defaultNow()

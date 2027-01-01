@@ -1,7 +1,9 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import type { Db } from '../../db/client'
+import { projectMembers, projects } from '../../db/schema'
 import { oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens } from '../../db/schema/oauth'
-import { HttpError } from '../../utils/errors'
+import { BadRequestError, HttpError } from '../../utils/errors'
+import { OAUTH_SCOPES } from '../../utils/oauth-scopes'
 import type { OAuthConnection } from './model'
 
 export function extractRedirectHost(redirectUri: string | null | undefined, fallback = 'unknown'): string {
@@ -11,6 +13,11 @@ export function extractRedirectHost(redirectUri: string | null | undefined, fall
 	} catch {
 		return fallback
 	}
+}
+
+export type ConsentProjectOption = {
+	id: string
+	name: string
 }
 
 export const OAuthConnectionsService = {
@@ -26,6 +33,100 @@ export const OAuthConnectionsService = {
 		return row ?? null
 	},
 
+	listUserProjects: async (db: Db, userId: string): Promise<ConsentProjectOption[]> => {
+		return db
+			.select({ id: projects.id, name: projects.name })
+			.from(projects)
+			.innerJoin(
+				projectMembers,
+				and(eq(projectMembers.projectId, projects.id), isNull(projectMembers.deletedAt)),
+			)
+			.where(and(eq(projectMembers.userId, userId), isNull(projects.deletedAt)))
+			.orderBy(projects.name)
+	},
+
+	saveConsentPreferences: async (
+		db: Db,
+		params: {
+			userId: string
+			clientId: string
+			requestedScopes: string[]
+			permission: 'read_only' | 'read_write'
+			projectIds: string[] | null
+		},
+	): Promise<{ ok: boolean; scopes: string[]; allowed_project_ids: string[] | null }> => {
+		const allowsWrite = params.requestedScopes.includes(OAUTH_SCOPES.write)
+		if (params.permission === 'read_write' && !allowsWrite) {
+			throw new BadRequestError('Cannot grant write permission when client only requested read access')
+		}
+
+		const effectiveScopes =
+			params.permission === 'read_only'
+				? params.requestedScopes.filter((scope) => scope !== OAUTH_SCOPES.write)
+				: [...params.requestedScopes]
+
+		if (!effectiveScopes.includes(OAUTH_SCOPES.read) && !effectiveScopes.includes(OAUTH_SCOPES.write)) {
+			effectiveScopes.push(OAUTH_SCOPES.read)
+		}
+
+		let validatedProjectIds: string[] | null = null
+		if (params.projectIds !== null) {
+			const uniqueIds = Array.from(new Set(params.projectIds.map((id) => id.toLowerCase())))
+			if (uniqueIds.length === 0) {
+				throw new BadRequestError('Select at least one project or choose All projects')
+			}
+			const memberProjects = await db
+				.select({ id: projects.id })
+				.from(projects)
+				.innerJoin(
+					projectMembers,
+					and(eq(projectMembers.projectId, projects.id), isNull(projectMembers.deletedAt)),
+				)
+				.where(
+					and(
+						eq(projectMembers.userId, params.userId),
+						isNull(projects.deletedAt),
+						inArray(projects.id, uniqueIds),
+					),
+				)
+			if (memberProjects.length !== uniqueIds.length) {
+				throw new BadRequestError('One or more selected projects are not accessible')
+			}
+			validatedProjectIds = uniqueIds
+		}
+
+		const existing = await db
+			.select({ id: oauthConsents.id })
+			.from(oauthConsents)
+			.where(and(eq(oauthConsents.userId, params.userId), eq(oauthConsents.clientId, params.clientId)))
+			.limit(1)
+
+		if (existing.length > 0) {
+			await db
+				.update(oauthConsents)
+				.set({
+					scopes: effectiveScopes,
+					allowedProjectIds: validatedProjectIds,
+					updatedAt: new Date(),
+				})
+				.where(and(eq(oauthConsents.userId, params.userId), eq(oauthConsents.clientId, params.clientId)))
+		} else {
+			await db.insert(oauthConsents).values({
+				id: crypto.randomUUID(),
+				clientId: params.clientId,
+				userId: params.userId,
+				scopes: effectiveScopes,
+				allowedProjectIds: validatedProjectIds,
+			})
+		}
+
+		return {
+			ok: true,
+			scopes: effectiveScopes,
+			allowed_project_ids: validatedProjectIds,
+		}
+	},
+
 	list: async (db: Db, userId: string): Promise<OAuthConnection[]> => {
 		const rows = await db
 			.select({
@@ -33,6 +134,7 @@ export const OAuthConnectionsService = {
 				clientName: oauthClients.name,
 				redirectUris: oauthClients.redirectUris,
 				scopes: oauthConsents.scopes,
+				allowedProjectIds: oauthConsents.allowedProjectIds,
 				createdAt: oauthConsents.createdAt,
 			})
 			.from(oauthConsents)
@@ -45,6 +147,7 @@ export const OAuthConnectionsService = {
 			client_name: row.clientName ?? null,
 			redirect_host: extractRedirectHost(row.redirectUris?.[0]),
 			scopes: row.scopes ?? [],
+			allowed_project_ids: row.allowedProjectIds ?? null,
 			created_at: row.createdAt ? row.createdAt.toISOString() : null,
 		}))
 	},
