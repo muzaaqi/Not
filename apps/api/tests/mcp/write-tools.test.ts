@@ -101,6 +101,7 @@ function makeNoteFixture(projectId = projectA, body = '# Hello', version = 1) {
 		body_markdown: body,
 		color: null,
 		pinned_at: null,
+		is_context: false,
 		created_by: 'agent' as const,
 		created_by_label: 'claude-rw',
 		created_at: baseRow.createdAt.toISOString(),

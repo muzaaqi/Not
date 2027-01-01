@@ -19,6 +19,7 @@ export const NoteSchema = z.object({
 	body_markdown: z.string(),
 	color: CardColorSchema.nullable(),
 	pinned_at: z.iso.datetime().nullable(),
+	is_context: z.boolean(),
 	created_by: z.enum(['human', 'agent']),
 	created_by_label: z.string().nullable(),
 	created_at: z.iso.datetime(),
@@ -33,6 +34,7 @@ export const NoteSummarySchema = z.object({
 	body_preview: z.string(),
 	color: CardColorSchema.nullable(),
 	pinned_at: z.iso.datetime().nullable(),
+	is_context: z.boolean(),
 	created_by: z.enum(['human', 'agent']),
 	created_by_label: z.string().nullable(),
 	created_at: z.iso.datetime(),
@@ -62,6 +64,7 @@ export const CreateNoteBodySchema = z.object({
 	body_markdown: NoteBodyMarkdownSchema.optional(),
 	color: NullableCardColorInputSchema,
 	pinned: z.boolean().optional(),
+	is_context: z.boolean().optional(),
 })
 
 export const UpdateNoteBodySchema = z
@@ -71,13 +74,15 @@ export const UpdateNoteBodySchema = z
 		body_markdown: NoteBodyMarkdownSchema.optional(),
 		color: NullableCardColorInputSchema,
 		pinned: z.boolean().optional(),
+		is_context: z.boolean().optional(),
 	})
 	.refine(
 		(payload) =>
 			payload.title !== undefined ||
 			payload.body_markdown !== undefined ||
 			payload.color !== undefined ||
-			payload.pinned !== undefined,
+			payload.pinned !== undefined ||
+			payload.is_context !== undefined,
 		{ message: 'At least one field must be provided for update' },
 	)
 

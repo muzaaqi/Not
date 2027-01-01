@@ -3,12 +3,13 @@ import { z } from 'zod'
 import type { Db } from '../db/client'
 import { type ActorContext, assertActorProjectScope, PERMISSIONS } from '../middleware/auth'
 import { TaskStatusSchema } from '../modules/tasks/model'
-import { ConflictError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
+import { ConflictError, MAX_EXPECTED_VERSION, MAX_PG_INT, versionConflictError } from '../utils/errors'
 import {
 	assertUnarchivedProject,
 	executeIdempotentWrite,
 	type McpWriteServices,
 	runWriteTool,
+	toBoundedTaskOutput,
 } from './write-tools'
 
 const IdempotencyKeySchema = z.string().trim().min(1).max(128).optional()
@@ -25,6 +26,8 @@ const MoveTaskInputSchema = z.object({
 
 const DuplicateTaskInputSchema = z.object({
 	task_id: z.uuid(),
+	status: TaskStatusSchema.default('todo'),
+	verbose: z.boolean().optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
 })
@@ -97,7 +100,7 @@ export function registerExtraTaskWriteTools(
 							throw new ConflictError('Task is already in the target project')
 						}
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						const sourceProject = await services.getProject(db, actor.userId, existing.project_id)
 						const targetProject = await services.getProject(db, actor.userId, args.target_project_id)
@@ -183,7 +186,15 @@ export function registerExtraTaskWriteTools(
 						}
 					},
 					execute: async (transaction) => {
-						const duplicated = await services.duplicateTask(transaction, actor.userId, args.task_id, actor)
+						const duplicatedResult = services.duplicateTaskWithCount
+							? await services.duplicateTaskWithCount(transaction, actor.userId, args.task_id, actor, {
+									status: args.status,
+								})
+							: {
+									task: await services.duplicateTask(transaction, actor.userId, args.task_id, actor),
+									copiedSubtaskCount: 0,
+								}
+						const duplicated = duplicatedResult.task
 						await services.recordActivity(transaction, {
 							userId: actor.userId,
 							apiKeyId: actor.apiKeyId,
@@ -199,10 +210,14 @@ export function registerExtraTaskWriteTools(
 								title: duplicated.title,
 								status: duplicated.status,
 								color: duplicated.color,
+								copied_subtask_count: duplicatedResult.copiedSubtaskCount,
 								version: duplicated.version,
 							},
 						})
-						return { task: duplicated }
+						return {
+							task: args.verbose ? duplicated : toBoundedTaskOutput(duplicated),
+							copied_subtask_count: duplicatedResult.copiedSubtaskCount,
+						}
 					},
 				})
 			}),
@@ -307,14 +322,19 @@ export function registerExtraTaskWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
+						const impact = services.countTaskDeleteImpact
+							? await services.countTaskDeleteImpact(db, existing.id)
+							: { affectedSubtaskCount: 0, affectedLinkCount: 0 }
 						return {
 							action: 'delete_task',
 							task_id: existing.id,
 							project_id: existing.project_id,
 							title: existing.title,
 							current_version: existing.version,
+							affected_subtask_count: impact.affectedSubtaskCount,
+							affected_link_count: impact.affectedLinkCount,
 						}
 					},
 					execute: async (transaction) => {
@@ -326,6 +346,9 @@ export function registerExtraTaskWriteTools(
 							position: existing.position,
 							parent_id: existing.parent_id,
 						}
+						const impact = services.countTaskDeleteImpact
+							? await services.countTaskDeleteImpact(transaction, existing.id)
+							: { affectedSubtaskCount: 0, affectedLinkCount: 0 }
 						const deleted = await services.removeTask(
 							transaction,
 							actor.userId,
@@ -347,7 +370,11 @@ export function registerExtraTaskWriteTools(
 								version: deleted.version,
 							},
 						})
-						return { deleted }
+						return {
+							deleted,
+							affected_subtask_count: impact.affectedSubtaskCount,
+							affected_link_count: impact.affectedLinkCount,
+						}
 					},
 				})
 			}),

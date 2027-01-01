@@ -1,7 +1,7 @@
-import { and, desc, eq, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNotNull, isNull, lt, ne, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db/client'
-import { noteRevisions, notes, projectMembers, projects } from '../../db/schema'
+import { noteRevisions, notes, projectMembers, projects, taskNoteLinks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import type { CardColor } from '../../utils/card-color'
 import { ConflictError, HttpError, UnprocessableError } from '../../utils/errors'
@@ -83,6 +83,7 @@ type NoteBaseWireRow = Pick<
 	| 'title'
 	| 'color'
 	| 'pinnedAt'
+	| 'isContext'
 	| 'createdBy'
 	| 'createdByLabel'
 	| 'createdAt'
@@ -103,6 +104,7 @@ const noteBaseSelect = {
 	title: notes.title,
 	color: notes.color,
 	pinnedAt: notes.pinnedAt,
+	isContext: notes.isContext,
 	createdBy: notes.createdBy,
 	createdByLabel: notes.createdByLabel,
 	createdAt: notes.createdAt,
@@ -130,6 +132,7 @@ export function toNote(row: NoteWireRow): Note {
 		body_markdown: row.bodyMarkdown,
 		color: row.color,
 		pinned_at: row.pinnedAt ? row.pinnedAt.toISOString() : null,
+		is_context: row.isContext,
 		created_by: row.createdBy,
 		created_by_label: row.createdByLabel,
 		created_at: row.createdAt.toISOString(),
@@ -146,6 +149,7 @@ function toNoteSummary(row: NoteSummaryWireRow): NoteSummary {
 		body_preview: row.bodyPreview,
 		color: row.color,
 		pinned_at: row.pinnedAt ? row.pinnedAt.toISOString() : null,
+		is_context: row.isContext,
 		created_by: row.createdBy,
 		created_by_label: row.createdByLabel,
 		created_at: row.createdAt.toISOString(),
@@ -205,6 +209,30 @@ async function requireMemberNote(
 	return row
 }
 
+async function clearProjectContextNote(
+	transaction: Db,
+	projectId: string,
+	exceptNoteId: string | null,
+	now: Date,
+): Promise<void> {
+	const conditions: SQL[] = [
+		eq(notes.projectId, projectId),
+		eq(notes.isContext, true),
+		isNull(notes.deletedAt),
+	]
+	if (exceptNoteId !== null) {
+		conditions.push(ne(notes.id, exceptNoteId))
+	}
+	await transaction
+		.update(notes)
+		.set({
+			isContext: false,
+			updatedAt: now,
+			version: sql`${notes.version} + 1`,
+		})
+		.where(and(...conditions))
+}
+
 async function insertNoteRow(
 	db: Db,
 	projectId: string,
@@ -212,6 +240,9 @@ async function insertNoteRow(
 	actor: ActorContext,
 	now: Date,
 ): Promise<Note> {
+	if (body.is_context === true) {
+		await clearProjectContextNote(db, projectId, null, now)
+	}
 	const [created] = await db
 		.insert(notes)
 		.values({
@@ -220,6 +251,7 @@ async function insertNoteRow(
 			bodyMarkdown: body.body_markdown ?? '',
 			color: body.color ?? null,
 			pinnedAt: body.pinned ? now : null,
+			isContext: body.is_context === true,
 			createdBy: actor.kind,
 			createdByUserId: actor.userId,
 			createdByApiKeyId: actor.apiKeyId,
@@ -318,11 +350,14 @@ export const NotesService = {
 		db: Db,
 		userId: string,
 		projectId: string,
-		options: { cursor?: string; limit?: number } = {},
+		options: { cursor?: string; limit?: number; excludeNoteId?: string } = {},
 	): Promise<PaginatedNoteSummaries> => {
 		await assertProjectMember(db, userId, projectId)
 		const limit = resolvePageLimit(options.limit)
 		const conditions: SQL[] = [eq(notes.projectId, projectId), isNull(notes.deletedAt)]
+		if (options.excludeNoteId !== undefined) {
+			conditions.push(ne(notes.id, options.excludeNoteId))
+		}
 		if (options.cursor !== undefined) {
 			conditions.push(buildNoteCursorCondition(options.cursor))
 		}
@@ -384,6 +419,12 @@ export const NotesService = {
 			if (body.body_markdown !== undefined) patch.bodyMarkdown = body.body_markdown
 			if (body.color !== undefined) patch.color = body.color
 			if (body.pinned !== undefined) patch.pinnedAt = body.pinned ? (existing.pinnedAt ?? now) : null
+			if (body.is_context === true) {
+				await clearProjectContextNote(transaction, existing.projectId, noteId, now)
+				patch.isContext = true
+			} else if (body.is_context === false) {
+				patch.isContext = false
+			}
 
 			const [updated] = await transaction
 				.update(notes)
@@ -497,6 +538,7 @@ export const NotesService = {
 				.update(notes)
 				.set({
 					projectId: body.target_project_id,
+					isContext: false,
 					updatedAt: now,
 					version: sql`${notes.version} + 1`,
 				})
@@ -693,10 +735,18 @@ export const NotesService = {
 		const [row] = await db
 			.select(noteSelect)
 			.from(notes)
-			.where(and(eq(notes.projectId, projectId), isNull(notes.deletedAt), sql`${notes.pinnedAt} IS NOT NULL`))
-			.orderBy(desc(notes.pinnedAt), desc(notes.updatedAt), desc(notes.id))
+			.where(and(eq(notes.projectId, projectId), isNull(notes.deletedAt), eq(notes.isContext, true)))
+			.orderBy(desc(notes.updatedAt), desc(notes.id))
 			.limit(1)
 		return row ? toNote(row) : null
+	},
+
+	countDeleteImpact: async (db: Db, noteId: string): Promise<{ affectedLinkCount: number }> => {
+		const [linkCountRow] = await db
+			.select({ total: count() })
+			.from(taskNoteLinks)
+			.where(and(eq(taskNoteLinks.noteId, noteId), isNull(taskNoteLinks.deletedAt)))
+		return { affectedLinkCount: Number(linkCountRow?.total ?? 0) }
 	},
 
 	listRevisions: async (

@@ -14,10 +14,16 @@ import { LinksService } from '../modules/links/service'
 import { MAX_NOTE_BODY_CHARS, NOTE_BODY_PREVIEW_LENGTH, type Note } from '../modules/notes/model'
 import { buildAppendedMarkdown, NotesService } from '../modules/notes/service'
 import { ProjectsService } from '../modules/projects/service'
-import { TaskStatusSchema } from '../modules/tasks/model'
+import { type Task, TaskStatusSchema } from '../modules/tasks/model'
 import { TasksService } from '../modules/tasks/service'
 import { NullableCardColorInputSchema } from '../utils/card-color'
-import { ConflictError, HttpError, MAX_EXPECTED_VERSION, MAX_PG_INT } from '../utils/errors'
+import {
+	ConflictError,
+	HttpError,
+	MAX_EXPECTED_VERSION,
+	MAX_PG_INT,
+	versionConflictError,
+} from '../utils/errors'
 import type { AgentPushSummary, PushDispatcher, TaskStatusValue } from '../utils/fcm'
 import {
 	createRealtimeEvent,
@@ -43,6 +49,7 @@ const CreateTaskInputSchema = z.object({
 	status: TaskStatusSchema.optional(),
 	color: NullableCardColorInputSchema,
 	parent_id: z.uuid().nullable().optional(),
+	verbose: z.boolean().optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
 })
@@ -55,6 +62,7 @@ const UpdateTaskInputSchema = z.object({
 	status: TaskStatusSchema.optional(),
 	color: NullableCardColorInputSchema,
 	position: z.number().int().min(0).max(MAX_PG_INT).optional(),
+	verbose: z.boolean().optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
 })
@@ -65,6 +73,8 @@ const CreateNoteInputSchema = z.object({
 	body_markdown: z.string().max(MAX_NOTE_BODY_CHARS).optional(),
 	color: NullableCardColorInputSchema,
 	pinned: z.boolean().optional(),
+	is_context: z.boolean().optional(),
+	task_id: z.uuid().optional(),
 	idempotency_key: IdempotencyKeySchema,
 	dry_run: z.boolean().optional(),
 })
@@ -96,6 +106,10 @@ export type McpWriteServices = {
 	updateTask: typeof TasksService.update
 	moveTask: typeof TasksService.move
 	duplicateTask: typeof TasksService.duplicate
+	duplicateTaskWithCount?: typeof TasksService.duplicateWithCount
+	countTaskDeleteImpact?: typeof TasksService.countDeleteImpact
+	countNoteDeleteImpact?: typeof NotesService.countDeleteImpact
+	countProjectDeleteImpact?: typeof ProjectsService.countDeleteImpact
 	reorderTasks: typeof TasksService.reorder
 	removeTask: typeof TasksService.remove
 	createNote: typeof NotesService.create
@@ -125,6 +139,10 @@ const defaultMcpWriteServices: McpWriteServices = {
 	updateTask: TasksService.update,
 	moveTask: TasksService.move,
 	duplicateTask: TasksService.duplicate,
+	duplicateTaskWithCount: TasksService.duplicateWithCount,
+	countTaskDeleteImpact: TasksService.countDeleteImpact,
+	countNoteDeleteImpact: NotesService.countDeleteImpact,
+	countProjectDeleteImpact: ProjectsService.countDeleteImpact,
 	reorderTasks: TasksService.reorder,
 	removeTask: TasksService.remove,
 	createNote: NotesService.create,
@@ -158,8 +176,25 @@ export function toBoundedNoteOutput(note: Note) {
 		body_length: note.body_markdown.length,
 		color: note.color,
 		pinned_at: note.pinned_at,
+		is_context: note.is_context,
 		version: note.version,
 		updated_at: note.updated_at,
+	}
+}
+
+export function toBoundedTaskOutput(task: Task) {
+	return {
+		id: task.id,
+		project_id: task.project_id,
+		parent_id: task.parent_id,
+		title: task.title,
+		status: task.status,
+		description_preview: truncateUtf16Safe(task.description, NOTE_BODY_PREVIEW_LENGTH),
+		description_length: task.description.length,
+		color: task.color,
+		position: task.position,
+		version: task.version,
+		updated_at: task.updated_at,
 	}
 }
 
@@ -499,7 +534,7 @@ export function registerWriteTools(
 								version: task.version,
 							},
 						})
-						return { task }
+						return { task: args.verbose ? task : toBoundedTaskOutput(task) }
 					},
 				})
 			}),
@@ -545,7 +580,7 @@ export function registerWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						return {
 							action: 'update_task',
@@ -600,7 +635,7 @@ export function registerWriteTools(
 								version: updated.version,
 							},
 						})
-						return { task: updated }
+						return { task: args.verbose ? updated : toBoundedTaskOutput(updated) }
 					},
 				})
 			}),
@@ -610,67 +645,107 @@ export function registerWriteTools(
 		'create_note',
 		{
 			description:
-				'Create a Markdown note in a project. Title max 200 chars, body max 200000 chars. Returns bounded { note: { id, project_id, title, body_preview (max 240 chars), body_length, color, pinned_at, version, updated_at } } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scope: notes:write.',
+				'Create a Markdown note in a project. Title max 200 chars, body max 200000 chars. Optionally set is_context: true to mark it as the single project context note, or pass task_id to link it atomically (requires tasks:write as well). Returns bounded { note, link? } or { dry_run, valid, preview }. Supports dry_run and idempotency_key. Requires scope: notes:write (plus tasks:write when task_id is set).',
 			inputSchema: CreateNoteInputSchema,
 		},
 		(args) =>
-			runWriteTool(actor, PERMISSIONS.notesWrite, async () => {
-				const project = await services.getProject(db, actor.userId, args.project_id)
-				assertActorProjectScope(actor, project.id)
-				return executeIdempotentWrite({
-					db,
-					actor,
-					toolName: 'create_note',
-					idempotencyKey: args.idempotency_key,
-					requestPayload: {
-						project_id: args.project_id,
-						title: args.title,
-						body_markdown: args.body_markdown,
-						color: args.color,
-						pinned: args.pinned,
-					},
-					dryRun: args.dry_run,
-					services,
-					validateDryRun: async () => {
-						assertUnarchivedProject(project)
-						return {
-							action: 'create_note',
+			runWriteTool(
+				actor,
+				args.task_id ? [...PERMISSIONS.notesWrite, ...PERMISSIONS.tasksWrite] : PERMISSIONS.notesWrite,
+				async () => {
+					const project = await services.getProject(db, actor.userId, args.project_id)
+					assertActorProjectScope(actor, project.id)
+					if (args.task_id) {
+						const targetTask = await services.getTask(db, actor.userId, args.task_id)
+						assertActorProjectScope(actor, targetTask.project_id)
+						if (targetTask.project_id !== args.project_id) {
+							throw new ConflictError('Task and note must belong to the same project')
+						}
+					}
+					return executeIdempotentWrite({
+						db,
+						actor,
+						toolName: 'create_note',
+						idempotencyKey: args.idempotency_key,
+						requestPayload: {
 							project_id: args.project_id,
 							title: args.title,
-							color: args.color ?? null,
-						}
-					},
-					execute: async (transaction) => {
-						const note = await services.createNote(
-							transaction,
-							args.project_id,
-							{
+							body_markdown: args.body_markdown,
+							color: args.color,
+							pinned: args.pinned,
+							is_context: args.is_context,
+							task_id: args.task_id,
+						},
+						dryRun: args.dry_run,
+						services,
+						validateDryRun: async () => {
+							assertUnarchivedProject(project)
+							return {
+								action: 'create_note',
+								project_id: args.project_id,
 								title: args.title,
-								body_markdown: args.body_markdown,
-								color: args.color,
-								pinned: args.pinned,
-							},
-							actor,
-						)
-						await services.recordActivity(transaction, {
-							userId: actor.userId,
-							apiKeyId: actor.apiKeyId,
-							apiKeyLabel: actor.label,
-							projectId: note.project_id,
-							entityType: 'note',
-							entityId: note.id,
-							action: 'create_note',
-							beforeSnapshot: null,
-							afterSnapshot: {
-								title: note.title,
-								color: note.color,
-								version: note.version,
-							},
-						})
-						return { note: toBoundedNoteOutput(note) }
-					},
-				})
-			}),
+								color: args.color ?? null,
+								is_context: args.is_context ?? false,
+								task_id: args.task_id ?? null,
+							}
+						},
+						execute: async (transaction) => {
+							const note = await services.createNote(
+								transaction,
+								args.project_id,
+								{
+									title: args.title,
+									body_markdown: args.body_markdown,
+									color: args.color,
+									pinned: args.pinned,
+									is_context: args.is_context,
+								},
+								actor,
+							)
+							await services.recordActivity(transaction, {
+								userId: actor.userId,
+								apiKeyId: actor.apiKeyId,
+								apiKeyLabel: actor.label,
+								projectId: note.project_id,
+								entityType: 'note',
+								entityId: note.id,
+								action: 'create_note',
+								beforeSnapshot: null,
+								afterSnapshot: {
+									title: note.title,
+									color: note.color,
+									is_context: note.is_context,
+									version: note.version,
+								},
+							})
+							if (args.task_id) {
+								const link = await services.createLink(
+									transaction,
+									{ task_id: args.task_id, note_id: note.id },
+									actor,
+								)
+								await services.recordActivity(transaction, {
+									userId: actor.userId,
+									apiKeyId: actor.apiKeyId,
+									apiKeyLabel: actor.label,
+									projectId: link.project_id,
+									entityType: 'link',
+									entityId: link.id,
+									action: 'link_task_note',
+									beforeSnapshot: null,
+									afterSnapshot: {
+										task_id: link.task_id,
+										note_id: link.note_id,
+										version: link.version,
+									},
+								})
+								return { note: toBoundedNoteOutput(note), link }
+							}
+							return { note: toBoundedNoteOutput(note) }
+						},
+					})
+				},
+			),
 	)
 
 	server.registerTool(
@@ -701,7 +776,7 @@ export function registerWriteTools(
 						const project = await services.getProject(db, actor.userId, existing.project_id)
 						assertUnarchivedProject(project)
 						if (existing.version !== args.expected_version) {
-							throw new ConflictError('Version conflict')
+							throw versionConflictError(existing.version)
 						}
 						buildAppendedMarkdown(existing.body_markdown, args.content, args.separator)
 						return {

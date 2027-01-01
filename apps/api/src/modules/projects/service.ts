@@ -1,7 +1,7 @@
-import { and, desc, eq, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, count, desc, eq, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db/client'
-import { projectMembers, projects } from '../../db/schema'
+import { notes, projectMembers, projects, tasks } from '../../db/schema'
 import type { ActorContext } from '../../middleware/auth'
 import { CardColorSchema } from '../../utils/card-color'
 import { ConflictError } from '../../utils/errors'
@@ -273,6 +273,24 @@ export const ProjectsService = {
 			if (!updated) throw new ConflictError('Version conflict')
 			return toProject(updated)
 		})
+	},
+
+	countDeleteImpact: async (
+		db: Db,
+		projectId: string,
+	): Promise<{ affectedTaskCount: number; affectedNoteCount: number }> => {
+		const [taskCountRow] = await db
+			.select({ total: count() })
+			.from(tasks)
+			.where(and(eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+		const [noteCountRow] = await db
+			.select({ total: count() })
+			.from(notes)
+			.where(and(eq(notes.projectId, projectId), isNull(notes.deletedAt)))
+		return {
+			affectedTaskCount: Number(taskCountRow?.total ?? 0),
+			affectedNoteCount: Number(noteCountRow?.total ?? 0),
+		}
 	},
 
 	remove: async (

@@ -21,6 +21,7 @@ export const TaskSearchResultSchema = z.object({
 	title: z.string(),
 	description_preview: z.string(),
 	status: TaskStatusSchema,
+	version: z.number().int(),
 	updated_at: z.iso.datetime(),
 	rank: z.number(),
 })
@@ -34,6 +35,7 @@ export const NoteSearchResultSchema = z.object({
 	title: z.string(),
 	body_preview: z.string(),
 	pinned_at: z.iso.datetime().nullable(),
+	version: z.number().int(),
 	updated_at: z.iso.datetime(),
 	rank: z.number(),
 })

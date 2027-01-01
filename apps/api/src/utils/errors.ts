@@ -19,6 +19,14 @@ export class ConflictError extends HttpError {
 	}
 }
 
+export function versionConflictError(currentVersion?: number): ConflictError {
+	return new ConflictError(
+		currentVersion !== undefined
+			? `Version conflict (current_version: ${currentVersion})`
+			: 'Version conflict',
+	)
+}
+
 export class BadRequestError extends HttpError {
 	constructor(message = 'Bad request') {
 		super(400, message, 'BadRequestError')

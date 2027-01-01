@@ -35,6 +35,7 @@ export const MCP_TOOL_INSTRUCTIONS =
 
 const GetProjectStateInputSchema = z.object({
 	project_id: z.uuid(),
+	include_context: z.boolean().default(true),
 })
 
 const ListProjectsInputSchema = z.object({
@@ -210,10 +211,10 @@ export function registerReadTools(
 		'get_project_state',
 		{
 			description:
-				'Return a bounded project snapshot: metadata, optional pinned context_note (body capped at 8,000 chars), board status counts, up to 15 in-progress tasks, up to 15 next todo tasks, up to 20 open subtasks (task descriptions previewed to 240 chars), up to 10 recent note summaries (body_preview to 240 chars), and truncation flags. Requires scopes: projects:read, tasks:read, notes:read.',
+				'Return a bounded project snapshot: metadata, optional context_note (body capped at 8,000 chars; excluded from recent_notes), board status counts, up to 15 in-progress tasks, up to 15 next todo tasks, up to 20 open subtasks (task descriptions previewed to 240 chars), up to 10 recent note summaries (body_preview to 240 chars), and truncation flags. Set include_context: false to skip context_note. Requires scopes: projects:read, tasks:read, notes:read.',
 			inputSchema: GetProjectStateInputSchema,
 		},
-		({ project_id }) =>
+		({ project_id, include_context }) =>
 			runTool(actor, PERMISSIONS.projectStateRead, async () => {
 				const project = await services.getProject(db, actor.userId, project_id)
 				assertActorProjectScope(actor, project.id)
@@ -222,10 +223,13 @@ export function registerReadTools(
 					nextTasksLimit: MAX_STATE_NEXT_TASKS,
 					openSubtasksLimit: MAX_STATE_OPEN_SUBTASKS,
 				})
+				const rawContextNote = include_context
+					? await services.getProjectContextNote(db, actor.userId, project_id)
+					: null
 				const recentNotesPage = await services.listNotesByProject(db, actor.userId, project_id, {
 					limit: MAX_STATE_RECENT_NOTES,
+					excludeNoteId: rawContextNote?.id,
 				})
-				const rawContextNote = await services.getProjectContextNote(db, actor.userId, project_id)
 				const contextNote = rawContextNote
 					? {
 							id: rawContextNote.id,
@@ -235,6 +239,7 @@ export function registerReadTools(
 							body_truncated: rawContextNote.body_markdown.length > MAX_MCP_CONTEXT_NOTE_CHARS,
 							color: rawContextNote.color,
 							pinned_at: rawContextNote.pinned_at,
+							is_context: rawContextNote.is_context,
 							updated_at: rawContextNote.updated_at,
 							version: rawContextNote.version,
 						}

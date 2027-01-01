@@ -23,6 +23,7 @@ describe('toNote', () => {
 			body_markdown: baseNoteRow.bodyMarkdown,
 			color: null,
 			pinned_at: null,
+			is_context: false,
 			created_by: 'human',
 			created_by_label: null,
 			created_at: '2026-12-20T10:00:00.000Z',
