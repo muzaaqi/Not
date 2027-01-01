@@ -69,4 +69,20 @@ describe('createAuth API key hooks', () => {
 		)
 		expect(response.status).toBe(401)
 	})
+
+	it('exposes OAuth server config and disables POST /api/auth/token', async () => {
+		const auth = createAuth(throwingDb, dummyAuthConfig, ['http://localhost:3001'])
+		expect(typeof auth.api.getOAuthServerConfig).toBe('function')
+
+		const response = await auth.handler(
+			new Request('http://localhost:3001/api/auth/token', {
+				method: 'POST',
+				headers: {
+					'content-type': 'application/json',
+					origin: 'http://localhost:3001',
+				},
+			}),
+		)
+		expect(response.status).toBe(404)
+	})
 })

@@ -1,15 +1,27 @@
 import { apiKey } from '@better-auth/api-key'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
+import { mcp } from '@better-auth/mcp'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
-import { bearer } from 'better-auth/plugins'
+import { bearer, jwt } from 'better-auth/plugins'
 import type { Db } from '../db/client'
 import { accounts, apikeys, rateLimits, sessions, users, verifications } from '../db/schema/auth'
+import {
+	jwks,
+	oauthAccessTokens,
+	oauthClientAssertions,
+	oauthClientResources,
+	oauthClients,
+	oauthConsents,
+	oauthRefreshTokens,
+	oauthResources,
+} from '../db/schema/oauth'
 import { ensureInboxProject } from '../modules/projects/inbox'
 import type { AuthConfig } from './env'
 
 const DEFAULT_API_KEY_EXPIRATION_SECONDS = 60 * 60 * 24 * 90
 const API_KEY_PREFIX = 'not_'
+const OAUTH_SCOPES = ['openid', 'profile', 'offline_access', 'not:read', 'not:write']
 
 const authSchema = {
 	users,
@@ -18,13 +30,24 @@ const authSchema = {
 	verifications,
 	apikeys,
 	rateLimits,
+	jwks,
+	jwkss: jwks,
+	oauthClients,
+	oauthResources,
+	oauthClientResources,
+	oauthRefreshTokens,
+	oauthAccessTokens,
+	oauthConsents,
+	oauthClientAssertions,
 }
 
 export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] = []) {
+	const resourceUrl = `${config.baseUrl.replace(/\/+$/, '')}/mcp`
 	return betterAuth({
 		secret: config.secret,
 		baseURL: config.baseUrl,
 		trustedOrigins,
+		disabledPaths: ['/token'],
 		database: drizzleAdapter(db, {
 			provider: 'pg',
 			usePlural: true,
@@ -53,6 +76,17 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 		},
 		plugins: [
 			bearer(),
+			jwt({
+				disableSettingJwtHeader: true,
+			}),
+			mcp({
+				loginPage: '/oauth/sign-in',
+				consentPage: '/oauth/consent',
+				resource: resourceUrl,
+				scopes: OAUTH_SCOPES,
+				allowDynamicClientRegistration: true,
+				allowUnauthenticatedClientRegistration: true,
+			}),
 			apiKey({
 				defaultPrefix: API_KEY_PREFIX,
 				requireName: true,
