@@ -33,7 +33,7 @@ Before creating or editing anything:
 - **Pinned Notes (`pinned: true`, multiple allowed):** Separate from `is_context`. Used only to keep important notes near the top of the Notes list for human users.
 - **Technical Notes:** Store runbooks, checklists, architecture notes, and research in Markdown notes. Pass `task_id` on `create_note` to create and link atomically (requires both `notes:write` and `tasks:write`).
 - **Tasks (top-level):** Represent meaningful deliverables or work items with clear titles and brief descriptions.
-- **Subtasks (1 level only):** Break large tasks into concrete, checkable steps using `parent_id` pointing to a top-level task, or pass optional `subtasks` (max 20) on `create_task` to create a top-level task and its subtasks atomically in one transaction. Nested subtasks are rejected.
+- **Subtasks (1 level only):** Break large tasks into concrete, checkable steps using `parent_id` pointing to a top-level task, or pass optional `subtasks` (max 20) on `create_task` to create a top-level task and its subtasks atomically in one transaction (`dry_run: true` validates all items and reports `subtask_count`; `idempotency_key` covers the entire batch). Nested subtasks are rejected.
 
 ### Card Color Conventions
 

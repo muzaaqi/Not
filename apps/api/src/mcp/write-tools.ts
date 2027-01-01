@@ -51,12 +51,8 @@ const CreateSubtaskInputSchema = z.object({
 	color: NullableCardColorInputSchema,
 })
 
-export const CreateTaskInputSchema = z.object({
+export const CreateTaskInputSchema = CreateSubtaskInputSchema.extend({
 	project_id: z.uuid(),
-	title: z.string().trim().min(1).max(200),
-	description: z.string().trim().max(10_000).optional(),
-	status: TaskStatusSchema.optional(),
-	color: NullableCardColorInputSchema,
 	parent_id: z.uuid().nullable().optional(),
 	subtasks: z.array(CreateSubtaskInputSchema).max(MAX_BATCH_CREATE_SUBTASKS).optional(),
 	verbose: z.boolean().optional(),
@@ -487,11 +483,11 @@ export function registerWriteTools(
 		(args) =>
 			runWriteTool(actor, PERMISSIONS.tasksWrite, async () => {
 				const requestedSubtasks = args.subtasks ?? []
+				const project = await services.getProject(db, actor.userId, args.project_id)
+				assertActorProjectScope(actor, project.id)
 				if (args.parent_id && requestedSubtasks.length > 0) {
 					throw new ConflictError('Subtasks cannot have nested subtasks')
 				}
-				const project = await services.getProject(db, actor.userId, args.project_id)
-				assertActorProjectScope(actor, project.id)
 				return executeIdempotentWrite({
 					db,
 					actor,
@@ -504,7 +500,8 @@ export function registerWriteTools(
 						status: args.status,
 						color: args.color,
 						parent_id: args.parent_id,
-						subtasks: args.subtasks,
+						subtasks: requestedSubtasks.length > 0 ? requestedSubtasks : undefined,
+						verbose: args.verbose ?? false,
 					},
 					dryRun: args.dry_run,
 					services,
@@ -540,49 +537,23 @@ export function registerWriteTools(
 						}
 					},
 					execute: async (transaction) => {
-						const task = await services.createTask(
-							transaction,
-							actor.userId,
-							args.project_id,
-							{
-								title: args.title,
-								description: args.description,
-								status: args.status,
-								color: args.color,
-								parent_id: args.parent_id,
-							},
-							actor,
-						)
-						await services.recordActivity(transaction, {
-							userId: actor.userId,
-							apiKeyId: actor.apiKeyId,
-							apiKeyLabel: actor.label,
-							projectId: task.project_id,
-							entityType: 'task',
-							entityId: task.id,
-							action: 'create_task',
-							beforeSnapshot: null,
-							afterSnapshot: {
-								title: task.title,
-								description: task.description,
-								status: task.status,
-								color: task.color,
-								position: task.position,
-								version: task.version,
-							},
-						})
-						const createdSubtasks: Task[] = []
-						for (const subtaskInput of requestedSubtasks) {
-							const createdSubtask = await services.createTask(
+						const createAndRecordTask = async (input: {
+							title: string
+							description?: string
+							status?: Task['status']
+							color?: Task['color']
+							parentId?: string | null
+						}): Promise<Task> => {
+							const created = await services.createTask(
 								transaction,
 								actor.userId,
 								args.project_id,
 								{
-									title: subtaskInput.title,
-									description: subtaskInput.description,
-									status: subtaskInput.status,
-									color: subtaskInput.color,
-									parent_id: task.id,
+									title: input.title,
+									description: input.description,
+									status: input.status,
+									color: input.color,
+									parent_id: input.parentId,
 								},
 								actor,
 							)
@@ -590,22 +561,46 @@ export function registerWriteTools(
 								userId: actor.userId,
 								apiKeyId: actor.apiKeyId,
 								apiKeyLabel: actor.label,
-								projectId: createdSubtask.project_id,
+								projectId: created.project_id,
 								entityType: 'task',
-								entityId: createdSubtask.id,
+								entityId: created.id,
 								action: 'create_task',
 								beforeSnapshot: null,
 								afterSnapshot: {
-									parent_id: task.id,
-									title: createdSubtask.title,
-									description: createdSubtask.description,
-									status: createdSubtask.status,
-									color: createdSubtask.color,
-									position: createdSubtask.position,
-									version: createdSubtask.version,
+									...(input.parentId ? { parent_id: input.parentId } : {}),
+									title: created.title,
+									description_preview: truncateUtf16Safe(
+										created.description,
+										TASK_DESCRIPTION_PREVIEW_LENGTH,
+									),
+									description_length: created.description.length,
+									status: created.status,
+									color: created.color,
+									position: created.position,
+									version: created.version,
 								},
 							})
-							createdSubtasks.push(createdSubtask)
+							return created
+						}
+
+						const task = await createAndRecordTask({
+							title: args.title,
+							description: args.description,
+							status: args.status,
+							color: args.color,
+							parentId: args.parent_id,
+						})
+						const createdSubtasks: Task[] = []
+						for (const subtaskInput of requestedSubtasks) {
+							createdSubtasks.push(
+								await createAndRecordTask({
+									title: subtaskInput.title,
+									description: subtaskInput.description,
+									status: subtaskInput.status,
+									color: subtaskInput.color,
+									parentId: task.id,
+								}),
+							)
 						}
 						return {
 							task: args.verbose ? task : toBoundedTaskOutput(task),

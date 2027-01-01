@@ -1676,4 +1676,84 @@ describe('create_task batch subtasks (Plan 2)', () => {
 			console.error = originalConsoleError
 		}
 	})
+
+	it('returns Not found for out-of-scope project before nested subtask check', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const result = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectB,
+			parent_id: parentTaskId,
+			title: 'Foreign nested attempt',
+			subtasks: [{ title: 'Nested child' }],
+		})
+		expect(result.isError).toBe(true)
+		expect(readToolText(result)).toBe('Not found')
+	})
+
+	it('normalizes omitted vs empty subtasks and includes verbose in idempotency hash', async () => {
+		const { services } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const omitted = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Idem task',
+			idempotency_key: 'idem-norm-key',
+		})
+		expect(omitted.isError).toBeUndefined()
+		const omittedPayload = JSON.parse(readToolText(omitted)) as Record<string, unknown>
+		expect('subtasks' in omittedPayload).toBe(false)
+
+		const emptyReplay = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Idem task',
+			subtasks: [],
+			idempotency_key: 'idem-norm-key',
+		})
+		expect(emptyReplay.isError).toBeUndefined()
+
+		const verboseMismatch = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Idem task',
+			verbose: true,
+			idempotency_key: 'idem-norm-key',
+		})
+		expect(verboseMismatch.isError).toBe(true)
+	})
+
+	it('bounds description stored in create_task afterSnapshot', async () => {
+		const { services, recordedActivities } = makeFakeServices()
+		const server = new McpServer({ name: 'not-api', version: '0.1.0' })
+		registerWriteTools(server, fakeDb, readWriteAgent, services)
+
+		const hugeDescription = 'x'.repeat(2000)
+		const created = await getRegisteredTool(
+			server,
+			'create_task',
+		)({
+			project_id: projectA,
+			title: 'Bounded snapshot task',
+			description: hugeDescription,
+		})
+		expect(created.isError).toBeUndefined()
+		const snapshot = recordedActivities[0]?.afterSnapshot as Record<string, unknown> | undefined
+		expect(snapshot?.description).toBeUndefined()
+		expect(snapshot?.description_length).toBe(2000)
+		const preview = snapshot?.description_preview
+		expect(typeof preview === 'string' ? preview.length : 0).toBe(240)
+	})
 })
