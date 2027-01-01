@@ -109,7 +109,7 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 		.get('/oauth/sign-in', async ({ request }) => {
 			const nonce = generateCspNonce()
 			const url = new URL(request.url)
-			const oauthQuery = url.searchParams.get('oauth_query') ?? ''
+			const oauthQuery = url.searchParams.get('oauth_query') ?? (url.search ? url.search.slice(1) : '')
 			return htmlResponse(renderSignInPage({ nonce, oauthQuery }), nonce)
 		})
 		.get('/oauth/consent', async ({ request }) => {
