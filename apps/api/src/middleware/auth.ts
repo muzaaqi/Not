@@ -1,7 +1,7 @@
 import { requireMcpAuth } from '@better-auth/mcp'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { Db, DbProvider } from '../db/client'
-import { oauthClients } from '../db/schema/oauth'
+import { oauthClients, oauthConsents } from '../db/schema/oauth'
 import { withDb } from '../db/with-db'
 import { createAuth } from '../utils/auth'
 import type { AuthConfig } from '../utils/env'
@@ -222,6 +222,35 @@ export function assertActorPermissions(actor: ActorContext, required: Permission
 	}
 }
 
+export async function verifyActiveOAuthGrant(
+	db: Db,
+	userId: string,
+	clientId: string,
+	scopes: string[],
+): Promise<{ clientName: string | null } | null> {
+	const [clientRow] = await db
+		.select({ name: oauthClients.name, disabled: oauthClients.disabled })
+		.from(oauthClients)
+		.where(eq(oauthClients.clientId, clientId))
+		.limit(1)
+	if (!clientRow || clientRow.disabled === true) {
+		return null
+	}
+	const [consentRow] = await db
+		.select({ scopes: oauthConsents.scopes })
+		.from(oauthConsents)
+		.where(and(eq(oauthConsents.userId, userId), eq(oauthConsents.clientId, clientId)))
+		.limit(1)
+	if (!consentRow) {
+		return null
+	}
+	const grantedConsentScopes = new Set(consentRow.scopes ?? [])
+	if (scopes.some((scope) => !grantedConsentScopes.has(scope))) {
+		return null
+	}
+	return { clientName: clientRow.name ?? null }
+}
+
 async function defaultVerifyOAuthAccessToken(
 	db: Db,
 	auth: ReturnType<typeof createAuth>,
@@ -264,15 +293,14 @@ async function defaultVerifyOAuthAccessToken(
 		.split(/\s+/)
 		.map((value) => value.trim())
 		.filter((value) => value.length > 0)
-	const [clientRow] = await db
-		.select({ name: oauthClients.name })
-		.from(oauthClients)
-		.where(eq(oauthClients.clientId, clientId))
-		.limit(1)
+	const activeGrant = await verifyActiveOAuthGrant(db, userId, clientId, scopes)
+	if (!activeGrant) {
+		return null
+	}
 	return {
 		userId,
 		clientId,
-		clientName: clientRow?.name ?? null,
+		clientName: activeGrant.clientName,
 		scopes,
 	}
 }

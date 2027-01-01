@@ -290,6 +290,8 @@ abstract final class AppStrings {
   static const String revokeConnectionConfirmBody =
       'This app will lose access to your workspace immediately.';
   static const String connectionRevoked = 'App access revoked';
+  static const String oauthScopeReadOnly = 'Read only';
+  static const String oauthScopeReadWrite = 'Read and write';
   static const String agentActivityTitle = 'Agent activity';
   static const String agentActivitySubtitle =
       'Review and revert changes made by AI agents.';
@@ -670,6 +672,8 @@ abstract final class AppStrings {
     revokeConnectionConfirmTitle,
     revokeConnectionConfirmBody,
     connectionRevoked,
+    oauthScopeReadOnly,
+    oauthScopeReadWrite,
     agentActivityTitle,
     agentActivitySubtitle,
     emptyAgentActivityTitle,

@@ -81,6 +81,58 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		expect(releaseCount()).toBe(1)
 	})
 
+	it('allows a read-only OAuth actor to list tools and rejects create_task', async () => {
+		const { acquireDb } = makeTrackingDbProvider({} as unknown as Db)
+		const app = createApp(acquireDb, {
+			resolveActorOverride: async () => ({
+				userId: 'user-1',
+				kind: 'agent',
+				apiKeyId: null,
+				label: 'Claude',
+				permissions: { projects: ['read'], tasks: ['read'], notes: ['read'] },
+				allowedProjectIds: null,
+			}),
+		})
+
+		const listResponse = await app.handle(
+			new Request('http://localhost/mcp', {
+				method: 'POST',
+				headers: {
+					authorization: 'Bearer header.payload.signature',
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream',
+				},
+				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+			}),
+		)
+		expect(listResponse.status).toBe(200)
+		const listPayload = await parseMcpBody(listResponse)
+		expect(Array.isArray((listPayload.result as { tools?: unknown[] })?.tools)).toBe(true)
+
+		const writeResponse = await app.handle(
+			new Request('http://localhost/mcp', {
+				method: 'POST',
+				headers: {
+					authorization: 'Bearer header.payload.signature',
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream',
+				},
+				body: JSON.stringify({
+					jsonrpc: '2.0',
+					id: 2,
+					method: 'tools/call',
+					params: {
+						name: 'create_task',
+						arguments: { project_id: '00000000-0000-0000-0000-000000000001', title: 'Blocked task' },
+					},
+				}),
+			}),
+		)
+		expect(writeResponse.status).toBe(200)
+		const writePayload = await parseMcpBody(writeResponse)
+		expect((writePayload.result as { isError?: boolean })?.isError).toBe(true)
+	})
+
 	it('returns 429 with security headers and Retry-After when API key is rate limited', async () => {
 		const { acquireDb, releaseCount } = makeTrackingDbProvider({} as unknown as Db)
 		const app = createApp(acquireDb, {

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import type { Db } from '../../src/db/client'
+import { oauthClients, oauthConsents } from '../../src/db/schema/oauth'
 import {
 	assertActorPermissions,
 	assertHumanActor,
 	PERMISSIONS,
 	resolveActor,
+	verifyActiveOAuthGrant,
 } from '../../src/middleware/auth'
 import { ForbiddenError } from '../../src/utils/errors'
 
@@ -169,5 +171,61 @@ describe('resolveActor OAuth support', () => {
 			apiKeyId: null,
 			label: null,
 		})
+	})
+
+	it('rejects disabled clients, revoked consents, and downgraded scopes in verifyActiveOAuthGrant', async () => {
+		const makeGrantDb = (
+			clientRow: { name: string | null; disabled: boolean | null } | null,
+			consentRow: { scopes: string[] } | null,
+		) =>
+			({
+				select: () => ({
+					from: (table: unknown) => ({
+						where: () => ({
+							limit: async () => {
+								if (table === oauthClients) return clientRow ? [clientRow] : []
+								if (table === oauthConsents) return consentRow ? [consentRow] : []
+								return []
+							},
+						}),
+					}),
+				}),
+			}) as unknown as Db
+
+		expect(
+			await verifyActiveOAuthGrant(
+				makeGrantDb({ name: 'Claude', disabled: false }, { scopes: ['openid', 'not:read', 'not:write'] }),
+				'user-1',
+				'client-1',
+				['openid', 'not:read'],
+			),
+		).toEqual({ clientName: 'Claude' })
+
+		expect(
+			await verifyActiveOAuthGrant(
+				makeGrantDb({ name: 'Claude', disabled: true }, { scopes: ['not:read'] }),
+				'user-1',
+				'client-1',
+				['not:read'],
+			),
+		).toBeNull()
+
+		expect(
+			await verifyActiveOAuthGrant(
+				makeGrantDb({ name: 'Claude', disabled: false }, null),
+				'user-1',
+				'client-1',
+				['not:read'],
+			),
+		).toBeNull()
+
+		expect(
+			await verifyActiveOAuthGrant(
+				makeGrantDb({ name: 'Claude', disabled: false }, { scopes: ['not:read'] }),
+				'user-1',
+				'client-1',
+				['not:read', 'not:write'],
+			),
+		).toBeNull()
 	})
 })

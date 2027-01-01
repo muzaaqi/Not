@@ -276,7 +276,7 @@ git commit -m "fix(api): validate dynamic client registration and rate limit OAu
 
 - Produces:
   - `GET /oauth/connections` (human-only via `requireHuman: true`): returns `{ data: OAuthConnection[] }` where each item has `client_id`, `client_name`, `redirect_host`, `scopes`, and `created_at` (ISO 8601 UTC), scoped strictly to `actor.userId`.
-  - `DELETE /oauth/connections/:clientId` (human-only via `requireHuman: true`): deletes the user's `oauth_consents` row and invalidates/deletes all `oauth_refresh_tokens` and `oauth_access_tokens` for `(actor.userId, clientId)`. Returns `204` or `404` if no connection exists for that user.
+  - `DELETE /oauth/connections/:clientId` (human-only via `requireHuman: true`): atomically deletes the user's `oauth_consents`, `oauth_refresh_tokens`, and `oauth_access_tokens` rows inside a DB transaction for `(actor.userId, clientId)`. Returns `200 { revoked: true }` or `404` if no rows exist across those three tables for that user.
   - Mobile `OAuthConnectionsRepository` using the generated `ApiClient`, `oauthConnectionsProvider` (`@riverpod`), and a "Connected apps" section in `SettingsScreen` showing each connected client's name, scope badge, and a destructive Revoke button gated by a confirmation dialog.
 
 - [ ] **Step 1: Write failing API tests**

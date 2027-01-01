@@ -31,6 +31,8 @@ Web assistants such as Claude (`claude.ai` custom connectors) and Gemini Connect
 
 API keys (`Bearer not_<key>`) remain the recommended method for Antigravity and CLI clients.
 
+When deploying the API outside Cloudflare Workers (Docker or standalone Bun), configure your reverse proxy to strip any client-supplied `cf-connecting-ip` header so rate-limit keys cannot be spoofed.
+
 ## Read Tools (10)
 
 | Tool                  | Required Scopes                                                         | Limits                                                                                                                                                                                                        |

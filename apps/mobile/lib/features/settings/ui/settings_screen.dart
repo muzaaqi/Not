@@ -334,6 +334,20 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  void _showMessage(BuildContext context, String message) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger != null && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(message),
+          ),
+        );
+    }
+  }
+
   Future<void> _confirmRevokeConnection(
     BuildContext context,
     WidgetRef ref,
@@ -370,42 +384,20 @@ class SettingsScreen extends ConsumerWidget {
       return;
     }
 
-    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       await ref
           .read(oAuthConnectionsControllerProvider.notifier)
           .revokeConnection(connection.clientId);
-      if (messenger != null && messenger.mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text(AppStrings.connectionRevoked),
-            ),
-          );
+      if (context.mounted) {
+        _showMessage(context, AppStrings.connectionRevoked);
       }
     } on ApiError catch (error) {
-      if (messenger != null && messenger.mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text(error.message),
-            ),
-          );
+      if (context.mounted) {
+        _showMessage(context, error.message);
       }
     } on Object {
-      if (messenger != null && messenger.mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text(AppStrings.errorUnknown),
-            ),
-          );
+      if (context.mounted) {
+        _showMessage(context, AppStrings.errorUnknown);
       }
     }
   }
@@ -1529,8 +1521,8 @@ class _OAuthConnectionRow extends StatelessWidget {
               const SizedBox(height: NotSpacing.xs),
               NotBadge(
                 label: connection.canWrite
-                    ? AppStrings.apiKeyScopeReadWrite
-                    : AppStrings.apiKeyScopeReadOnly,
+                    ? AppStrings.oauthScopeReadWrite
+                    : AppStrings.oauthScopeReadOnly,
                 variant: connection.canWrite
                     ? NotBadgeVariant.doing
                     : NotBadgeVariant.neutral,

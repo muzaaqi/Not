@@ -18,10 +18,10 @@ import {
 } from '../db/schema/oauth'
 import { ensureInboxProject } from '../modules/projects/inbox'
 import type { AuthConfig } from './env'
+import { ALL_OAUTH_SCOPES } from './oauth-scopes'
 
 const DEFAULT_API_KEY_EXPIRATION_SECONDS = 60 * 60 * 24 * 90
 const API_KEY_PREFIX = 'not_'
-const OAUTH_SCOPES = ['openid', 'profile', 'offline_access', 'not:read', 'not:write']
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 const MAX_OAUTH_CLIENT_NAME_LENGTH = 120
 
@@ -119,7 +119,7 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 				loginPage: '/oauth/sign-in',
 				consentPage: '/oauth/consent',
 				resource: resourceUrl,
-				scopes: OAUTH_SCOPES,
+				scopes: ALL_OAUTH_SCOPES,
 				allowDynamicClientRegistration: true,
 				allowUnauthenticatedClientRegistration: true,
 			}),

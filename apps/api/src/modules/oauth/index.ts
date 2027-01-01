@@ -1,11 +1,10 @@
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider'
-import { eq } from 'drizzle-orm'
 import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
-import { oauthClients } from '../../db/schema/oauth'
 import { withDb } from '../../db/with-db'
 import { type AuthProviderOptions, resolveActor, withAuthenticatedDb } from '../../middleware/auth'
 import { createAuth } from '../../utils/auth'
+import { RESOURCE_OAUTH_SCOPES } from '../../utils/oauth-scopes'
 import { withSecurityHeaders } from '../../utils/security-headers'
 import { buildOauthCsp, generateCspNonce } from './csp'
 import {
@@ -15,9 +14,7 @@ import {
 	RevokeOAuthConnectionResponseSchema,
 } from './model'
 import { renderConsentPage, renderErrorPage, renderSignInPage } from './pages'
-import { OAuthConnectionsService } from './service'
-
-const DISCOVERY_SCOPES = ['not:read', 'not:write']
+import { extractRedirectHost, OAuthConnectionsService } from './service'
 
 function htmlResponse(html: string, nonce: string, status = 200): Response {
 	const response = new Response(html, {
@@ -31,13 +28,13 @@ function htmlResponse(html: string, nonce: string, status = 200): Response {
 	return withSecurityHeaders(response)
 }
 
-function extractRedirectHost(redirectUri: string | null): string {
-	if (!redirectUri) return 'unknown host'
-	try {
-		return new URL(redirectUri).host || 'unknown host'
-	} catch {
-		return 'unknown host'
-	}
+function oauthNotConfiguredResponse(): Response {
+	return withSecurityHeaders(
+		new Response(JSON.stringify({ error: 'OAuth is not configured' }), {
+			status: 503,
+			headers: { 'content-type': 'application/json' },
+		}),
+	)
 }
 
 function discoveryJsonResponse(payload: unknown): Response {
@@ -70,7 +67,7 @@ function buildProtectedResourceMetadata(baseUrl: string) {
 	return {
 		resource: `${normalizedBaseUrl}/mcp`,
 		authorization_servers: [`${normalizedBaseUrl}/api/auth`],
-		scopes_supported: DISCOVERY_SCOPES,
+		scopes_supported: [...RESOURCE_OAUTH_SCOPES],
 		bearer_methods_supported: ['header'],
 	}
 }
@@ -82,12 +79,7 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 	const handleProtectedResource = async (): Promise<Response> => {
 		const authConfig = await resolveAuthConfig()
 		if (!authConfig) {
-			return withSecurityHeaders(
-				new Response(JSON.stringify({ error: 'OAuth is not configured' }), {
-					status: 503,
-					headers: { 'content-type': 'application/json' },
-				}),
-			)
+			return oauthNotConfiguredResponse()
 		}
 		return discoveryJsonResponse(buildProtectedResourceMetadata(authConfig.baseUrl))
 	}
@@ -95,12 +87,7 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 	const handleAuthorizationServerMetadata = async (): Promise<Response> => {
 		const authConfig = await resolveAuthConfig()
 		if (!authConfig) {
-			return withSecurityHeaders(
-				new Response(JSON.stringify({ error: 'OAuth is not configured' }), {
-					status: 503,
-					headers: { 'content-type': 'application/json' },
-				}),
-			)
+			return oauthNotConfiguredResponse()
 		}
 		const metadata = await withDb(acquireDb, (db) =>
 			createAuth(db, authConfig, getAllowedOrigins()).api.getOAuthServerConfig(),
@@ -159,27 +146,22 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 				return htmlResponse(renderErrorPage({ nonce, message: 'Invalid authorization request.' }), nonce, 400)
 			}
 
-			const clientId = url.searchParams.get('client_id') ?? ''
-			const scopeParam = url.searchParams.get('scope') ?? ''
+			const signedParams = new URLSearchParams(oauthQuery)
+			const clientId = signedParams.get('client_id') ?? ''
+			const scopeParam = signedParams.get('scope') ?? ''
 			const scopes = scopeParam
 				.split(/\s+/)
 				.map((value) => value.trim())
 				.filter((value) => value.length > 0)
 
 			const clientRow = clientId
-				? await withDb(acquireDb, async (db) => {
-						const [row] = await db
-							.select({ name: oauthClients.name, redirectUris: oauthClients.redirectUris })
-							.from(oauthClients)
-							.where(eq(oauthClients.clientId, clientId))
-							.limit(1)
-						return row ?? null
-					})
+				? await withDb(acquireDb, (db) => OAuthConnectionsService.getClientForConsent(db, clientId))
 				: null
 
 			const clientName = clientRow?.name ?? (clientId || 'Unknown application')
 			const redirectHost = extractRedirectHost(
-				url.searchParams.get('redirect_uri') ?? clientRow?.redirectUris?.[0] ?? null,
+				signedParams.get('redirect_uri') ?? clientRow?.redirectUris?.[0],
+				'unknown host',
 			)
 			return htmlResponse(
 				renderConsentPage({

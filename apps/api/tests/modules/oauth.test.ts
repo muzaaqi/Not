@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { createHmac } from 'node:crypto'
 import { createApp } from '../../src/app'
 import type { Db, DbProvider } from '../../src/db/client'
 import { buildOauthCsp, escapeHtml } from '../../src/modules/oauth/csp'
@@ -9,6 +10,17 @@ const dummyAuthConfig = {
 	baseUrl: 'https://api.not.muzone.my.id',
 	googleClientId: 'google-client-id',
 	googleClientSecret: 'google-client-secret',
+}
+
+function signOAuthQuery(params: Record<string, string>, secret: string): string {
+	const searchParams = new URLSearchParams({
+		...params,
+		exp: String(Math.floor(Date.now() / 1000) + 300),
+	})
+	searchParams.sort()
+	const unsigned = searchParams.toString()
+	const signature = createHmac('sha256', secret).update(unsigned).digest('base64url')
+	return `${unsigned}&sig=${encodeURIComponent(signature)}`
 }
 
 function makeDummyDbProvider(): DbProvider {
@@ -94,6 +106,8 @@ describe('OAuth CSP and HTML pages', () => {
 			oauthQuery: 'signed-query',
 		})
 		expect(cleanConsentHtml).not.toMatch(/\son[a-z]+=/i)
+		expect(cleanConsentHtml).toContain("denyButton.addEventListener('click',()=>submit(false))")
+		expect(cleanConsentHtml).toContain("allowButton.addEventListener('click',()=>submit(true))")
 
 		const signInHtml = renderSignInPage({ nonce: 'nonce-2', oauthQuery: 'signed-query' })
 		expect(signInHtml).toContain('Continue with Google')
@@ -145,5 +159,38 @@ describe('OAuth CSP and HTML pages', () => {
 		expect(response.headers.get('x-frame-options')).toBe('DENY')
 		const body = await response.text()
 		expect(body).toContain('Invalid authorization request')
+	})
+
+	it('renders consent details exclusively from signed oauth_query and ignores forged outer params', async () => {
+		const signedQuery = signOAuthQuery(
+			{
+				client_id: 'evil-client',
+				scope: 'not:write',
+				redirect_uri: 'https://evil.example/cb',
+			},
+			dummyAuthConfig.secret,
+		)
+		const app = createApp(makeDummyDbProvider(), {
+			authConfig: dummyAuthConfig,
+			resolveActorOverride: async () => ({
+				userId: 'user-1',
+				kind: 'human',
+				apiKeyId: null,
+				label: null,
+			}),
+		})
+		const response = await app.handle(
+			new Request(
+				`https://api.not.muzone.my.id/oauth/consent?client_id=trusted-client&scope=not:read&redirect_uri=https://trusted.example/cb&oauth_query=${encodeURIComponent(signedQuery)}`,
+			),
+		)
+		expect(response.status).toBe(200)
+		const body = await response.text()
+		expect(body).toContain('Authorize evil-client')
+		expect(body).toContain('evil.example')
+		expect(body).toContain('Create and edit projects, tasks, and notes')
+		expect(body).not.toContain('trusted-client')
+		expect(body).not.toContain('trusted.example')
+		expect(body).not.toContain('Read your projects, tasks, and notes')
 	})
 })

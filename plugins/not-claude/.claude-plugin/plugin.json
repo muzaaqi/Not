@@ -1,11 +1,11 @@
 {
-	"name": "not-workspace",
-	"displayName": "Not",
-	"version": "0.1.0",
-	"description": "Restore project context and manage projects, tasks, subtasks, Markdown notes, and links in Not using the Not MCP server.",
-	"author": {
-		"name": "muzaaqi",
-		"url": "https://github.com/muzaaqi/Not"
-	},
-	"license": "MIT"
+  "name": "not-workspace",
+  "displayName": "Not",
+  "version": "0.1.0",
+  "description": "Restore project context and manage projects, tasks, subtasks, Markdown notes, and links in Not using the Not MCP server.",
+  "author": {
+    "name": "muzaaqi",
+    "url": "https://github.com/muzaaqi/Not"
+  },
+  "license": "MIT"
 }

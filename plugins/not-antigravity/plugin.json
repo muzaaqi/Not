@@ -1,13 +1,13 @@
 {
-	"name": "not",
-	"displayName": "Not",
-	"version": "0.1.0",
-	"description": "Manage Not projects, tasks, subtasks, Markdown notes, and links through the Not MCP server.",
-	"logo": "assets/logo.png",
-	"repository": "https://github.com/muzaaqi/Not",
-	"suggestedPrompts": [
-		"Show the current state and active tasks of my Not App project",
-		"Create a task with subtasks and a linked technical note in Not",
-		"Search across my Not projects for recent notes and tasks"
-	]
+  "name": "not",
+  "displayName": "Not",
+  "version": "0.1.0",
+  "description": "Manage Not projects, tasks, subtasks, Markdown notes, and links through the Not MCP server.",
+  "logo": "assets/logo.png",
+  "repository": "https://github.com/muzaaqi/Not",
+  "suggestedPrompts": [
+    "Show the current state and active tasks of my Not App project",
+    "Create a task with subtasks and a linked technical note in Not",
+    "Search across my Not projects for recent notes and tasks"
+  ]
 }
