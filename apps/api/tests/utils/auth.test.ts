@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { Db } from '../../src/db/client'
-import { createAuth } from '../../src/utils/auth'
+import { createAuth, isAllowedRedirectUri } from '../../src/utils/auth'
 
 const dummyAuthConfig = {
 	secret: 'test-secret-value-at-least-32-chars',
@@ -84,5 +84,73 @@ describe('createAuth API key hooks', () => {
 			}),
 		)
 		expect(response.status).toBe(404)
+	})
+})
+
+describe('OAuth dynamic client registration hardening', () => {
+	it('validates redirect URIs strictly', () => {
+		expect(isAllowedRedirectUri('https://claude.ai/api/mcp/auth_callback')).toBe(true)
+		expect(isAllowedRedirectUri('http://localhost:8123/cb')).toBe(true)
+		expect(isAllowedRedirectUri('http://127.0.0.1:8123/cb')).toBe(true)
+		expect(isAllowedRedirectUri('http://[::1]:8123/cb')).toBe(true)
+
+		expect(isAllowedRedirectUri('http://evil.example/cb')).toBe(false)
+		expect(isAllowedRedirectUri('javascript:alert(1)')).toBe(false)
+		expect(isAllowedRedirectUri('data:text/html,hi')).toBe(false)
+		expect(isAllowedRedirectUri('https://user:pass@host.example/cb')).toBe(false)
+		expect(isAllowedRedirectUri('https://host.example/cb#frag')).toBe(false)
+		expect(isAllowedRedirectUri('not-a-url')).toBe(false)
+	})
+
+	it('rejects disallowed redirect_uris, non-public clients, and overlong client_name without touching DB', async () => {
+		const auth = createAuth(throwingDb, dummyAuthConfig, ['http://localhost:3001'])
+
+		const badUriResponse = await auth.handler(
+			new Request('http://localhost:3001/api/auth/oauth2/register', {
+				method: 'POST',
+				headers: {
+					'content-type': 'application/json',
+					origin: 'http://localhost:3001',
+				},
+				body: JSON.stringify({
+					client_name: 'BadClient',
+					redirect_uris: ['http://evil.example/callback'],
+					token_endpoint_auth_method: 'none',
+				}),
+			}),
+		)
+		expect(badUriResponse.status).toBe(400)
+
+		const nonPublicResponse = await auth.handler(
+			new Request('http://localhost:3001/api/auth/oauth2/register', {
+				method: 'POST',
+				headers: {
+					'content-type': 'application/json',
+					origin: 'http://localhost:3001',
+				},
+				body: JSON.stringify({
+					client_name: 'ConfidentialClient',
+					redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+					token_endpoint_auth_method: 'client_secret_basic',
+				}),
+			}),
+		)
+		expect(nonPublicResponse.status).toBe(400)
+
+		const longNameResponse = await auth.handler(
+			new Request('http://localhost:3001/api/auth/oauth2/register', {
+				method: 'POST',
+				headers: {
+					'content-type': 'application/json',
+					origin: 'http://localhost:3001',
+				},
+				body: JSON.stringify({
+					client_name: 'a'.repeat(121),
+					redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+					token_endpoint_auth_method: 'none',
+				}),
+			}),
+		)
+		expect(longNameResponse.status).toBe(400)
 	})
 })

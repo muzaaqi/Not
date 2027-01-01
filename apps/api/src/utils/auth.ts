@@ -22,6 +22,30 @@ import type { AuthConfig } from './env'
 const DEFAULT_API_KEY_EXPIRATION_SECONDS = 60 * 60 * 24 * 90
 const API_KEY_PREFIX = 'not_'
 const OAUTH_SCOPES = ['openid', 'profile', 'offline_access', 'not:read', 'not:write']
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+const MAX_OAUTH_CLIENT_NAME_LENGTH = 120
+
+export function isAllowedRedirectUri(uri: string): boolean {
+	if (typeof uri !== 'string' || uri.trim().length === 0) {
+		return false
+	}
+	let parsed: URL
+	try {
+		parsed = new URL(uri)
+	} catch {
+		return false
+	}
+	if (parsed.hash.length > 0 || parsed.username.length > 0 || parsed.password.length > 0) {
+		return false
+	}
+	if (parsed.protocol === 'https:') {
+		return parsed.hostname.length > 0
+	}
+	if (parsed.protocol === 'http:') {
+		return LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())
+	}
+	return false
+}
 
 const authSchema = {
 	users,
@@ -65,6 +89,18 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 				'/api-key/create': {
 					window: 60,
 					max: 5,
+				},
+				'/oauth2/register': {
+					window: 60,
+					max: 5,
+				},
+				'/oauth2/token': {
+					window: 60,
+					max: 30,
+				},
+				'/oauth2/authorize': {
+					window: 60,
+					max: 30,
 				},
 			},
 		},
@@ -135,6 +171,34 @@ export function createAuth(db: Db, config: AuthConfig, trustedOrigins: string[] 
 					throw new APIError('BAD_REQUEST', {
 						message: 'API key prefix must be not_',
 					})
+				}
+				if (context.path === '/oauth2/register') {
+					const redirectUris = context.body?.redirect_uris
+					if (
+						!Array.isArray(redirectUris) ||
+						redirectUris.length === 0 ||
+						redirectUris.some((uri) => typeof uri !== 'string' || !isAllowedRedirectUri(uri))
+					) {
+						throw new APIError('BAD_REQUEST', {
+							message: 'Invalid redirect_uris',
+						})
+					}
+					const authMethod = context.body?.token_endpoint_auth_method
+					if (authMethod !== undefined && authMethod !== 'none') {
+						throw new APIError('BAD_REQUEST', {
+							message: 'Only public OAuth clients are allowed',
+						})
+					}
+					const clientName = context.body?.client_name
+					if (typeof clientName === 'string') {
+						const trimmed = clientName.trim()
+						if (trimmed.length > MAX_OAUTH_CLIENT_NAME_LENGTH) {
+							throw new APIError('BAD_REQUEST', {
+								message: 'client_name must be 120 characters or fewer',
+							})
+						}
+						context.body.client_name = trimmed
+					}
 				}
 			}),
 		},
