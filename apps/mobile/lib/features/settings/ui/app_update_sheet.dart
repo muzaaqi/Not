@@ -70,6 +70,37 @@ class AppUpdateSheetBody extends ConsumerWidget {
                   child: MarkdownBody(
                     data: release.notes,
                     selectable: false,
+                    styleSheet: MarkdownStyleSheet(
+                      p: textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      h1: textTheme.titleLarge?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      h2: textTheme.titleMedium?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      h3: textTheme.titleSmall?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      listBullet: textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      strong: textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      code: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurface,
+                        backgroundColor: scheme.surfaceContainerHighest,
+                      ),
+                      blockquote: textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                     imageBuilder: (_, _, _) => const SizedBox.shrink(),
                     onTapLink: (_, _, _) {},
                   ),
