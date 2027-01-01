@@ -8,6 +8,7 @@ class PostProjectsByProjectIdNotesRequest2 {
     this.bodyMarkdown,
     this.color,
     this.pinned,
+    this.isContext,
   });
 
   factory PostProjectsByProjectIdNotesRequest2.fromJson(
@@ -31,6 +32,9 @@ class PostProjectsByProjectIdNotesRequest2 {
             )
           : null,
       pinned: json.containsKey("pinned") ? json["pinned"] as bool : null,
+      isContext: json.containsKey("is_context")
+          ? json["is_context"] as bool
+          : null,
     );
   }
 
@@ -42,11 +46,14 @@ class PostProjectsByProjectIdNotesRequest2 {
 
   final bool? pinned;
 
+  final bool? isContext;
+
   static const _knownKeys = <String>{
     "title",
     "body_markdown",
     "color",
     "pinned",
+    "is_context",
   };
 
   Map<String, Object?> toJson() => {
@@ -54,5 +61,6 @@ class PostProjectsByProjectIdNotesRequest2 {
     if (this.bodyMarkdown != null) "body_markdown": this.bodyMarkdown,
     if (this.color case final record?) "color": record.value?.toJson(),
     if (this.pinned != null) "pinned": this.pinned,
+    if (this.isContext != null) "is_context": this.isContext,
   };
 }

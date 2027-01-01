@@ -9,6 +9,7 @@ class PatchNotesByNoteIdRequest3 {
     this.bodyMarkdown,
     this.color,
     this.pinned,
+    this.isContext,
   });
 
   factory PatchNotesByNoteIdRequest3.fromJson(Map<String, Object?> json) {
@@ -29,6 +30,9 @@ class PatchNotesByNoteIdRequest3 {
             )
           : null,
       pinned: json.containsKey("pinned") ? json["pinned"] as bool : null,
+      isContext: json.containsKey("is_context")
+          ? json["is_context"] as bool
+          : null,
     );
   }
 
@@ -42,12 +46,15 @@ class PatchNotesByNoteIdRequest3 {
 
   final bool? pinned;
 
+  final bool? isContext;
+
   static const _knownKeys = <String>{
     "expected_version",
     "title",
     "body_markdown",
     "color",
     "pinned",
+    "is_context",
   };
 
   Map<String, Object?> toJson() => {
@@ -56,6 +63,7 @@ class PatchNotesByNoteIdRequest3 {
     if (this.bodyMarkdown != null) "body_markdown": this.bodyMarkdown,
     if (this.color case final record?) "color": record.value?.toJson(),
     if (this.pinned != null) "pinned": this.pinned,
+    if (this.isContext != null) "is_context": this.isContext,
   };
 }
 

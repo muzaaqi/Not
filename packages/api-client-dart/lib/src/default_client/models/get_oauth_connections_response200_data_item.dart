@@ -6,6 +6,7 @@ class GetOauthConnectionsResponse200DataItem {
     required this.clientName,
     required this.redirectHost,
     required this.scopes,
+    this.allowedProjectIds,
     required this.createdAt,
   });
 
@@ -28,6 +29,15 @@ class GetOauthConnectionsResponse200DataItem {
       scopes: (json["scopes"] as List<Object?>)
           .map((item) => item as String)
           .toList(),
+      allowedProjectIds: json.containsKey("allowed_project_ids")
+          ? (
+              value: json["allowed_project_ids"] == null
+                  ? null
+                  : (json["allowed_project_ids"] as List<Object?>)
+                        .map((item) => item as String)
+                        .toList(),
+            )
+          : null,
       createdAt: json["created_at"] as String?,
     );
   }
@@ -40,6 +50,8 @@ class GetOauthConnectionsResponse200DataItem {
 
   final List<String> scopes;
 
+  final ({List<String>? value})? allowedProjectIds;
+
   final String? createdAt;
 
   static const _knownKeys = <String>{
@@ -47,6 +59,7 @@ class GetOauthConnectionsResponse200DataItem {
     "client_name",
     "redirect_host",
     "scopes",
+    "allowed_project_ids",
     "created_at",
   };
 
@@ -55,6 +68,8 @@ class GetOauthConnectionsResponse200DataItem {
     "client_name": this.clientName,
     "redirect_host": this.redirectHost,
     "scopes": this.scopes.map((item) => item).toList(),
+    if (this.allowedProjectIds case final record?)
+      "allowed_project_ids": record.value?.map((item) => item).toList(),
     "created_at": this.createdAt,
   };
 }
