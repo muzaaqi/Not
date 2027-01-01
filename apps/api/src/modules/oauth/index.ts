@@ -4,11 +4,18 @@ import { Elysia } from 'elysia'
 import type { DbProvider } from '../../db/client'
 import { oauthClients } from '../../db/schema/oauth'
 import { withDb } from '../../db/with-db'
-import { type AuthProviderOptions, resolveActor } from '../../middleware/auth'
+import { type AuthProviderOptions, resolveActor, withAuthenticatedDb } from '../../middleware/auth'
 import { createAuth } from '../../utils/auth'
 import { withSecurityHeaders } from '../../utils/security-headers'
 import { buildOauthCsp, generateCspNonce } from './csp'
+import {
+	OAuthConnectionListResponseSchema,
+	OAuthConnectionParamsSchema,
+	OAuthErrorResponseSchema,
+	RevokeOAuthConnectionResponseSchema,
+} from './model'
 import { renderConsentPage, renderErrorPage, renderSignInPage } from './pages'
+import { OAuthConnectionsService } from './service'
 
 const DISCOVERY_SCOPES = ['not:read', 'not:write']
 
@@ -136,7 +143,7 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 							allowBearerSession: false,
 						}),
 			)
-			if (!actor || actor.kind !== 'human') {
+			if (actor?.kind !== 'human') {
 				const signInUrl = oauthQuery
 					? `/oauth/sign-in?oauth_query=${encodeURIComponent(oauthQuery)}`
 					: '/oauth/sign-in'
@@ -185,4 +192,44 @@ export function oauthModule(acquireDb: DbProvider, options: AuthProviderOptions 
 				nonce,
 			)
 		})
+		.get(
+			'/oauth/connections',
+			{
+				response: {
+					200: OAuthConnectionListResponseSchema,
+					401: OAuthErrorResponseSchema,
+					403: OAuthErrorResponseSchema,
+				},
+			},
+			({ request }) =>
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					async (db, actor) => ({
+						data: await OAuthConnectionsService.list(db, actor.userId),
+					}),
+					{ requireHuman: true },
+				),
+		)
+		.delete(
+			'/oauth/connections/:clientId',
+			{
+				params: OAuthConnectionParamsSchema,
+				response: {
+					200: RevokeOAuthConnectionResponseSchema,
+					401: OAuthErrorResponseSchema,
+					403: OAuthErrorResponseSchema,
+					404: OAuthErrorResponseSchema,
+				},
+			},
+			({ params, request }) =>
+				withAuthenticatedDb(
+					acquireDb,
+					request.headers,
+					options,
+					(db, actor) => OAuthConnectionsService.revoke(db, actor.userId, params.clientId),
+					{ requireHuman: true },
+				),
+		)
 }

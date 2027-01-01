@@ -13,7 +13,9 @@ function baseStyles(): string {
 }
 
 function layout(params: { nonce: string; title: string; body: string; script?: string }): string {
-	const scriptTag = params.script ? `<script nonce="${escapeHtml(params.nonce)}">${params.script}</script>` : ''
+	const scriptTag = params.script
+		? `<script nonce="${escapeHtml(params.nonce)}">${params.script}</script>`
+		: ''
 	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(params.title)}</title><style nonce="${escapeHtml(params.nonce)}">${baseStyles()}</style></head><body><main class="card"><div class="brand"><span class="logo">N</span><span>Not</span></div>${params.body}</main>${scriptTag}</body></html>`
 }
 

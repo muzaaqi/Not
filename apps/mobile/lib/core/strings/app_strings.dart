@@ -277,6 +277,19 @@ abstract final class AppStrings {
   static const String apiKeyAllProjects = 'All projects';
   static const String apiKeyProjectsSelectedSuffix = 'projects';
   static const String apiKeyProjectSingular = 'project';
+  static const String settingsConnectedAppsSection = 'Connected apps';
+  static const String settingsConnectedAppsDescription =
+      'AI assistants connected through OAuth.';
+  static const String emptyConnectedAppsTitle = 'No connected apps';
+  static const String emptyConnectedAppsBody =
+      'Apps you authorize with OAuth appear here.';
+  static const String errorLoadConnectedApps =
+      'Could not load connected apps right now.';
+  static const String revokeConnection = 'Revoke';
+  static const String revokeConnectionConfirmTitle = 'Revoke app access?';
+  static const String revokeConnectionConfirmBody =
+      'This app will lose access to your workspace immediately.';
+  static const String connectionRevoked = 'App access revoked';
   static const String agentActivityTitle = 'Agent activity';
   static const String agentActivitySubtitle =
       'Review and revert changes made by AI agents.';
@@ -648,6 +661,15 @@ abstract final class AppStrings {
     apiKeyAllProjects,
     apiKeyProjectsSelectedSuffix,
     apiKeyProjectSingular,
+    settingsConnectedAppsSection,
+    settingsConnectedAppsDescription,
+    emptyConnectedAppsTitle,
+    emptyConnectedAppsBody,
+    errorLoadConnectedApps,
+    revokeConnection,
+    revokeConnectionConfirmTitle,
+    revokeConnectionConfirmBody,
+    connectionRevoked,
     agentActivityTitle,
     agentActivitySubtitle,
     emptyAgentActivityTitle,

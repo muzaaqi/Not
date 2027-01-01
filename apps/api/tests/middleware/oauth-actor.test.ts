@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import type { Db } from '../../src/db/client'
 import {
-	PERMISSIONS,
 	assertActorPermissions,
 	assertHumanActor,
+	PERMISSIONS,
 	resolveActor,
 } from '../../src/middleware/auth'
 import { ForbiddenError } from '../../src/utils/errors'
@@ -49,9 +49,11 @@ describe('resolveActor OAuth support', () => {
 			},
 			allowedProjectIds: null,
 		})
-		expect(() => assertActorPermissions(actor!, PERMISSIONS.tasksRead)).not.toThrow()
-		expect(() => assertActorPermissions(actor!, PERMISSIONS.tasksWrite)).toThrow(ForbiddenError)
-		expect(() => assertHumanActor(actor!)).toThrow(ForbiddenError)
+		expect(actor).not.toBeNull()
+		if (!actor) return
+		expect(() => assertActorPermissions(actor, PERMISSIONS.tasksRead)).not.toThrow()
+		expect(() => assertActorPermissions(actor, PERMISSIONS.tasksWrite)).toThrow(ForbiddenError)
+		expect(() => assertHumanActor(actor)).toThrow(ForbiddenError)
 	})
 
 	it('throws ForbiddenError when a verified OAuth token grants neither not:read nor not:write', async () => {

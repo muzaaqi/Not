@@ -106,12 +106,8 @@ describe('OAuth CSP and HTML pages', () => {
 
 	it('serves /oauth/sign-in with fresh nonce CSP and X-Frame-Options DENY', async () => {
 		const app = createApp(makeDummyDbProvider(), { authConfig: dummyAuthConfig })
-		const first = await app.handle(
-			new Request('https://api.not.muzone.my.id/oauth/sign-in?oauth_query=abc'),
-		)
-		const second = await app.handle(
-			new Request('https://api.not.muzone.my.id/oauth/sign-in?oauth_query=abc'),
-		)
+		const first = await app.handle(new Request('https://api.not.muzone.my.id/oauth/sign-in?oauth_query=abc'))
+		const second = await app.handle(new Request('https://api.not.muzone.my.id/oauth/sign-in?oauth_query=abc'))
 		expect(first.status).toBe(200)
 		expect(first.headers.get('x-frame-options')).toBe('DENY')
 		const firstCsp = first.headers.get('content-security-policy')

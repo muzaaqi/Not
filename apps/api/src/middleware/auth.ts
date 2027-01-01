@@ -320,8 +320,7 @@ export async function resolveActor(
 
 	const bearerToken = extractBearerToken(headers)
 	if (bearerToken !== null) {
-		const treatAsOAuthToken =
-			dependencies.allowBearerSession === false || JWT_SHAPE_PATTERN.test(bearerToken)
+		const treatAsOAuthToken = dependencies.allowBearerSession === false || JWT_SHAPE_PATTERN.test(bearerToken)
 		if (treatAsOAuthToken) {
 			const verifiedOAuth = dependencies.verifyOAuthAccessToken
 				? await dependencies.verifyOAuthAccessToken(bearerToken)
