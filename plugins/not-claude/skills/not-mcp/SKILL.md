@@ -33,7 +33,7 @@ Before creating or editing anything:
 - **Pinned Notes (`pinned: true`, multiple allowed):** Separate from `is_context`. Used only to keep important notes near the top of the Notes list for human users.
 - **Technical Notes:** Store runbooks, checklists, architecture notes, and research in Markdown notes. Pass `task_id` on `create_note` to create and link atomically (requires both `notes:write` and `tasks:write`).
 - **Tasks (top-level):** Represent meaningful deliverables or work items with clear titles and brief descriptions.
-- **Subtasks (1 level only):** Break large tasks into concrete, checkable steps using `parent_id` pointing to a top-level task. Nested subtasks are rejected.
+- **Subtasks (1 level only):** Break large tasks into concrete, checkable steps using `parent_id` pointing to a top-level task, or pass optional `subtasks` (max 20) on `create_task` to create a top-level task and its subtasks atomically in one transaction. Nested subtasks are rejected.
 
 ### Card Color Conventions
 
@@ -51,7 +51,7 @@ Valid values: `slate`, `lavender`, `sky`, `sage`, `amber`, `rose`.
 ## 4. Write Hygiene, Limits, and Safety
 
 - **Optimistic concurrency:** Always pass `expected_version` from the latest read when updating, moving, restoring, deleting, or unlinking. `Version conflict` errors include `current_version` when available.
-- **Compact task responses:** `create_task`, `update_task`, and `duplicate_task` return `description_preview` (max 240 chars) and `description_length` by default. Pass `verbose: true` to receive the full `description`.
+- **Compact task responses:** `create_task`, `update_task`, and `duplicate_task` return `description_preview` (max 240 chars) and `description_length` by default. Batch subtasks created via `create_task` return compact `{ id, version, title }` entries by default. Pass `verbose: true` to receive full objects.
 - **Duplicate defaults:** `duplicate_task` defaults new tasks and copied subtasks to `status: "todo"` and returns `copied_subtask_count`.
 - **Dry-run and delete impact:** Pass `dry_run: true` before destructive or multi-step operations. `delete_task`, `delete_note`, and `delete_project` report active affected counts (`affected_subtask_count`, `affected_link_count`, `affected_task_count`, `affected_note_count`) in both dry-run previews and execution results.
 - **Idempotency:** Pass a deterministic `idempotency_key` (1-128 chars) for bulk or retried writes. Reusing the same key with different arguments fails with `Conflict`.
