@@ -228,8 +228,9 @@ async function defaultVerifyOAuthAccessToken(
 	authConfig: AuthConfig,
 	token: string,
 ): Promise<VerifiedOAuthToken | null> {
-	const issuer = authConfig.baseUrl.replace(/\/+$/, '')
-	const resource = `${issuer}/mcp`
+	const baseUrl = authConfig.baseUrl.replace(/\/+$/, '')
+	const issuer = `${baseUrl}/api/auth`
+	const resource = `${baseUrl}/mcp`
 	let verifiedClaims: Record<string, unknown> | null = null
 	const handler = requireMcpAuth(
 		auth,

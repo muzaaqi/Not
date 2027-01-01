@@ -23,6 +23,12 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 	it('returns 401 with security headers for unauthenticated POST /mcp and releases DB handle', async () => {
 		const { acquireDb, releaseCount } = makeTrackingDbProvider({} as unknown as Db)
 		const app = createApp(acquireDb, {
+			authConfig: {
+				secret: 'test-secret-value-at-least-32-chars',
+				baseUrl: 'https://api.not.muzone.my.id',
+				googleClientId: 'google-client-id',
+				googleClientSecret: 'google-client-secret',
+			},
 			resolveActorOverride: async () => null,
 		})
 
@@ -38,6 +44,39 @@ describe('MCP HTTP endpoint (/mcp)', () => {
 		)
 
 		expect(response.status).toBe(401)
+		expect(response.headers.get('www-authenticate')).toContain(
+			'resource_metadata="https://api.not.muzone.my.id/.well-known/oauth-protected-resource/mcp"',
+		)
+		expectSecurityHeaders(response)
+		expect(releaseCount()).toBe(1)
+	})
+
+	it('returns 401 with invalid_token challenge when bearer token is rejected on /mcp', async () => {
+		const { acquireDb, releaseCount } = makeTrackingDbProvider({} as unknown as Db)
+		const app = createApp(acquireDb, {
+			authConfig: {
+				secret: 'test-secret-value-at-least-32-chars',
+				baseUrl: 'https://api.not.muzone.my.id',
+				googleClientId: 'google-client-id',
+				googleClientSecret: 'google-client-secret',
+			},
+			resolveActorOverride: async () => null,
+		})
+
+		const response = await app.handle(
+			new Request('http://localhost/mcp', {
+				method: 'POST',
+				headers: {
+					authorization: 'Bearer wrong.aud.token',
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream',
+				},
+				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+			}),
+		)
+
+		expect(response.status).toBe(401)
+		expect(response.headers.get('www-authenticate')).toContain('error="invalid_token"')
 		expectSecurityHeaders(response)
 		expect(releaseCount()).toBe(1)
 	})
