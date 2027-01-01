@@ -142,6 +142,7 @@ class NoteCard extends StatelessWidget {
         note.hasDiagram || note.bodyPreview.contains('```mermaid');
     final hasBadges =
         projectName != null ||
+        note.isContext ||
         note.pinnedAt != null ||
         hasDiagram ||
         linkedTasksCount > 0 ||
@@ -195,11 +196,17 @@ class NoteCard extends StatelessWidget {
                           label: projectName!,
                           variant: NotBadgeVariant.outline,
                         ),
+                      if (note.isContext)
+                        const NotBadge(
+                          icon: LucideIcons.bookOpen,
+                          label: AppStrings.contextLabel,
+                          variant: NotBadgeVariant.primarySoft,
+                        ),
                       if (note.pinnedAt != null)
                         const NotBadge(
                           icon: LucideIcons.pin,
                           label: AppStrings.pinnedLabel,
-                          variant: NotBadgeVariant.primarySoft,
+                          variant: NotBadgeVariant.neutral,
                         ),
                       if (hasDiagram)
                         const NotBadge(

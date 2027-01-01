@@ -53,6 +53,7 @@ class LocalNotes extends Table {
   TextColumn get bodyMarkdown => text().nullable()();
   TextColumn get color => text().nullable()();
   DateTimeColumn get pinnedAt => dateTime().nullable()();
+  BoolColumn get isContext => boolean().withDefault(const Constant(false))();
   TextColumn get createdBy => text()();
   TextColumn get createdByLabel => text().nullable()();
   IntColumn get version => integer().withDefault(const Constant(1))();

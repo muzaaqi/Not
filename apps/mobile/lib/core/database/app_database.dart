@@ -34,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -43,6 +43,9 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(localProjects, localProjects.color);
         await migrator.addColumn(localTasks, localTasks.color);
         await migrator.addColumn(localNotes, localNotes.color);
+      }
+      if (from < 3) {
+        await migrator.addColumn(localNotes, localNotes.isContext);
       }
     },
     beforeOpen: (details) async {
@@ -292,11 +295,29 @@ class AppDatabase extends _$AppDatabase {
         (table) => table.projectId.equals(projectId) & table.deletedAt.isNull(),
       )
       ..orderBy([
+        (table) => OrderingTerm.desc(table.isContext),
         (table) => OrderingTerm.desc(table.pinnedAt),
         (table) => OrderingTerm.desc(table.updatedAt),
         (table) => OrderingTerm.desc(table.id),
       ]);
     return query.watch();
+  }
+
+  Future<void> clearProjectContextNote(
+    String projectId, {
+    String? exceptNoteId,
+  }) async {
+    await (update(localNotes)..where((table) {
+          var predicate =
+              table.projectId.equals(projectId) &
+              table.isContext.equals(true) &
+              table.deletedAt.isNull();
+          if (exceptNoteId != null) {
+            predicate = predicate & table.id.isNotValue(exceptNoteId);
+          }
+          return predicate;
+        }))
+        .write(const LocalNotesCompanion(isContext: Value(false)));
   }
 
   Stream<LocalNote?> watchNoteById(String id) {
@@ -319,6 +340,7 @@ class AppDatabase extends _$AppDatabase {
     String? bodyMarkdown,
     String? color,
     DateTime? pinnedAt,
+    bool isContext = false,
     required String createdBy,
     String? createdByLabel,
     required int version,
@@ -336,6 +358,7 @@ class AppDatabase extends _$AppDatabase {
         bodyMarkdown: Value(bodyMarkdown),
         color: Value(color),
         pinnedAt: Value(pinnedAt),
+        isContext: Value(isContext),
         createdBy: createdBy,
         createdByLabel: Value(createdByLabel),
         version: Value(version),

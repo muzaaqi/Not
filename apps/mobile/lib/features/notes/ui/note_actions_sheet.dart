@@ -174,6 +174,25 @@ Future<void> showNoteActionsSheet(
             ListTile(
               minTileHeight: NotSizes.minTouchTarget,
               leading: Icon(
+                note.isContext ? LucideIcons.bookX : LucideIcons.bookOpen,
+                size: NotIconSize.md,
+              ),
+              title: Text(
+                note.isContext
+                    ? AppStrings.removeProjectContext
+                    : AppStrings.setAsProjectContext,
+              ),
+              onTap: () async {
+                Navigator.of(sheetContext).pop();
+                await controller.updateNote(
+                  noteId: note.id,
+                  isContext: !note.isContext,
+                );
+              },
+            ),
+            ListTile(
+              minTileHeight: NotSizes.minTouchTarget,
+              leading: Icon(
                 note.pinnedAt != null ? LucideIcons.pinOff : LucideIcons.pin,
                 size: NotIconSize.md,
               ),

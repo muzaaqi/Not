@@ -91,6 +91,7 @@ class NotesRepository {
           bodyMarkdown: remote.bodyMarkdown,
           color: local.color,
           pinnedAt: local.pinnedAt,
+          isContext: local.isContext,
           createdBy: local.createdBy,
           createdByLabel: local.createdByLabel,
           version: local.version,
@@ -108,6 +109,7 @@ class NotesRepository {
         bodyMarkdown: remote.bodyMarkdown,
         color: remote.color?.toJson(),
         pinnedAt: remote.pinnedAt,
+        isContext: remote.isContext,
         createdBy: remote.createdBy.toJson(),
         createdByLabel: remote.createdByLabel,
         version: remote.version,
@@ -122,6 +124,7 @@ class NotesRepository {
         bodyMarkdown: remote.bodyMarkdown,
         color: NotCardColor.fromWire(remote.color?.toJson()),
         pinnedAt: remote.pinnedAt,
+        isContext: remote.isContext,
         createdBy: remote.createdBy.toJson(),
         createdByLabel: remote.createdByLabel,
         version: remote.version,
@@ -146,6 +149,7 @@ class NotesRepository {
     String bodyMarkdown = '',
     NotCardColor? color,
     bool pinned = false,
+    bool isContext = false,
   }) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) {
@@ -163,6 +167,9 @@ class NotesRepository {
     final id = _uuid.v4();
     final preview = _previewFromMarkdown(bodyMarkdown);
     await database.transaction(() async {
+      if (isContext) {
+        await database.clearProjectContextNote(projectId, exceptNoteId: id);
+      }
       await database.upsertNote(
         id: id,
         projectId: projectId,
@@ -171,6 +178,7 @@ class NotesRepository {
         bodyMarkdown: bodyMarkdown,
         color: color?.wireValue,
         pinnedAt: pinned ? now : null,
+        isContext: isContext,
         createdBy: 'human',
         version: 1,
         createdAt: now,
@@ -187,6 +195,7 @@ class NotesRepository {
           'body_markdown': bodyMarkdown,
           if (color != null) 'color': color.wireValue,
           'pinned': pinned,
+          if (isContext) 'is_context': isContext,
         }),
         createdAt: now,
       );
@@ -200,6 +209,7 @@ class NotesRepository {
       bodyMarkdown: bodyMarkdown,
       color: color,
       pinnedAt: pinned ? now : null,
+      isContext: isContext,
       createdBy: 'human',
       version: 1,
       createdAt: now,
@@ -310,6 +320,7 @@ class NotesRepository {
     NotCardColor? color,
     bool clearColor = false,
     bool? pinned,
+    bool? isContext,
   }) async {
     final existing = await database.getNoteById(noteId);
     if (existing == null) {
@@ -334,8 +345,15 @@ class NotesRepository {
     final nextPinnedAt = pinned == null
         ? existing.pinnedAt
         : (pinned ? (existing.pinnedAt ?? now) : null);
+    final nextIsContext = isContext ?? existing.isContext;
 
     await database.transaction(() async {
+      if (isContext == true) {
+        await database.clearProjectContextNote(
+          existing.projectId,
+          exceptNoteId: existing.id,
+        );
+      }
       await database.upsertNote(
         id: existing.id,
         projectId: existing.projectId,
@@ -344,6 +362,7 @@ class NotesRepository {
         bodyMarkdown: nextBody,
         color: nextColor,
         pinnedAt: nextPinnedAt,
+        isContext: nextIsContext,
         createdBy: existing.createdBy,
         createdByLabel: existing.createdByLabel,
         version: existing.version,
@@ -361,6 +380,7 @@ class NotesRepository {
           'body_markdown': ?bodyMarkdown,
           if (hasColorUpdate) 'color': nextColor,
           'pinned': ?pinned,
+          'is_context': ?isContext,
         }),
         createdAt: now,
       );
@@ -403,6 +423,7 @@ class NotesRepository {
         bodyMarkdown: existing.bodyMarkdown,
         color: existing.color,
         pinnedAt: existing.pinnedAt,
+        isContext: false,
         createdBy: existing.createdBy,
         createdByLabel: existing.createdByLabel,
         version: existing.version,
@@ -522,6 +543,7 @@ class NotesRepository {
         bodyMarkdown: existing.bodyMarkdown,
         color: existing.color,
         pinnedAt: existing.pinnedAt,
+        isContext: existing.isContext,
         createdBy: existing.createdBy,
         createdByLabel: existing.createdByLabel,
         version: existing.version,
@@ -557,6 +579,7 @@ class NotesRepository {
       bodyPreview: row.bodyPreview,
       color: NotCardColor.fromWire(row.color),
       pinnedAt: row.pinnedAt,
+      isContext: row.isContext,
       createdBy: row.createdBy,
       createdByLabel: row.createdByLabel,
       version: row.version,
@@ -579,6 +602,7 @@ class NotesRepository {
       bodyMarkdown: bodyMarkdown,
       color: NotCardColor.fromWire(row.color),
       pinnedAt: row.pinnedAt,
+      isContext: row.isContext,
       createdBy: row.createdBy,
       createdByLabel: row.createdByLabel,
       version: row.version,

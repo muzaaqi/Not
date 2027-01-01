@@ -51,6 +51,7 @@ class _FakeNotesController extends NotesController {
     NotCardColor? color,
     bool clearColor = false,
     bool? pinned,
+    bool? isContext,
   }) async {
     _log.updates.add((
       noteId: noteId,

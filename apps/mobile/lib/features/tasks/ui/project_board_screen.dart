@@ -505,8 +505,19 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                           ),
                           sliver: SliverList.separated(
                             itemCount: filtered.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: NotSpacing.md),
+                            separatorBuilder: (_, index) {
+                              if (index == 0 &&
+                                  filtered[0].isContext &&
+                                  filtered.length > 1) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: NotSpacing.md,
+                                  ),
+                                  child: Divider(height: 1),
+                                );
+                              }
+                              return const SizedBox(height: NotSpacing.md);
+                            },
                             itemBuilder: (context, index) {
                               final note = filtered[index];
                               void runNoteSwipe(NoteSwipeAction action) {
