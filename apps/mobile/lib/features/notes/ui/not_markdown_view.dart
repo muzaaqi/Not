@@ -228,6 +228,7 @@ class _ScrollableTableBuilder extends MarkdownElementBuilder {
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
+        physics: const ClampingScrollPhysics(),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(NotRadius.md),
@@ -436,21 +437,22 @@ class NotMarkdownView extends StatelessWidget {
         checkboxBuilder: (checked) {
           final currentIndex = checkboxCounter;
           checkboxCounter += 1;
-          final icon = SizedBox(
-            height: 20,
-            child: Center(
-              child: Icon(
-                checked ? LucideIcons.squareCheck : LucideIcons.square,
-                size: 17,
-                color: checked ? scheme.primary : scheme.onSurfaceVariant,
+          final icon = Padding(
+            padding: const EdgeInsets.only(right: NotSpacing.xs, top: 2.5),
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: Center(
+                child: Icon(
+                  checked ? LucideIcons.squareCheck : LucideIcons.square,
+                  size: 16,
+                  color: checked ? scheme.primary : scheme.onSurfaceVariant,
+                ),
               ),
             ),
           );
           if (onChecklistToggle == null) {
-            return Padding(
-              padding: const EdgeInsets.only(right: NotSpacing.xs),
-              child: icon,
-            );
+            return icon;
           }
           return Semantics(
             checked: checked,
@@ -458,10 +460,7 @@ class NotMarkdownView extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(NotRadius.sm),
               onTap: () => onChecklistToggle!(currentIndex),
-              child: Padding(
-                padding: const EdgeInsets.only(right: NotSpacing.xs),
-                child: icon,
-              ),
+              child: icon,
             ),
           );
         },

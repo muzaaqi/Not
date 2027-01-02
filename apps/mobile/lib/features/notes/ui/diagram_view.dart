@@ -45,7 +45,7 @@ Future<void> _openFullscreenDiagram(
             ),
             SafeArea(
               child: Align(
-                alignment: Alignment.topRight,
+                alignment: Alignment.topLeft,
                 child: Padding(
                   padding: const EdgeInsets.all(NotSpacing.sm),
                   child: SizedBox(
