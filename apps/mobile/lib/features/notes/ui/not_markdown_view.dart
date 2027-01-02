@@ -148,6 +148,71 @@ class _CalloutBlockBuilder extends MarkdownElementBuilder {
   }
 }
 
+class _ScrollableTableBuilder extends MarkdownElementBuilder {
+  @override
+  bool isBlockElement() => true;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final rows = <TableRow>[];
+    for (final section in element.children ?? const <md.Node>[]) {
+      if (section is! md.Element) {
+        continue;
+      }
+      final isHead = section.tag == 'thead';
+      for (final rowNode in section.children ?? const <md.Node>[]) {
+        if (rowNode is! md.Element || rowNode.tag != 'tr') {
+          continue;
+        }
+        final cells = <Widget>[];
+        for (final cellNode in rowNode.children ?? const <md.Node>[]) {
+          if (cellNode is! md.Element) {
+            continue;
+          }
+          cells.add(
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NotSpacing.sm,
+                vertical: NotSpacing.xs,
+              ),
+              child: Text(
+                cellNode.textContent,
+                style: isHead
+                    ? textTheme.labelLarge?.copyWith(color: scheme.onSurface)
+                    : textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+              ),
+            ),
+          );
+        }
+        if (cells.isNotEmpty) {
+          rows.add(TableRow(children: cells));
+        }
+      }
+    }
+    if (rows.isEmpty) {
+      return null;
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Table(
+        defaultColumnWidth: const IntrinsicColumnWidth(),
+        border: TableBorder.all(
+          color: scheme.outlineVariant,
+          width: NotBorder.width,
+        ),
+        children: rows,
+      ),
+    );
+  }
+}
+
 class _WikiLinkBuilder extends MarkdownElementBuilder {
   _WikiLinkBuilder({this.onWikiLinkTap});
 
@@ -226,10 +291,10 @@ class NotMarkdownView extends StatelessWidget {
     ];
     final inlineSyntaxes = <md.InlineSyntax>[
       _WikiLinkSyntax(),
-      InlineMathSyntax(),
       ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes.where(
         (syntax) => syntax is! md.InlineHtmlSyntax,
       ),
+      InlineMathSyntax(),
     ];
     return md.ExtensionSet(blockSyntaxes, inlineSyntaxes);
   }
@@ -249,7 +314,7 @@ class NotMarkdownView extends StatelessWidget {
       p: body,
       pPadding: const EdgeInsets.only(bottom: NotSpacing.xs),
       blockSpacing: NotSpacing.md,
-      listIndent: NotSpacing.lg,
+      listIndent: NotSizes.minTouchTarget,
       a: body?.copyWith(
         color: scheme.primary,
         decoration: TextDecoration.underline,
@@ -335,7 +400,8 @@ class NotMarkdownView extends StatelessWidget {
     if (uri == null) {
       return;
     }
-    if (uri.scheme == 'http' || uri.scheme == 'https') {
+    if ((uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
       onExternalLinkTap!(uri.toString());
     }
   }
@@ -373,9 +439,12 @@ class NotMarkdownView extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(NotRadius.sm),
               onTap: () => onChecklistToggle!(currentIndex),
-              child: Padding(
-                padding: const EdgeInsets.only(right: NotSpacing.xs),
-                child: icon,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: NotSizes.minTouchTarget,
+                  minHeight: NotSizes.minTouchTarget,
+                ),
+                child: Center(child: icon),
               ),
             ),
           );
@@ -406,6 +475,7 @@ class NotMarkdownView extends StatelessWidget {
           ),
           'code': _InlineCodeBuilder(enableLigatures: enableLigatures),
           'blockquote': _CalloutBlockBuilder(),
+          'table': _ScrollableTableBuilder(),
           'wikilink': _WikiLinkBuilder(onWikiLinkTap: onWikiLinkTap),
           'math_inline': MarkdownMathBuilder(
             isBlock: false,
@@ -491,6 +561,7 @@ class _AuthenticatedAttachmentImageState
             borderRadius: BorderRadius.circular(NotRadius.lg),
             child: Image.memory(
               bytes,
+              cacheWidth: 1600,
               fit: BoxFit.contain,
               semanticLabel: widget.altLabel,
               errorBuilder: (_, _, _) => Text(

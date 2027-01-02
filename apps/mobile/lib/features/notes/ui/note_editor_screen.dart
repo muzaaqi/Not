@@ -337,6 +337,41 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
   }
 
+  void _handleAnchorTap(BuildContext context, String anchor) {
+    if (!_readScrollController.hasClients) {
+      return;
+    }
+    final normalized = slugifyMarkdownHeading(anchor);
+    final headings = parseMarkdownHeadings(_bodyController.text);
+    for (final heading in headings) {
+      if (slugifyMarkdownHeading(heading.text) == normalized) {
+        final targetOffset =
+            _readScrollController.position.maxScrollExtent *
+            heading.relativeOffset;
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _readScrollController.jumpTo(targetOffset);
+        } else {
+          unawaited(
+            _readScrollController.animateTo(
+              targetOffset,
+              duration: NotDuration.normal,
+              curve: NotCurves.standard,
+            ),
+          );
+        }
+        break;
+      }
+    }
+  }
+
+  void _handleChecklistToggle(int index) {
+    final next = toggleMarkdownChecklistAt(_bodyController.text, index);
+    if (next != _bodyController.text) {
+      _bodyController.text = next;
+      _scheduleSave();
+    }
+  }
+
   void _handleWikiLinkTap(
     String target,
     AsyncValue<List<NoteSummary>> projectNotesAsync,
@@ -837,49 +872,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                             ),
                             onWikiLinkTap: (target) =>
                                 _handleWikiLinkTap(target, projectNotesAsync),
-                            onAnchorTap: (anchor) {
-                              if (!_readScrollController.hasClients) {
-                                return;
-                              }
-                              final normalized = slugifyMarkdownHeading(anchor);
-                              final headings = parseMarkdownHeadings(
-                                _bodyController.text,
-                              );
-                              for (final heading in headings) {
-                                if (slugifyMarkdownHeading(heading.text) ==
-                                    normalized) {
-                                  final targetOffset =
-                                      _readScrollController
-                                          .position
-                                          .maxScrollExtent *
-                                      heading.relativeOffset;
-                                  if (MediaQuery.disableAnimationsOf(context)) {
-                                    _readScrollController.jumpTo(targetOffset);
-                                  } else {
-                                    unawaited(
-                                      _readScrollController.animateTo(
-                                        targetOffset,
-                                        duration: NotDuration.normal,
-                                        curve: NotCurves.standard,
-                                      ),
-                                    );
-                                  }
-                                  break;
-                                }
-                              }
-                            },
+                            onAnchorTap: (anchor) =>
+                                _handleAnchorTap(context, anchor),
                             onChecklistToggle: isReadOnly
                                 ? null
-                                : (index) {
-                                    final next = toggleMarkdownChecklistAt(
-                                      _bodyController.text,
-                                      index,
-                                    );
-                                    if (next != _bodyController.text) {
-                                      _bodyController.text = next;
-                                      _scheduleSave();
-                                    }
-                                  },
+                                : _handleChecklistToggle,
                             onExternalLinkTap: (url) {
                               unawaited(
                                 Clipboard.setData(ClipboardData(text: url)),

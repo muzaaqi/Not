@@ -203,7 +203,7 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _pickSwipeAction<T>({
+  Future<void> _pickOption<T>({
     required BuildContext context,
     required String title,
     required List<T> options,
@@ -561,7 +561,7 @@ class SettingsScreen extends ConsumerWidget {
                   value: _codeThemeLabel(
                     ref.watch(codeThemePresetSettingProvider),
                   ),
-                  onTap: () => _pickSwipeAction<CodeThemePreset>(
+                  onTap: () => _pickOption<CodeThemePreset>(
                     context: context,
                     title: AppStrings.settingsCodeThemeTitle,
                     options: CodeThemePreset.values,
@@ -593,7 +593,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.settingsProjectSwipeRight,
                   value: _projectSwipeLabel(projectSwipe.swipeRight),
-                  onTap: () => _pickSwipeAction<ProjectSwipeAction>(
+                  onTap: () => _pickOption<ProjectSwipeAction>(
                     context: context,
                     title: AppStrings.settingsProjectSwipeRight,
                     options: ProjectSwipeAction.values,
@@ -617,7 +617,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.settingsProjectSwipeLeft,
                   value: _projectSwipeLabel(projectSwipe.swipeLeft),
-                  onTap: () => _pickSwipeAction<ProjectSwipeAction>(
+                  onTap: () => _pickOption<ProjectSwipeAction>(
                     context: context,
                     title: AppStrings.settingsProjectSwipeLeft,
                     options: ProjectSwipeAction.values,
@@ -641,7 +641,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.settingsNoteSwipeRight,
                   value: _noteSwipeLabel(noteSwipe.swipeRight),
-                  onTap: () => _pickSwipeAction<NoteSwipeAction>(
+                  onTap: () => _pickOption<NoteSwipeAction>(
                     context: context,
                     title: AppStrings.settingsNoteSwipeRight,
                     options: NoteSwipeAction.values,
@@ -665,7 +665,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.settingsNoteSwipeLeft,
                   value: _noteSwipeLabel(noteSwipe.swipeLeft),
-                  onTap: () => _pickSwipeAction<NoteSwipeAction>(
+                  onTap: () => _pickOption<NoteSwipeAction>(
                     context: context,
                     title: AppStrings.settingsNoteSwipeLeft,
                     options: NoteSwipeAction.values,

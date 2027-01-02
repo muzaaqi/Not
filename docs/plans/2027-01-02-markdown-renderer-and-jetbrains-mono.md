@@ -1,4 +1,4 @@
-# Mobile Markdown Renderer & JetBrains Mono Implementation Plan
+# Mobile Markdown Renderer and JetBrains Mono Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -30,7 +30,7 @@
 
 ---
 
-### Task 1: Bundle JetBrains Mono & Add Ligatures Setting
+### Task 1: Bundle JetBrains Mono and Add Ligatures Setting
 
 **Files:**
 
@@ -55,7 +55,7 @@
   - `@Riverpod(keepAlive: true) class CodeLigaturesSetting extends _$CodeLigaturesSetting` (`bool build() => true`, `void setEnabled(bool enabled)`).
   - `AppStrings.settingsCodeLigaturesTitle`, `AppStrings.settingsCodeLigaturesSubtitle`.
 
-- [ ] **Step 1: Download & bundle JetBrains Mono TTF weights (400, 500, 600, 700)**
+- [ ] **Step 1: Download and bundle JetBrains Mono TTF weights (400, 500, 600, 700)**
 
 Place `JetBrainsMono-{Regular,Medium,SemiBold,Bold}.ttf` (standard JetBrains Mono from the official JetBrains/JetBrainsMono release, NOT `NL` and NOT Nerd Font) in `apps/mobile/assets/fonts/` and declare the `JetBrainsMono` font family in `apps/mobile/pubspec.yaml`.
 

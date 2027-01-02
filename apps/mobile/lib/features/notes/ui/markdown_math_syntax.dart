@@ -70,6 +70,8 @@ class InlineMathSyntax extends md.InlineSyntax {
   }
 }
 
+const int _maxMathExpressionChars = 1500;
+
 class MarkdownMathBuilder extends MarkdownElementBuilder {
   MarkdownMathBuilder({required this.isBlock, required this.enableLigatures});
 
@@ -97,15 +99,18 @@ class MarkdownMathBuilder extends MarkdownElementBuilder {
       enableLigatures: enableLigatures,
       color: scheme.onSurfaceVariant,
     );
-    final widget = Math.tex(
-      expression,
-      mathStyle: isBlock ? MathStyle.display : MathStyle.text,
-      textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
-      onErrorFallback: (_) => Text(
-        isBlock ? '\$\$$expression\$\$' : '\$$expression\$',
-        style: fallbackStyle,
-      ),
+    final rawText = Text(
+      isBlock ? '\$\$$expression\$\$' : '\$$expression\$',
+      style: fallbackStyle,
     );
+    final widget = expression.length > _maxMathExpressionChars
+        ? rawText
+        : Math.tex(
+            expression,
+            mathStyle: isBlock ? MathStyle.display : MathStyle.text,
+            textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+            onErrorFallback: (_) => rawText,
+          );
     if (!isBlock) {
       return widget;
     }

@@ -49,4 +49,23 @@ Price is $5 and $10 or \$100.
     expect(tester.takeException(), isNull);
     expect(find.textContaining('invalidcommand'), findsOneWidget);
   });
+
+  testWidgets('falls back to monospace text for overly long math expressions', (
+    tester,
+  ) async {
+    final hugeExpr = List.filled(400, 'x+y').join('+');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NotTheme.light(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NotMarkdownView(markdown: '\$\$$hugeExpr\$\$'),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Math), findsNothing);
+  });
 }

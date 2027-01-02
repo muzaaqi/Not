@@ -72,4 +72,28 @@ void main() {
     final codeText = tester.widget<Text>(find.text('const x = 1'));
     expect(codeText.style?.fontFamily, 'JetBrainsMono');
   });
+
+  testWidgets(
+    'skips syntax highlighting for oversized code blocks without throwing',
+    (tester) async {
+      final oversized = List.filled(2500, 'final x = 1;').join('\n');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NotTheme.dark(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MarkdownCodeBlock(
+                code: oversized,
+                language: 'dart',
+                enableLigatures: true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('DART'), findsOneWidget);
+    },
+  );
 }

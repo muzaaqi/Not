@@ -28,8 +28,15 @@ Future<void> showMarkdownImageViewer(
                 child: Center(
                   child: Image.memory(
                     bytes,
+                    cacheWidth: 2048,
                     fit: BoxFit.contain,
                     semanticLabel: altLabel,
+                    errorBuilder: (errorContext, _, _) => Text(
+                      '[$altLabel]',
+                      style: errorContext.textTheme.bodyMedium?.copyWith(
+                        color: errorContext.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ),
               ),

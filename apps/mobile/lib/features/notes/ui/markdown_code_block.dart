@@ -44,12 +44,16 @@ Map<String, TextStyle> _buildHighlightTheme(
   };
 }
 
+final int _maxHighlightChars = 20000;
+final int _maxHighlightRecursionDepth = 32;
+
 List<InlineSpan> _nodesToSpans(
   List<Node>? nodes,
   Map<String, TextStyle> theme,
-  TextStyle baseStyle,
-) {
-  if (nodes == null || nodes.isEmpty) {
+  TextStyle baseStyle, {
+  int depth = 0,
+}) {
+  if (nodes == null || nodes.isEmpty || depth > _maxHighlightRecursionDepth) {
     return const <InlineSpan>[];
   }
   final spans = <InlineSpan>[];
@@ -64,7 +68,12 @@ List<InlineSpan> _nodesToSpans(
       spans.add(
         TextSpan(
           style: style,
-          children: _nodesToSpans(node.children, theme, style),
+          children: _nodesToSpans(
+            node.children,
+            theme,
+            style,
+            depth: depth + 1,
+          ),
         ),
       );
     }
@@ -93,6 +102,9 @@ class MarkdownCodeBlock extends StatefulWidget {
 class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
   bool _copied = false;
   Timer? _resetTimer;
+  List<Node>? _cachedNodes;
+  String? _cachedCode;
+  String? _cachedLanguage;
 
   @override
   void dispose() {
@@ -136,20 +148,32 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     NotCodePalette palette,
   ) {
     final rawLanguage = widget.language?.trim().toLowerCase();
-    if (rawLanguage == null || rawLanguage.isEmpty) {
+    if (rawLanguage == null ||
+        rawLanguage.isEmpty ||
+        widget.code.length > _maxHighlightChars) {
       return <InlineSpan>[TextSpan(text: widget.code, style: baseStyle)];
     }
-    try {
-      final result = highlight.parse(widget.code, language: rawLanguage);
-      final theme = _buildHighlightTheme(palette, baseStyle);
-      final spans = _nodesToSpans(result.nodes, theme, baseStyle);
-      if (spans.isEmpty) {
-        return <InlineSpan>[TextSpan(text: widget.code, style: baseStyle)];
+    if (_cachedCode != widget.code || _cachedLanguage != rawLanguage) {
+      _cachedCode = widget.code;
+      _cachedLanguage = rawLanguage;
+      try {
+        _cachedNodes = highlight
+            .parse(widget.code, language: rawLanguage)
+            .nodes;
+      } on Object {
+        _cachedNodes = null;
       }
-      return spans;
-    } on Object {
+    }
+    final nodes = _cachedNodes;
+    if (nodes == null || nodes.isEmpty) {
       return <InlineSpan>[TextSpan(text: widget.code, style: baseStyle)];
     }
+    final theme = _buildHighlightTheme(palette, baseStyle);
+    final spans = _nodesToSpans(nodes, theme, baseStyle);
+    if (spans.isEmpty) {
+      return <InlineSpan>[TextSpan(text: widget.code, style: baseStyle)];
+    }
+    return spans;
   }
 
   @override
