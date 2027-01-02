@@ -1,6 +1,15 @@
+import { Toaster } from '@not/ui/components/sonner'
+import { ThemeProvider } from '@not/ui/components/theme-provider'
+import { TooltipProvider } from '@not/ui/components/tooltip'
 import { TanStackDevtools } from '@tanstack/react-devtools'
-import { createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
+import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
+import * as React from 'react'
+import { RouteErrorView, RouteNotFoundView, RoutePendingSkeleton } from '../components/route-states'
+import { WEB_STRINGS } from '../lib/strings'
+import { createWebQueryClient } from '../router'
 
 import appCss from '../styles.css?url'
 
@@ -15,13 +24,28 @@ export const Route = createRootRoute({
 				content: 'width=device-width, initial-scale=1',
 			},
 			{
-				title: 'TanStack Start Starter',
+				title: WEB_STRINGS.appName,
 			},
 		],
 		links: [
 			{
 				rel: 'icon',
-				href: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E',
+				type: 'image/svg+xml',
+				href: '/favicon.svg',
+			},
+			{
+				rel: 'icon',
+				type: 'image/png',
+				sizes: '32x32',
+				href: '/favicon-32x32.png',
+			},
+			{
+				rel: 'icon',
+				href: '/favicon.ico',
+			},
+			{
+				rel: 'apple-touch-icon',
+				href: '/apple-touch-icon.png',
 			},
 			{
 				rel: 'stylesheet',
@@ -30,29 +54,52 @@ export const Route = createRootRoute({
 		],
 	}),
 	shellComponent: RootDocument,
+	component: RootComponent,
+	pendingComponent: RoutePendingSkeleton,
+	errorComponent: RouteErrorView,
+	notFoundComponent: () => <RouteNotFoundView />,
 })
+
+function RootComponent() {
+	const [queryClient] = React.useState(() => createWebQueryClient())
+
+	return (
+		<QueryClientProvider client={queryClient}>
+			<ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+				<TooltipProvider>
+					<Outlet />
+					<Toaster />
+				</TooltipProvider>
+			</ThemeProvider>
+			{import.meta.env.DEV ? (
+				<TanStackDevtools
+					config={{
+						position: 'bottom-right',
+					}}
+					plugins={[
+						{
+							name: 'Tanstack Router',
+							render: <TanStackRouterDevtoolsPanel />,
+						},
+						{
+							name: 'Tanstack Query',
+							render: <ReactQueryDevtoolsPanel />,
+						},
+					]}
+				/>
+			) : null}
+		</QueryClientProvider>
+	)
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
 	return (
-		<html lang="en">
+		<html lang="en" suppressHydrationWarning>
 			<head>
 				<HeadContent />
 			</head>
 			<body>
 				{children}
-				{import.meta.env.DEV ? (
-					<TanStackDevtools
-						config={{
-							position: 'bottom-right',
-						}}
-						plugins={[
-							{
-								name: 'Tanstack Router',
-								render: <TanStackRouterDevtoolsPanel />,
-							},
-						]}
-					/>
-				) : null}
 				<Scripts />
 			</body>
 		</html>

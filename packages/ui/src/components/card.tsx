@@ -1,19 +1,42 @@
+import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import type * as React from 'react'
+
+const cardVariants = cva(
+	'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-4xl border py-(--card-spacing) text-sm transition-colors duration-150 [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] *:[img:first-child]:rounded-t-4xl *:[img:last-child]:rounded-b-4xl',
+	{
+		variants: {
+			tone: {
+				default: 'border-border bg-card text-card-foreground',
+				hero: 'border-primary bg-primary text-primary-foreground',
+				slate: 'border-transparent bg-tile-1 text-tile-foreground',
+				lavender: 'border-transparent bg-tile-2 text-tile-foreground',
+				sky: 'border-transparent bg-tile-3 text-tile-foreground',
+				sage: 'border-transparent bg-success-soft text-success-soft-foreground',
+				amber: 'border-transparent bg-warning-soft text-warning-soft-foreground',
+				rose: 'border-transparent bg-rose-soft text-rose-soft-foreground',
+			},
+		},
+		defaultVariants: {
+			tone: 'default',
+		},
+	},
+)
+
+export type CardTone = NonNullable<VariantProps<typeof cardVariants>['tone']>
 
 function Card({
 	className,
 	size = 'default',
+	tone = 'default',
 	...props
-}: React.ComponentProps<'div'> & { size?: 'default' | 'sm' }) {
+}: React.ComponentProps<'div'> & { size?: 'default' | 'sm' } & VariantProps<typeof cardVariants>) {
 	return (
 		<div
 			data-slot="card"
 			data-size={size}
-			className={cn(
-				'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-4xl bg-card py-(--card-spacing) text-sm text-card-foreground shadow-md ring-1 ring-foreground/5 [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] dark:ring-foreground/10 *:[img:first-child]:rounded-t-4xl *:[img:last-child]:rounded-b-4xl',
-				className,
-			)}
+			data-tone={tone}
+			className={cn(cardVariants({ tone }), className)}
 			{...props}
 		/>
 	)
@@ -40,7 +63,14 @@ function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
 
 function CardDescription({ className, ...props }: React.ComponentProps<'div'>) {
 	return (
-		<div data-slot="card-description" className={cn('text-sm text-muted-foreground', className)} {...props} />
+		<div
+			data-slot="card-description"
+			className={cn(
+				'text-sm text-muted-foreground group-data-[tone=amber]/card:text-warning-soft-foreground/85 group-data-[tone=hero]/card:text-primary-foreground/85 group-data-[tone=lavender]/card:text-tile-foreground/80 group-data-[tone=rose]/card:text-rose-soft-foreground/85 group-data-[tone=sage]/card:text-success-soft-foreground/85 group-data-[tone=sky]/card:text-tile-foreground/80 group-data-[tone=slate]/card:text-tile-foreground/80',
+				className,
+			)}
+			{...props}
+		/>
 	)
 }
 
@@ -71,4 +101,4 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
 	)
 }
 
-export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
+export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, cardVariants }

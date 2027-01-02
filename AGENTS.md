@@ -255,6 +255,17 @@ Until a gate exists, run the ones that do and say which were skipped in the reca
 40. **Standard HTTP security headers.** Production HTTP and SSR responses set `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: strict-origin-when-cross-origin`. Do not set COOP/COEP `same-origin` headers, which break cross-origin Google OAuth and API flows.
 41. **Modular Drizzle schema (`src/db/schema/`).** Split tables by domain (`auth.ts`, `projects.ts`, `tasks.ts`, `notes.ts`, `links.ts`) with an `index.ts` barrel instead of one growing `schema.ts`.
 
+### Project state tracking (Not MCP)
+
+42. **Keep Not App synced via Not MCP.** At the start of any feature or milestone session, call `list_projects` and `get_project_state` for `Not App` to restore live context. After completing a plan, milestone, or release (and before merging a PR), update the relevant task/subtask statuses and the project `is_context` note (using `expected_version` from the latest read).
+
+### Web and Android UI parity
+
+43. **Always reuse `@not/ui` primitives and match Android visual source.** Before building or editing any UI in `apps/web` or `apps/desktop`:
+    - Check `packages/ui/src/components/` and `docs/tools/shadcn/` first; always reuse existing primitives (`Avatar`, `Badge`, `Button`, `Card`, `DropdownMenu`, `ToggleGroup`, `ScrollArea`, `Separator`, `Sheet`/`Drawer`/`Dialog`, `Empty`, `Skeleton`, `Alert`, `Tabs`, `Command`) instead of raw HTML controls (`<button>`, `<input>`, `<select>`, `<textarea>`).
+    - Check official brand assets in `apps/web/public/` and match Android tokens/screens (`apps/mobile/lib/core/theme/not_tokens.dart`, `not_colors.dart`, `apps/mobile/lib/core/widgets/not_brand_mark.dart`, and the corresponding `apps/mobile/lib/features/` screen).
+    - Keep parity tokens exact: `--radius: 0.625rem` (`NotRadius.base`), cards `rounded-4xl` (`26px`), icon boxes `rounded-lg` (`10px`), profile avatars `Avatar` (`rounded-full`), theme-reactive `BrandMark` (`data-brand-mark`), and `nativeButton={false}` on every `<Button render={<Link ... />}>` (verified by `apps/web/tests/ui/shadcn-conventions.test.ts`).
+
 ---
 
 ## 8. Module conventions

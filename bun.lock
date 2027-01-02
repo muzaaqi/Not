@@ -74,6 +74,7 @@
         "@tanstack/react-router-devtools": "1.167.7",
         "@tanstack/react-start": "1.170.3",
         "@tanstack/router-core": "1.173.1",
+        "better-auth": "1.7.32",
         "lucide-react": "^1.96.0",
         "react": "^19.2.0",
         "react-dom": "^19.2.0",
@@ -82,6 +83,7 @@
       },
       "devDependencies": {
         "@cloudflare/vite-plugin": "^1.26.0",
+        "@not/api": "workspace:*",
         "@shadcn/lint": "^0.2.5",
         "@tanstack/devtools-vite": "0.8.8",
         "@tanstack/react-query-devtools": "^5.108.9",
