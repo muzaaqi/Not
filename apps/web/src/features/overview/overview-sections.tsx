@@ -150,6 +150,7 @@ export function InProgressSection({
 								<Link
 									to="/app/projects/$projectId"
 									params={{ projectId: task.project_id }}
+									search={{ tab: 'board', task: task.id }}
 									className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 								>
 									<span className="truncate text-sm font-medium">{task.title}</span>
@@ -219,6 +220,7 @@ export function RecentNotesSection({
 									<Link
 										to="/app/projects/$projectId"
 										params={{ projectId: note.project_id }}
+										search={{ tab: 'notes', note: note.id }}
 										className="group flex flex-col gap-1.5 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 									>
 										<div className="flex items-center justify-between gap-2">
