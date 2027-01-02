@@ -3,7 +3,7 @@ import { Button } from '@not/ui/components/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeftIcon } from 'lucide-react'
+import { ArrowLeftIcon, BotIcon, InboxIcon, PinIcon } from 'lucide-react'
 import { ProjectIcon } from '../../../components/project-icon'
 import { RouteErrorView, RouteNotFoundView, RoutePendingSkeleton } from '../../../components/route-states'
 import { projectDetailQueryOptions } from '../../../features/projects/queries'
@@ -47,25 +47,49 @@ function ProjectDetailPage() {
 	const project = projectQuery.data
 
 	return (
-		<main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+		<main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
 			<div>
 				<Button variant="ghost" size="sm" nativeButton={false} render={<Link to="/app" />}>
-					<ArrowLeftIcon className="size-4" />
+					<ArrowLeftIcon className="size-4" aria-hidden="true" />
 					{WEB_STRINGS.project.backToOverview}
 				</Button>
 			</div>
 
-			<div className="flex flex-wrap items-center gap-3">
-				<span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
-					<ProjectIcon project={project} size="lg" />
-				</span>
-				<h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
-				{project.is_inbox ? <Badge variant="secondary">{WEB_STRINGS.project.inboxBadge}</Badge> : null}
-				{project.pinned_at ? <Badge variant="secondary">{WEB_STRINGS.project.pinnedBadge}</Badge> : null}
-				{project.archived_at ? <Badge variant="outline">{WEB_STRINGS.project.archivedBadge}</Badge> : null}
-			</div>
+			<Card tone={project.color ?? 'default'}>
+				<CardHeader>
+					<div className="flex flex-wrap items-center gap-3">
+						<span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-background/70 text-foreground">
+							<ProjectIcon project={project} size="lg" />
+						</span>
+						<h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+					</div>
+					<div className="flex flex-wrap items-center gap-2 pt-2">
+						{project.is_inbox ? (
+							<Badge variant="secondary">
+								<InboxIcon className="size-3" aria-hidden="true" />
+								{WEB_STRINGS.project.inboxBadge}
+							</Badge>
+						) : null}
+						{project.pinned_at ? (
+							<Badge variant="primary-soft">
+								<PinIcon className="size-3" aria-hidden="true" />
+								{WEB_STRINGS.project.pinnedBadge}
+							</Badge>
+						) : null}
+						{project.archived_at ? (
+							<Badge variant="outline">{WEB_STRINGS.project.archivedBadge}</Badge>
+						) : null}
+						{project.created_by === 'agent' ? (
+							<Badge variant="agent">
+								<BotIcon className="size-3" aria-hidden="true" />
+								{project.created_by_label ?? WEB_STRINGS.project.agentBadge}
+							</Badge>
+						) : null}
+					</div>
+				</CardHeader>
+			</Card>
 
-			<Card>
+			<Card tone="default">
 				<CardHeader>
 					<CardTitle>{WEB_STRINGS.project.phasePlaceholderTitle}</CardTitle>
 					<CardDescription>{WEB_STRINGS.project.phasePlaceholderDescription}</CardDescription>
