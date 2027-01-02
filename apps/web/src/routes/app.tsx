@@ -5,6 +5,7 @@ import { createFileRoute, Outlet, useNavigate, useRouterState } from '@tanstack/
 import * as React from 'react'
 import { AppSidebar } from '../components/app-sidebar'
 import { RouteErrorView, RoutePendingSkeleton } from '../components/route-states'
+import { ThemeToggle } from '../components/theme-toggle'
 import { getAuthClient, sanitizeRedirectPath } from '../lib/auth-client'
 import { WEB_STRINGS } from '../lib/strings'
 
@@ -13,6 +14,16 @@ export const Route = createFileRoute('/app')({
 	pendingComponent: RoutePendingSkeleton,
 	errorComponent: RouteErrorView,
 })
+
+function getSectionTitle(pathname: string): string {
+	if (pathname.startsWith('/app/settings')) {
+		return WEB_STRINGS.nav.sectionSettings
+	}
+	if (pathname.startsWith('/app/projects/')) {
+		return WEB_STRINGS.nav.sectionProject
+	}
+	return WEB_STRINGS.nav.sectionOverview
+}
 
 function AppLayout() {
 	const navigate = useNavigate()
@@ -45,14 +56,19 @@ function AppLayout() {
 		return <RoutePendingSkeleton />
 	}
 
+	const sectionTitle = getSectionTitle(location.pathname)
+
 	return (
 		<SidebarProvider>
 			<AppSidebar />
 			<SidebarInset>
-				<header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-					<SidebarTrigger aria-label={WEB_STRINGS.nav.toggleSidebar} />
-					<Separator orientation="vertical" className="mr-2 h-4" />
-					<span className="text-sm font-medium text-muted-foreground">{WEB_STRINGS.appName}</span>
+				<header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4">
+					<div className="flex min-w-0 items-center gap-2">
+						<SidebarTrigger aria-label={WEB_STRINGS.nav.toggleSidebar} />
+						<Separator orientation="vertical" className="mr-1 h-4" />
+						<span className="truncate text-sm font-medium text-foreground">{sectionTitle}</span>
+					</div>
+					<ThemeToggle />
 				</header>
 				<div className="flex-1 overflow-auto">
 					<Outlet />

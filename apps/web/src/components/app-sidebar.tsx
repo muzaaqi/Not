@@ -1,3 +1,4 @@
+import { Badge } from '@not/ui/components/badge'
 import { Button } from '@not/ui/components/button'
 import {
 	Sidebar,
@@ -25,6 +26,10 @@ import { WEB_STRINGS } from '../lib/strings'
 import { BrandMark } from './brand-mark'
 import { ProjectIcon } from './project-icon'
 
+function getUserInitial(displayName: string): string {
+	return displayName.trim().charAt(0).toUpperCase() || 'A'
+}
+
 export function AppSidebar() {
 	const { resolvedTheme, setTheme } = useTheme()
 	const authClient = getAuthClient()
@@ -44,6 +49,7 @@ export function AppSidebar() {
 	const userDisplayName =
 		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
 	const userEmail = session?.user.email ?? ''
+	const userInitial = getUserInitial(userDisplayName)
 
 	return (
 		<Sidebar collapsible="icon">
@@ -68,7 +74,7 @@ export function AppSidebar() {
 									tooltip={WEB_STRINGS.nav.overview}
 									render={<Link to="/app" />}
 								>
-									<LayoutGridIcon />
+									<LayoutGridIcon aria-hidden="true" />
 									<span>{WEB_STRINGS.nav.overview}</span>
 								</SidebarMenuButton>
 							</SidebarMenuItem>
@@ -79,7 +85,14 @@ export function AppSidebar() {
 				<SidebarSeparator />
 
 				<SidebarGroup>
-					<SidebarGroupLabel>{WEB_STRINGS.nav.projects}</SidebarGroupLabel>
+					<SidebarGroupLabel>
+						<div className="flex w-full items-center justify-between gap-2">
+							<span>{WEB_STRINGS.nav.projects}</span>
+							{projectsQuery.data ? (
+								<span className="tabular-nums text-muted-foreground">{projectsQuery.data.length}</span>
+							) : null}
+						</div>
+					</SidebarGroupLabel>
 					<SidebarGroupContent>
 						<SidebarMenu>
 							{projectsQuery.isPending ? (
@@ -102,7 +115,7 @@ export function AppSidebar() {
 									<div className="flex flex-col gap-2 px-2 py-1 text-xs text-muted-foreground">
 										<span>{WEB_STRINGS.sidebar.errorProjects}</span>
 										<Button variant="outline" size="sm" onClick={() => void projectsQuery.refetch()}>
-											<RefreshCwIcon className="size-3" />
+											<RefreshCwIcon className="size-3" aria-hidden="true" />
 											{WEB_STRINGS.sidebar.retry}
 										</Button>
 									</div>
@@ -124,7 +137,10 @@ export function AppSidebar() {
 												render={<Link to="/app/projects/$projectId" params={{ projectId: project.id }} />}
 											>
 												<ProjectIcon project={project} size="sm" />
-												<span>{project.name}</span>
+												<span className="truncate">{project.name}</span>
+												{project.created_by === 'agent' ? (
+													<Badge variant="agent">{WEB_STRINGS.overview.agentBadge}</Badge>
+												) : null}
 											</SidebarMenuButton>
 										</SidebarMenuItem>
 									)
@@ -143,28 +159,33 @@ export function AppSidebar() {
 							tooltip={WEB_STRINGS.nav.settings}
 							render={<Link to="/app/settings" />}
 						>
-							<SettingsIcon />
+							<SettingsIcon aria-hidden="true" />
 							<span>{WEB_STRINGS.nav.settings}</span>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 					<SidebarMenuItem>
 						<SidebarMenuButton tooltip={WEB_STRINGS.nav.toggleTheme} onClick={handleToggleTheme}>
-							{resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
+							{resolvedTheme === 'dark' ? <SunIcon aria-hidden="true" /> : <MoonIcon aria-hidden="true" />}
 							<span>{WEB_STRINGS.nav.toggleTheme}</span>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 				</SidebarMenu>
 				<SidebarSeparator />
-				<div className="flex flex-col gap-0.5 px-2 py-1 group-data-[collapsible=icon]:hidden">
-					<span className="truncate text-xs font-medium">{userDisplayName}</span>
-					{userEmail && userEmail !== userDisplayName ? (
-						<span className="truncate text-xs text-muted-foreground">{userEmail}</span>
-					) : null}
+				<div className="flex items-center gap-2.5 px-2 py-1.5 group-data-[collapsible=icon]:hidden">
+					<span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
+						{userInitial}
+					</span>
+					<div className="flex min-w-0 flex-col">
+						<span className="truncate text-xs font-medium">{userDisplayName}</span>
+						{userEmail && userEmail !== userDisplayName ? (
+							<span className="truncate text-xs text-muted-foreground">{userEmail}</span>
+						) : null}
+					</div>
 				</div>
 				<SidebarMenu>
 					<SidebarMenuItem>
 						<SidebarMenuButton tooltip={WEB_STRINGS.nav.signOut} onClick={() => void signOut()}>
-							<LogOutIcon />
+							<LogOutIcon aria-hidden="true" />
 							<span>{WEB_STRINGS.nav.signOut}</span>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
