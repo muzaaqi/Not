@@ -5,7 +5,16 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@n
 import { Skeleton } from '@not/ui/components/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { BotIcon, FileTextIcon, FolderIcon, InboxIcon, PinIcon, RefreshCwIcon } from 'lucide-react'
+import {
+	BotIcon,
+	ClockIcon,
+	FolderIcon,
+	FolderKanbanIcon,
+	InboxIcon,
+	NotebookPenIcon,
+	PinIcon,
+	RefreshCwIcon,
+} from 'lucide-react'
 import { ProjectIcon } from '../../components/project-icon'
 import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-states'
 import { activeTasksQueryOptions, recentNotesQueryOptions } from '../../features/overview/queries'
@@ -46,72 +55,73 @@ function OverviewPage() {
 				<p className="text-sm text-muted-foreground">{WEB_STRINGS.overview.subtitle}</p>
 			</div>
 
-			<section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-				<div className="sm:col-span-2">
-					<Card tone="hero" className="h-full">
-						<CardHeader>
+			<section className="grid gap-3 md:grid-cols-2">
+				<Card tone="slate" className="h-full justify-between">
+					<CardHeader>
+						<div className="flex items-center justify-between gap-2">
 							<CardDescription>{WEB_STRINGS.overview.inProgressLabel}</CardDescription>
-							<CardTitle>
-								{activeTasksQuery.isPending ? (
-									<Skeleton className="h-10 w-16" />
-								) : activeTasksQuery.isError ? (
-									<div className="flex flex-wrap items-center gap-3 pt-1">
-										<span className="text-sm font-normal">{WEB_STRINGS.overview.inProgressError}</span>
-										<Button variant="secondary" size="sm" onClick={() => void activeTasksQuery.refetch()}>
-											<RefreshCwIcon className="size-3.5" aria-hidden="true" />
-											{WEB_STRINGS.sidebar.retry}
-										</Button>
-									</div>
-								) : (
-									<span className="text-4xl font-semibold tabular-nums">
-										{activeTasksQuery.data.items.length}
-									</span>
-								)}
-							</CardTitle>
-							<CardDescription>{WEB_STRINGS.overview.inProgressHint}</CardDescription>
-						</CardHeader>
-					</Card>
-				</div>
-
-				<Card tone="default" className="h-full">
-					<CardHeader>
-						<div className="flex items-center justify-between gap-2">
-							<CardDescription>{WEB_STRINGS.overview.projectCountLabel}</CardDescription>
-							<FolderIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+							<ClockIcon className="size-4 shrink-0" aria-hidden="true" />
 						</div>
 						<CardTitle>
-							<span className="text-3xl font-semibold tabular-nums">{projects.length}</span>
-						</CardTitle>
-					</CardHeader>
-				</Card>
-
-				<Card tone="default" className="h-full">
-					<CardHeader>
-						<div className="flex items-center justify-between gap-2">
-							<CardDescription>{WEB_STRINGS.overview.recentNotesLabel}</CardDescription>
-							<FileTextIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-						</div>
-						<CardTitle>
-							{recentNotesQuery.isPending ? (
-								<Skeleton className="h-9 w-12" />
-							) : recentNotesQuery.isError ? (
-								<div className="flex flex-wrap items-center gap-2 pt-1">
-									<span className="text-xs font-normal text-muted-foreground">
-										{WEB_STRINGS.overview.recentNotesError}
-									</span>
-									<Button variant="outline" size="sm" onClick={() => void recentNotesQuery.refetch()}>
-										<RefreshCwIcon className="size-3" aria-hidden="true" />
+							{activeTasksQuery.isPending ? (
+								<Skeleton className="h-10 w-16" />
+							) : activeTasksQuery.isError ? (
+								<div className="flex flex-wrap items-center gap-3 pt-1">
+									<span className="text-sm font-normal">{WEB_STRINGS.overview.inProgressError}</span>
+									<Button variant="secondary" size="sm" onClick={() => void activeTasksQuery.refetch()}>
+										<RefreshCwIcon className="size-3.5" aria-hidden="true" />
 										{WEB_STRINGS.sidebar.retry}
 									</Button>
 								</div>
 							) : (
-								<span className="text-3xl font-semibold tabular-nums">
-									{recentNotesQuery.data.items.length}
+								<span className="text-4xl font-semibold tabular-nums">
+									{activeTasksQuery.data.items.length}
 								</span>
 							)}
 						</CardTitle>
+						<CardDescription>{WEB_STRINGS.overview.inProgressHint}</CardDescription>
 					</CardHeader>
 				</Card>
+
+				<div className="grid gap-3">
+					<Card tone="lavender" size="sm">
+						<CardHeader>
+							<div className="flex items-center justify-between gap-2">
+								<CardDescription>{WEB_STRINGS.overview.projectCountLabel}</CardDescription>
+								<FolderKanbanIcon className="size-4 shrink-0" aria-hidden="true" />
+							</div>
+							<CardTitle>
+								<span className="text-3xl font-semibold tabular-nums">{projects.length}</span>
+							</CardTitle>
+						</CardHeader>
+					</Card>
+
+					<Card tone="sky" size="sm">
+						<CardHeader>
+							<div className="flex items-center justify-between gap-2">
+								<CardDescription>{WEB_STRINGS.overview.recentNotesLabel}</CardDescription>
+								<NotebookPenIcon className="size-4 shrink-0" aria-hidden="true" />
+							</div>
+							<CardTitle>
+								{recentNotesQuery.isPending ? (
+									<Skeleton className="h-9 w-12" />
+								) : recentNotesQuery.isError ? (
+									<div className="flex flex-wrap items-center gap-2 pt-1">
+										<span className="text-xs font-normal">{WEB_STRINGS.overview.recentNotesError}</span>
+										<Button variant="secondary" size="sm" onClick={() => void recentNotesQuery.refetch()}>
+											<RefreshCwIcon className="size-3" aria-hidden="true" />
+											{WEB_STRINGS.sidebar.retry}
+										</Button>
+									</div>
+								) : (
+									<span className="text-3xl font-semibold tabular-nums">
+										{recentNotesQuery.data.items.length}
+									</span>
+								)}
+							</CardTitle>
+						</CardHeader>
+					</Card>
+				</div>
 			</section>
 
 			<section className="flex flex-col gap-4">

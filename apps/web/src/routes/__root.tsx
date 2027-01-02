@@ -13,9 +13,6 @@ import { createWebQueryClient } from '../router'
 
 import appCss from '../styles.css?url'
 
-const FAVICON_DATA_URL =
-	'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%233a5a8c%22/%3E%3Ctext x=%2250%25%22 y=%2254%25%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22 font-family=%22sans-serif%22 font-size=%2236%22 font-weight=%22700%22 fill=%22%23fcfcfc%22%3EN%3C/text%3E%3C/svg%3E'
-
 export const Route = createRootRoute({
 	head: () => ({
 		meta: [
@@ -34,7 +31,21 @@ export const Route = createRootRoute({
 			{
 				rel: 'icon',
 				type: 'image/svg+xml',
-				href: FAVICON_DATA_URL,
+				href: '/favicon.svg',
+			},
+			{
+				rel: 'icon',
+				type: 'image/png',
+				sizes: '32x32',
+				href: '/favicon-32x32.png',
+			},
+			{
+				rel: 'icon',
+				href: '/favicon.ico',
+			},
+			{
+				rel: 'apple-touch-icon',
+				href: '/apple-touch-icon.png',
 			},
 			{
 				rel: 'stylesheet',
