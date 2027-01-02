@@ -1,6 +1,11 @@
 {
 	"name": "@not/api",
 	"version": "1.0.50",
+	"exports": {
+		"./app-type": {
+			"types": "./src/app.ts"
+		}
+	},
 	"scripts": {
 		"dev": "bun --watch src/index.ts",
 		"start": "bun src/index.ts",
