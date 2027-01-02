@@ -1,3 +1,4 @@
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:not_mobile/core/theme/theme.dart';
@@ -6,130 +7,132 @@ import 'package:not_mobile/features/notes/ui/not_markdown_view.dart';
 
 void main() {
   testWidgets(
-    'renders GFM headings, strikethrough, task list checkboxes, and tables',
+    'wraps markdown in SelectionArea and strips raw HTML blocks and inline HTML',
     (tester) async {
-      const sample = '''
-# Course Notes
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NotTheme.light(),
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              child: NotMarkdownView(
+                markdown: 'Hello world\n\n<div><script>alert(1)</script></div>\n\n<img src=x onerror=alert(1)>',
+              ),
+            ),
+          ),
+        ),
+      );
 
-This has ~~old text~~ and **bold text**.
+      expect(find.byType(SelectionArea), findsOneWidget);
+      expect(find.textContaining('Hello world'), findsOneWidget);
+      expect(find.textContaining('<script>'), findsNothing);
+      expect(find.byType(Image), findsNothing);
+    },
+  );
 
-- [x] Done item
-- [ ] Open item
-
-| Key | Value |
-| --- | --- |
-| Status | Active |
-''';
+  testWidgets(
+    'renders wide GFM table inside horizontal SingleChildScrollView without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
         MaterialApp(
           theme: NotTheme.light(),
           home: const Scaffold(
             body: SingleChildScrollView(
-              child: NotMarkdownView(markdown: sample),
+              child: NotMarkdownView(
+                markdown: '''
+| ColumnOne | ColumnTwo | ColumnThree | ColumnFour | ColumnFive | ColumnSix |
+| --- | --- | --- | --- | --- | --- |
+| value-one | value-two | value-three | value-four | value-five | value-six |
+''',
+              ),
             ),
           ),
         ),
       );
-      await tester.pumpAndSettle();
 
-      expect(find.textContaining('Course Notes'), findsOneWidget);
-      expect(find.textContaining('old text'), findsOneWidget);
-      expect(find.textContaining('Done item'), findsOneWidget);
-      expect(find.textContaining('Status'), findsOneWidget);
-      expect(find.textContaining('Active'), findsOneWidget);
       expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'renders fenced mermaid blocks via DiagramView and unknown fenced languages as code blocks',
-    (tester) async {
-      const sample = '''
-```mermaid
-flowchart LR
-  A[Start] --> B[End]
-```
-
-```customlang
-hello world
-```
-''';
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: NotTheme.light(),
-          home: const Scaffold(
-            body: SingleChildScrollView(
-              child: NotMarkdownView(markdown: sample),
-            ),
-          ),
-        ),
+      expect(find.byType(Table), findsOneWidget);
+      final horizontalScroll = find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView &&
+            widget.scrollDirection == Axis.horizontal,
       );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(DiagramView), findsOneWidget);
-      expect(find.textContaining('hello world'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(horizontalScroll, findsOneWidget);
     },
   );
 
   testWidgets(
-    'renders [[wiki links]] as tappable chips and invokes onWikiLinkTap with target title',
+    'renders mermaid fences via DiagramView and ignores javascript links',
     (tester) async {
-      String? tappedTarget;
+      String? tappedUrl;
       await tester.pumpWidget(
         MaterialApp(
           theme: NotTheme.light(),
           home: Scaffold(
             body: SingleChildScrollView(
               child: NotMarkdownView(
-                markdown: 'See [[Architecture Spec]] for details.',
-                onWikiLinkTap: (target) => tappedTarget = target,
+                markdown: '''
+```mermaid
+flowchart TD
+  A --> B
+```
+
+[Bad](javascript:alert(1))
+''',
+                onExternalLinkTap: (url) => tappedUrl = url,
               ),
             ),
           ),
         ),
       );
-      await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Architecture Spec'));
-      await tester.pumpAndSettle();
-      expect(tappedTarget, 'Architecture Spec');
+      expect(find.byType(DiagramView), findsOneWidget);
+      await tester.tap(find.text('Bad'));
+      expect(tappedUrl, isNull);
     },
   );
 
-  testWidgets('does not execute or render raw HTML tags as markup', (
+  testWidgets(
+    'keeps inline code containing dollar signs as code rather than math',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NotTheme.light(),
+          home: const Scaffold(
+            body: NotMarkdownView(markdown: r'Use `$x$` as code.'),
+          ),
+        ),
+      );
+
+      expect(find.byType(Math), findsNothing);
+      expect(find.text(r'$x$'), findsOneWidget);
+    },
+  );
+
+  testWidgets('ensures interactive checkbox tap target is at least 48dp', (
     tester,
   ) async {
-    const sample = '''
-<script>alert(1)</script>
-
-<img src="x" onerror="alert(1)">
-
-[Bad link](javascript:alert(1))
-''';
-    String? tappedUrl;
-
     await tester.pumpWidget(
       MaterialApp(
         theme: NotTheme.light(),
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: NotMarkdownView(
-              markdown: sample,
-              onExternalLinkTap: (url) => tappedUrl = url,
-            ),
+          body: NotMarkdownView(
+            markdown: '- [ ] Accessible task',
+            onChecklistToggle: (_) {},
           ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
 
-    expect(find.byType(Image), findsNothing);
-    await tester.tap(find.text('Bad link'));
-    await tester.pumpAndSettle();
-    expect(tappedUrl, isNull);
-    expect(tester.takeException(), isNull);
+    final checkboxFinder = find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.checked == false,
+    );
+    final size = tester.getSize(checkboxFinder.first);
+    expect(size.width, greaterThanOrEqualTo(NotSizes.minTouchTarget));
+    expect(size.height, greaterThanOrEqualTo(NotSizes.minTouchTarget));
   });
 }

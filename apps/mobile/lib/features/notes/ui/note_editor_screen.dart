@@ -8,6 +8,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/settings/code_ligatures_provider.dart';
+import '../../../core/settings/code_theme_preset_provider.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
@@ -18,6 +20,7 @@ import '../../projects/providers/projects_providers.dart';
 import '../../tasks/data/task_model.dart';
 import '../../tasks/providers/tasks_providers.dart';
 import '../../tasks/ui/task_detail_sheet.dart';
+import '../data/markdown_checklist_helper.dart';
 import '../data/markdown_outline_parser.dart';
 import '../data/note_attachments_repository.dart';
 import '../data/note_model.dart';
@@ -332,6 +335,41 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       updatedAt: note.updatedAt,
       hasPendingSync: note.hasPendingSync,
     );
+  }
+
+  void _handleAnchorTap(BuildContext context, String anchor) {
+    if (!_readScrollController.hasClients) {
+      return;
+    }
+    final normalized = slugifyMarkdownHeading(anchor);
+    final headings = parseMarkdownHeadings(_bodyController.text);
+    for (final heading in headings) {
+      if (slugifyMarkdownHeading(heading.text) == normalized) {
+        final targetOffset =
+            _readScrollController.position.maxScrollExtent *
+            heading.relativeOffset;
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _readScrollController.jumpTo(targetOffset);
+        } else {
+          unawaited(
+            _readScrollController.animateTo(
+              targetOffset,
+              duration: NotDuration.normal,
+              curve: NotCurves.standard,
+            ),
+          );
+        }
+        break;
+      }
+    }
+  }
+
+  void _handleChecklistToggle(int index) {
+    final next = toggleMarkdownChecklistAt(_bodyController.text, index);
+    if (next != _bodyController.text) {
+      _bodyController.text = next;
+      _scheduleSave();
+    }
   }
 
   void _handleWikiLinkTap(
@@ -826,8 +864,19 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                           const SizedBox(height: NotSpacing.md),
                           NotMarkdownView(
                             markdown: _bodyController.text,
+                            enableLigatures: ref.watch(
+                              codeLigaturesSettingProvider,
+                            ),
+                            codeThemePreset: ref.watch(
+                              codeThemePresetSettingProvider,
+                            ),
                             onWikiLinkTap: (target) =>
                                 _handleWikiLinkTap(target, projectNotesAsync),
+                            onAnchorTap: (anchor) =>
+                                _handleAnchorTap(context, anchor),
+                            onChecklistToggle: isReadOnly
+                                ? null
+                                : _handleChecklistToggle,
                             onExternalLinkTap: (url) {
                               unawaited(
                                 Clipboard.setData(ClipboardData(text: url)),

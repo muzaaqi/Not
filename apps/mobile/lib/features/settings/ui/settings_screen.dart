@@ -11,6 +11,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/settings/code_ligatures_provider.dart';
+import '../../../core/settings/code_theme_preset_provider.dart';
 import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/settings/theme_mode_provider.dart';
 import '../../../core/strings/app_strings.dart';
@@ -27,6 +29,17 @@ import '../providers/app_update_providers.dart';
 import '../providers/oauth_connections_provider.dart';
 import '../providers/settings_providers.dart';
 import 'app_update_sheet.dart';
+
+String _codeThemeLabel(CodeThemePreset preset) {
+  return switch (preset) {
+    CodeThemePreset.appTheme => AppStrings.codeThemeAppDefault,
+    CodeThemePreset.oneDark => AppStrings.codeThemeOneDark,
+    CodeThemePreset.githubDark => AppStrings.codeThemeGithubDark,
+    CodeThemePreset.githubLight => AppStrings.codeThemeGithubLight,
+    CodeThemePreset.catppuccinMocha => AppStrings.codeThemeCatppuccinMocha,
+    CodeThemePreset.catppuccinLatte => AppStrings.codeThemeCatppuccinLatte,
+  };
+}
 
 String _projectSwipeLabel(ProjectSwipeAction action) {
   return switch (action) {
@@ -190,7 +203,7 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _pickSwipeAction<T>({
+  Future<void> _pickOption<T>({
     required BuildContext context,
     required String title,
     required List<T> options,
@@ -340,10 +353,7 @@ class SettingsScreen extends ConsumerWidget {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text(message),
-          ),
+          SnackBar(behavior: SnackBarBehavior.floating, content: Text(message)),
         );
     }
   }
@@ -509,6 +519,65 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: NotSpacing.md),
+          NotCard(
+            size: NotCardSize.sm,
+            color: scheme.surfaceContainer,
+            borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+            showShadow: false,
+            padding: EdgeInsets.zero,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: NotSpacing.lg,
+                    vertical: NotSpacing.xs,
+                  ),
+                  title: const Text(AppStrings.settingsCodeLigaturesTitle),
+                  subtitle: Text(
+                    AppStrings.settingsCodeLigaturesSubtitle,
+                    style: NotTypography.monoStyle(
+                      textTheme.bodySmall,
+                      enableLigatures: ref.watch(codeLigaturesSettingProvider),
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  value: ref.watch(codeLigaturesSettingProvider),
+                  onChanged: (value) {
+                    ref
+                        .read(codeLigaturesSettingProvider.notifier)
+                        .setEnabled(value);
+                  },
+                ),
+                Divider(
+                  height: NotBorder.width,
+                  indent: NotSpacing.lg,
+                  endIndent: NotSpacing.lg,
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
+                ),
+                _SettingsActionRow(
+                  label: AppStrings.settingsCodeThemeTitle,
+                  value: _codeThemeLabel(
+                    ref.watch(codeThemePresetSettingProvider),
+                  ),
+                  onTap: () => _pickOption<CodeThemePreset>(
+                    context: context,
+                    title: AppStrings.settingsCodeThemeTitle,
+                    options: CodeThemePreset.values,
+                    selected: ref.read(codeThemePresetSettingProvider),
+                    labelOf: _codeThemeLabel,
+                    iconOf: (_) => LucideIcons.palette,
+                    onSelected: (preset) {
+                      ref
+                          .read(codeThemePresetSettingProvider.notifier)
+                          .setPreset(preset);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: NotSpacing.xl),
           const _SectionHeader(title: AppStrings.settingsSwipeSection),
           const SizedBox(height: NotSpacing.sm),
@@ -524,7 +593,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.settingsProjectSwipeRight,
                   value: _projectSwipeLabel(projectSwipe.swipeRight),
-                  onTap: () => _pickSwipeAction<ProjectSwipeAction>(
+                  onTap: () => _pickOption<ProjectSwipeAction>(
                     context: context,
                     title: AppStrings.settingsProjectSwipeRight,
                     options: ProjectSwipeAction.values,
@@ -548,7 +617,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.settingsProjectSwipeLeft,
                   value: _projectSwipeLabel(projectSwipe.swipeLeft),
-                  onTap: () => _pickSwipeAction<ProjectSwipeAction>(
+                  onTap: () => _pickOption<ProjectSwipeAction>(
                     context: context,
                     title: AppStrings.settingsProjectSwipeLeft,
                     options: ProjectSwipeAction.values,
@@ -572,7 +641,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.settingsNoteSwipeRight,
                   value: _noteSwipeLabel(noteSwipe.swipeRight),
-                  onTap: () => _pickSwipeAction<NoteSwipeAction>(
+                  onTap: () => _pickOption<NoteSwipeAction>(
                     context: context,
                     title: AppStrings.settingsNoteSwipeRight,
                     options: NoteSwipeAction.values,
@@ -596,7 +665,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsActionRow(
                   label: AppStrings.settingsNoteSwipeLeft,
                   value: _noteSwipeLabel(noteSwipe.swipeLeft),
-                  onTap: () => _pickSwipeAction<NoteSwipeAction>(
+                  onTap: () => _pickOption<NoteSwipeAction>(
                     context: context,
                     title: AppStrings.settingsNoteSwipeLeft,
                     options: NoteSwipeAction.values,
@@ -753,7 +822,11 @@ class SettingsScreen extends ConsumerWidget {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (var index = 0; index < connections.length; index += 1) ...[
+                    for (
+                      var index = 0;
+                      index < connections.length;
+                      index += 1
+                    ) ...[
                       if (index > 0)
                         Divider(
                           height: NotSpacing.xl,
@@ -1484,10 +1557,7 @@ class _OneTimeApiKeyDialogState extends State<_OneTimeApiKeyDialog> {
 }
 
 class _OAuthConnectionRow extends StatelessWidget {
-  const _OAuthConnectionRow({
-    required this.connection,
-    required this.onRevoke,
-  });
+  const _OAuthConnectionRow({required this.connection, required this.onRevoke});
 
   final OAuthConnection connection;
   final VoidCallback onRevoke;

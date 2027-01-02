@@ -3,7 +3,24 @@ import 'package:material_ui/material_ui.dart';
 abstract final class NotTypography {
   static const String headingFamily = 'PlusJakartaSans';
   static const String bodyFamily = 'PlusJakartaSans';
-  static const String monoFamily = 'monospace';
+  static const String monoFamily = 'JetBrainsMono';
+
+  static TextStyle monoStyle(
+    TextStyle? base, {
+    bool enableLigatures = true,
+    Color? color,
+    Color? backgroundColor,
+  }) {
+    final featureState = enableLigatures
+        ? const [FontFeature.enable('liga'), FontFeature.enable('calt')]
+        : const [FontFeature.disable('liga'), FontFeature.disable('calt')];
+    return (base ?? const TextStyle(fontSize: 13)).copyWith(
+      fontFamily: monoFamily,
+      fontFeatures: featureState,
+      color: color,
+      backgroundColor: backgroundColor,
+    );
+  }
 
   static TextStyle statNumber(TextTheme textTheme, {Color? color}) {
     return (textTheme.displaySmall ?? const TextStyle(fontSize: 32)).copyWith(

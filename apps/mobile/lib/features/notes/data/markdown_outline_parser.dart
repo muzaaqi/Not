@@ -55,3 +55,10 @@ List<MarkdownHeading> parseMarkdownHeadings(String markdown) {
 
   return headings;
 }
+
+String slugifyMarkdownHeading(String title) {
+  final lower = title.trim().toLowerCase();
+  final stripped = lower.replaceAll(RegExp(r'[^a-z0-9\s-]'), '');
+  final collapsed = stripped.replaceAll(RegExp(r'[\s-]+'), '-');
+  return collapsed.replaceAll(RegExp(r'^-+|-+$'), '');
+}
