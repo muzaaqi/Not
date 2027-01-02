@@ -137,7 +137,7 @@ body {
 	--agent-foreground: oklch(0.99 0 0);
 	--agent-soft: oklch(0.93 0.04 195);
 	--agent-soft-foreground: oklch(0.34 0.05 195);
-	--radius: 0.875rem;
+	--radius: 0.625rem;
 }
 
 .dark {

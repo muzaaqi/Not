@@ -172,7 +172,7 @@ export function AppSidebar() {
 				</SidebarMenu>
 				<SidebarSeparator />
 				<div className="flex items-center gap-2.5 px-2 py-1.5 group-data-[collapsible=icon]:hidden">
-					<span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
+					<span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
 						{userInitial}
 					</span>
 					<div className="flex min-w-0 flex-col">

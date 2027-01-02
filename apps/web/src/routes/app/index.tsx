@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
 	BotIcon,
+	ChevronRightIcon,
 	ClockIcon,
 	FolderIcon,
 	FolderKanbanIcon,
@@ -49,19 +50,23 @@ function OverviewPage() {
 	const projects = projectsQuery.data
 
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-8 p-4 sm:p-6 lg:p-8">
+		<main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
 			<div className="flex flex-col gap-1">
 				<h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{WEB_STRINGS.overview.title}</h1>
 				<p className="text-sm text-muted-foreground">{WEB_STRINGS.overview.subtitle}</p>
 			</div>
 
-			<section className="grid gap-3 md:grid-cols-2">
-				<Card tone="slate" className="h-full justify-between">
+			<section className="grid gap-2 md:grid-cols-2">
+				<Card tone="slate" size="sm" className="h-full justify-between">
 					<CardHeader>
 						<div className="flex items-center justify-between gap-2">
-							<CardDescription>{WEB_STRINGS.overview.inProgressLabel}</CardDescription>
-							<ClockIcon className="size-4 shrink-0" aria-hidden="true" />
+							<span className="inline-flex size-7 items-center justify-center rounded-lg bg-foreground/8 text-tile-foreground">
+								<ClockIcon className="size-4 shrink-0" aria-hidden="true" />
+							</span>
+							<ChevronRightIcon className="size-4 shrink-0 text-tile-foreground/70" aria-hidden="true" />
 						</div>
+					</CardHeader>
+					<CardHeader>
 						<CardTitle>
 							{activeTasksQuery.isPending ? (
 								<Skeleton className="h-10 w-16" />
@@ -74,51 +79,49 @@ function OverviewPage() {
 									</Button>
 								</div>
 							) : (
-								<span className="text-4xl font-semibold tabular-nums">
-									{activeTasksQuery.data.items.length}
-								</span>
+								<span className="text-4xl font-bold tabular-nums">{activeTasksQuery.data.items.length}</span>
 							)}
 						</CardTitle>
-						<CardDescription>{WEB_STRINGS.overview.inProgressHint}</CardDescription>
+						<CardDescription>{WEB_STRINGS.overview.inProgressLabel}</CardDescription>
 					</CardHeader>
 				</Card>
 
-				<div className="grid gap-3">
+				<div className="grid gap-2">
 					<Card tone="lavender" size="sm">
 						<CardHeader>
-							<div className="flex items-center justify-between gap-2">
-								<CardDescription>{WEB_STRINGS.overview.projectCountLabel}</CardDescription>
-								<FolderKanbanIcon className="size-4 shrink-0" aria-hidden="true" />
+							<div className="flex items-center justify-between gap-3">
+								<div className="flex min-w-0 flex-col gap-0.5">
+									<span className="text-2xl font-bold tabular-nums">{projects.length}</span>
+									<CardDescription>{WEB_STRINGS.overview.projectCountLabel}</CardDescription>
+								</div>
+								<FolderKanbanIcon className="size-5 shrink-0 text-tile-foreground/80" aria-hidden="true" />
 							</div>
-							<CardTitle>
-								<span className="text-3xl font-semibold tabular-nums">{projects.length}</span>
-							</CardTitle>
 						</CardHeader>
 					</Card>
 
 					<Card tone="sky" size="sm">
 						<CardHeader>
-							<div className="flex items-center justify-between gap-2">
-								<CardDescription>{WEB_STRINGS.overview.recentNotesLabel}</CardDescription>
-								<NotebookPenIcon className="size-4 shrink-0" aria-hidden="true" />
+							<div className="flex items-center justify-between gap-3">
+								<div className="flex min-w-0 flex-col gap-0.5">
+									{recentNotesQuery.isPending ? (
+										<Skeleton className="h-8 w-12" />
+									) : recentNotesQuery.isError ? (
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="text-xs font-normal">{WEB_STRINGS.overview.recentNotesError}</span>
+											<Button variant="secondary" size="sm" onClick={() => void recentNotesQuery.refetch()}>
+												<RefreshCwIcon className="size-3" aria-hidden="true" />
+												{WEB_STRINGS.sidebar.retry}
+											</Button>
+										</div>
+									) : (
+										<span className="text-2xl font-bold tabular-nums">
+											{recentNotesQuery.data.items.length}
+										</span>
+									)}
+									<CardDescription>{WEB_STRINGS.overview.recentNotesLabel}</CardDescription>
+								</div>
+								<NotebookPenIcon className="size-5 shrink-0 text-tile-foreground/80" aria-hidden="true" />
 							</div>
-							<CardTitle>
-								{recentNotesQuery.isPending ? (
-									<Skeleton className="h-9 w-12" />
-								) : recentNotesQuery.isError ? (
-									<div className="flex flex-wrap items-center gap-2 pt-1">
-										<span className="text-xs font-normal">{WEB_STRINGS.overview.recentNotesError}</span>
-										<Button variant="secondary" size="sm" onClick={() => void recentNotesQuery.refetch()}>
-											<RefreshCwIcon className="size-3" aria-hidden="true" />
-											{WEB_STRINGS.sidebar.retry}
-										</Button>
-									</div>
-								) : (
-									<span className="text-3xl font-semibold tabular-nums">
-										{recentNotesQuery.data.items.length}
-									</span>
-								)}
-							</CardTitle>
 						</CardHeader>
 					</Card>
 				</div>
@@ -138,19 +141,19 @@ function OverviewPage() {
 						</EmptyHeader>
 					</Empty>
 				) : (
-					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 						{projects.map((project) => (
 							<Link
 								key={project.id}
 								to="/app/projects/$projectId"
 								params={{ projectId: project.id }}
-								className="block rounded-2xl transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-99"
+								className="block rounded-4xl transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-99"
 							>
-								<Card tone={project.color ?? 'default'} className="h-full">
+								<Card tone={project.color ?? 'default'} size="sm" className="h-full">
 									<CardHeader>
 										<div className="flex items-start justify-between gap-2">
 											<div className="flex min-w-0 items-center gap-2.5">
-												<span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background/70 text-foreground">
+												<span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background/70 text-foreground">
 													<ProjectIcon project={project} size="md" />
 												</span>
 												<CardTitle>

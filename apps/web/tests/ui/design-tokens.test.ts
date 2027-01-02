@@ -9,7 +9,7 @@ describe('Not design tokens in globals.css', () => {
 
 	it('defines Not Slate blue primary and radius tokens', () => {
 		expect(css).toContain('--primary: oklch(0.467 0.09 259);')
-		expect(css).toContain('--radius: 0.875rem;')
+		expect(css).toContain('--radius: 0.625rem;')
 	})
 
 	it('defines Not extension tokens for tiles, status, and agent accent', () => {
