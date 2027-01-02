@@ -27,7 +27,14 @@ import {
 } from '@not/ui/components/sidebar'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { ChevronsUpDownIcon, LayoutGridIcon, LogOutIcon, RefreshCwIcon, SettingsIcon } from 'lucide-react'
+import {
+	ChevronsUpDownIcon,
+	ClockIcon,
+	LayoutGridIcon,
+	LogOutIcon,
+	RefreshCwIcon,
+	SettingsIcon,
+} from 'lucide-react'
 import { projectsListQueryOptions } from '../features/projects/queries'
 import { useSignOut } from '../hooks/use-sign-out'
 import { getAuthClient } from '../lib/auth-client'
@@ -48,6 +55,7 @@ export function AppSidebar() {
 	const projectsQuery = useQuery(projectsListQueryOptions())
 
 	const isOverviewActive = pathname === '/app' || pathname === '/app/'
+	const isActiveTasksActive = pathname.startsWith('/app/active')
 	const userDisplayName =
 		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
 	const userEmail = session?.user.email ?? ''
@@ -55,7 +63,7 @@ export function AppSidebar() {
 
 	return (
 		<Sidebar collapsible="icon">
-			<SidebarHeader>
+			<SidebarHeader className="flex h-14 justify-center">
 				<SidebarMenu>
 					<SidebarMenuItem>
 						<SidebarMenuButton size="lg" render={<Link to="/app" />}>
@@ -65,6 +73,7 @@ export function AppSidebar() {
 					</SidebarMenuItem>
 				</SidebarMenu>
 			</SidebarHeader>
+			<SidebarSeparator />
 
 			<SidebarContent>
 				<SidebarGroup>
@@ -78,6 +87,16 @@ export function AppSidebar() {
 								>
 									<LayoutGridIcon aria-hidden="true" />
 									<span>{WEB_STRINGS.nav.overview}</span>
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+							<SidebarMenuItem>
+								<SidebarMenuButton
+									isActive={isActiveTasksActive}
+									tooltip={WEB_STRINGS.nav.active}
+									render={<Link to="/app/active" />}
+								>
+									<ClockIcon aria-hidden="true" />
+									<span>{WEB_STRINGS.nav.active}</span>
 								</SidebarMenuButton>
 							</SidebarMenuItem>
 						</SidebarMenu>
