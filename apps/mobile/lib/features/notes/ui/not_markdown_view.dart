@@ -224,17 +224,31 @@ class _ScrollableTableBuilder extends MarkdownElementBuilder {
     if (rows.isEmpty) {
       return null;
     }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(NotRadius.md),
-        child: Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(),
-          border: TableBorder.all(
-            color: scheme.outlineVariant,
-            width: NotBorder.width,
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(NotRadius.md),
+            border: Border.all(
+              color: scheme.outlineVariant,
+              width: NotBorder.width,
+            ),
           ),
-          children: rows,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(NotRadius.md),
+            child: Table(
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              border: TableBorder.symmetric(
+                inside: BorderSide(
+                  color: scheme.outlineVariant,
+                  width: NotBorder.width,
+                ),
+              ),
+              children: rows,
+            ),
+          ),
         ),
       ),
     );
@@ -423,18 +437,18 @@ class NotMarkdownView extends StatelessWidget {
           final currentIndex = checkboxCounter;
           checkboxCounter += 1;
           final icon = SizedBox(
-            height: 22,
+            height: 20,
             child: Center(
               child: Icon(
                 checked ? LucideIcons.squareCheck : LucideIcons.square,
-                size: 18,
+                size: 17,
                 color: checked ? scheme.primary : scheme.onSurfaceVariant,
               ),
             ),
           );
           if (onChecklistToggle == null) {
             return Padding(
-              padding: const EdgeInsets.only(right: NotSpacing.xs, top: 2),
+              padding: const EdgeInsets.only(right: NotSpacing.xs),
               child: icon,
             );
           }
@@ -445,7 +459,7 @@ class NotMarkdownView extends StatelessWidget {
               borderRadius: BorderRadius.circular(NotRadius.sm),
               onTap: () => onChecklistToggle!(currentIndex),
               child: Padding(
-                padding: const EdgeInsets.only(right: NotSpacing.xs, top: 2),
+                padding: const EdgeInsets.only(right: NotSpacing.xs),
                 child: icon,
               ),
             ),

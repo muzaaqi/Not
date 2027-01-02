@@ -48,20 +48,26 @@ Future<void> _openFullscreenDiagram(
                 alignment: Alignment.topRight,
                 child: Padding(
                   padding: const EdgeInsets.all(NotSpacing.sm),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(NotRadius.full),
-                      border: Border.all(
-                        color: scheme.outlineVariant.withValues(alpha: 0.6),
-                        width: NotBorder.width,
+                  child: SizedBox(
+                    width: NotSizes.minTouchTarget,
+                    height: NotSizes.minTouchTarget,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh.withValues(
+                          alpha: 0.9,
+                        ),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: scheme.outlineVariant.withValues(alpha: 0.6),
+                          width: NotBorder.width,
+                        ),
                       ),
-                    ),
-                    child: NotButton(
-                      variant: NotButtonVariant.icon,
-                      icon: LucideIcons.x,
-                      semanticLabel: AppStrings.closeImageViewerLabel,
-                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: NotButton(
+                        variant: NotButtonVariant.icon,
+                        icon: LucideIcons.x,
+                        semanticLabel: AppStrings.closeImageViewerLabel,
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                      ),
                     ),
                   ),
                 ),
