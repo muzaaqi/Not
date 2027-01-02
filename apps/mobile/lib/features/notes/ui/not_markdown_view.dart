@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart' as fm;
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -427,8 +428,8 @@ class NotMarkdownView extends StatelessWidget {
     var checkboxCounter = 0;
     final scheme = context.colorScheme;
 
-    return ScrollbarTheme(
-      data: const ScrollbarThemeData(
+    return fm.ScrollbarTheme(
+      data: const fm.ScrollbarThemeData(
         thickness: WidgetStatePropertyAll<double>(0),
         thumbVisibility: WidgetStatePropertyAll<bool>(false),
       ),
@@ -437,6 +438,7 @@ class NotMarkdownView extends StatelessWidget {
           data: markdown,
           selectable: false,
           softLineBreak: true,
+          listItemCrossAxisAlignment: MarkdownListItemCrossAxisAlignment.start,
           extensionSet: _extensionSet(),
           styleSheet: _styleSheet(context),
           onTapLink: _handleLinkTap,
