@@ -1,7 +1,7 @@
 ---
 
 name: not-mcp
-description: Use when interacting with the Not MCP server to restore project context, manage projects, tasks, subtasks, Markdown notes, links, or search the Not workspace.
+description: Use at the start of feature/milestone sessions and after completing plans, milestones, or releases in the Not repository—or whenever interacting with the Not MCP server to restore project context, manage projects, tasks, subtasks, Markdown notes, links, or search the Not workspace.
 ---
 
 # Not MCP Workflow Skill

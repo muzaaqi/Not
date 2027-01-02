@@ -1,0 +1,99 @@
+import { Button } from '@not/ui/components/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
+import { useTheme } from '@not/ui/components/theme-provider'
+import { createFileRoute } from '@tanstack/react-router'
+import { CheckIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
+import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-states'
+import { useSignOut } from '../../hooks/use-sign-out'
+import { getAuthClient } from '../../lib/auth-client'
+import { WEB_STRINGS } from '../../lib/strings'
+
+export const Route = createFileRoute('/app/settings')({
+	component: SettingsPage,
+	pendingComponent: RoutePendingSkeleton,
+	errorComponent: RouteErrorView,
+})
+
+const THEME_OPTIONS = [
+	{ value: 'system', label: WEB_STRINGS.settings.themeSystem, Icon: MonitorIcon },
+	{ value: 'light', label: WEB_STRINGS.settings.themeLight, Icon: SunIcon },
+	{ value: 'dark', label: WEB_STRINGS.settings.themeDark, Icon: MoonIcon },
+] as const
+
+function SettingsPage() {
+	const { theme, setTheme } = useTheme()
+	const authClient = getAuthClient()
+	const { data: session } = authClient.useSession()
+	const signOut = useSignOut()
+
+	const userDisplayName =
+		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
+	const userEmail = session?.user.email || WEB_STRINGS.sidebar.userFallback
+
+	return (
+		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+			<div className="flex flex-col gap-1">
+				<h1 className="text-2xl font-semibold tracking-tight">{WEB_STRINGS.settings.title}</h1>
+				<p className="text-sm text-muted-foreground">{WEB_STRINGS.settings.subtitle}</p>
+			</div>
+
+			<Card>
+				<CardHeader>
+					<CardTitle>{WEB_STRINGS.settings.accountTitle}</CardTitle>
+					<CardDescription>{userEmail}</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<div className="flex flex-wrap items-center justify-between gap-4">
+						<span className="text-sm font-medium">{userDisplayName}</span>
+						<Button variant="outline" onClick={() => void signOut()}>
+							<LogOutIcon className="size-4" />
+							{WEB_STRINGS.settings.signOut}
+						</Button>
+					</div>
+				</CardContent>
+			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle>{WEB_STRINGS.settings.appearanceTitle}</CardTitle>
+					<CardDescription>{WEB_STRINGS.settings.appearanceDescription}</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<div className="flex flex-wrap gap-2">
+						{THEME_OPTIONS.map((option) => {
+							const isSelected = theme === option.value
+							const OptionIcon = option.Icon
+							return (
+								<Button
+									key={option.value}
+									variant={isSelected ? 'default' : 'outline'}
+									size="sm"
+									aria-pressed={isSelected}
+									onClick={() => setTheme(option.value)}
+								>
+									<OptionIcon className="size-4" />
+									{option.label}
+									{isSelected ? <CheckIcon className="size-4" /> : null}
+								</Button>
+							)
+						})}
+					</div>
+				</CardContent>
+			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle>{WEB_STRINGS.settings.agentKeysTitle}</CardTitle>
+					<CardDescription>{WEB_STRINGS.settings.agentKeysDescription}</CardDescription>
+				</CardHeader>
+			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle>{WEB_STRINGS.settings.connectedAppsTitle}</CardTitle>
+					<CardDescription>{WEB_STRINGS.settings.connectedAppsDescription}</CardDescription>
+				</CardHeader>
+			</Card>
+		</main>
+	)
+}

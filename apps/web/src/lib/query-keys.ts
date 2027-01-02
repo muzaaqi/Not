@@ -1,0 +1,33 @@
+export const queryKeys = {
+	auth: {
+		session: ['auth', 'session'] as const,
+	},
+	projects: {
+		all: ['projects'] as const,
+		list: (filters: { includeArchived: boolean }) => ['projects', 'list', filters] as const,
+		detail: (projectId: string) => ['projects', 'detail', projectId] as const,
+	},
+	tasks: {
+		all: ['tasks'] as const,
+		byProject: (projectId: string) => ['tasks', 'project', projectId] as const,
+		detail: (taskId: string) => ['tasks', 'detail', taskId] as const,
+	},
+	notes: {
+		all: ['notes'] as const,
+		byProject: (projectId: string) => ['notes', 'project', projectId] as const,
+		detail: (noteId: string) => ['notes', 'detail', noteId] as const,
+	},
+	search: {
+		all: ['search'] as const,
+		query: (term: string) => ['search', 'query', term] as const,
+	},
+	trash: {
+		all: ['trash'] as const,
+	},
+	agentActivity: {
+		all: ['agent-activity'] as const,
+	},
+	agentKeys: {
+		all: ['agent-keys'] as const,
+	},
+} as const

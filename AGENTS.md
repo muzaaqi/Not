@@ -255,6 +255,10 @@ Until a gate exists, run the ones that do and say which were skipped in the reca
 40. **Standard HTTP security headers.** Production HTTP and SSR responses set `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: strict-origin-when-cross-origin`. Do not set COOP/COEP `same-origin` headers, which break cross-origin Google OAuth and API flows.
 41. **Modular Drizzle schema (`src/db/schema/`).** Split tables by domain (`auth.ts`, `projects.ts`, `tasks.ts`, `notes.ts`, `links.ts`) with an `index.ts` barrel instead of one growing `schema.ts`.
 
+### Project state tracking (Not MCP)
+
+42. **Keep Not App synced via Not MCP.** At the start of any feature or milestone session, call `list_projects` and `get_project_state` for `Not App` to restore live context. After completing a plan, milestone, or release (and before merging a PR), update the relevant task/subtask statuses and the project `is_context` note (using `expected_version` from the latest read).
+
 ---
 
 ## 8. Module conventions
