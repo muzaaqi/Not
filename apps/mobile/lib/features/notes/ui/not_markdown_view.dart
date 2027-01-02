@@ -84,7 +84,42 @@ class _MermaidCodeBlockBuilder extends MarkdownElementBuilder {
   }
 }
 
+String _serializeMarkdownNodes(List<md.Node>? nodes) {
+  if (nodes == null || nodes.isEmpty) {
+    return '';
+  }
+  final buffer = StringBuffer();
+  for (final node in nodes) {
+    if (node is md.Text) {
+      buffer.write(node.text);
+    } else if (node is md.Element) {
+      final inner = _serializeMarkdownNodes(node.children);
+      switch (node.tag) {
+        case 'strong':
+          buffer.write('**$inner**');
+        case 'em':
+          buffer.write('*$inner*');
+        case 'code':
+          buffer.write('`$inner`');
+        case 'del':
+          buffer.write('~~$inner~~');
+        case 'br':
+          buffer.write('\n');
+        case 'p':
+          buffer.writeln(inner);
+        default:
+          buffer.write(inner);
+      }
+    }
+  }
+  return buffer.toString();
+}
+
 class _CalloutBlockBuilder extends MarkdownElementBuilder {
+  _CalloutBlockBuilder({required this.enableLigatures});
+
+  final bool enableLigatures;
+
   @override
   bool isBlockElement() => true;
 
@@ -95,17 +130,39 @@ class _CalloutBlockBuilder extends MarkdownElementBuilder {
     TextStyle? preferredStyle,
     TextStyle? parentStyle,
   ) {
-    final raw = element.textContent.trim();
+    final serialized = _serializeMarkdownNodes(element.children).trim();
+    final raw = serialized.isNotEmpty ? serialized : element.textContent.trim();
     final match = _calloutPattern.firstMatch(raw);
-    if (match == null) {
-      return null;
+    if (match != null) {
+      final type = parseMarkdownCalloutType(match.group(1) ?? '');
+      if (type != null) {
+        final body = match.group(2)?.trim() ?? '';
+        return MarkdownCalloutCard(
+          type: type,
+          body: body,
+          enableLigatures: enableLigatures,
+        );
+      }
     }
-    final type = parseMarkdownCalloutType(match.group(1) ?? '');
-    if (type == null) {
-      return null;
-    }
-    final body = match.group(2)?.trim() ?? '';
-    return MarkdownCalloutCard(type: type, body: body);
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: NotSpacing.xs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: NotSpacing.md,
+        vertical: NotSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(color: scheme.outline, width: NotBorder.focusWidth),
+        ),
+      ),
+      child: Text(
+        element.textContent.trim(),
+        style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+    );
   }
 }
 
@@ -153,7 +210,14 @@ class _ScrollableTableBuilder extends MarkdownElementBuilder {
           );
         }
         if (cells.isNotEmpty) {
-          rows.add(TableRow(children: cells));
+          rows.add(
+            TableRow(
+              decoration: isHead
+                  ? BoxDecoration(color: scheme.surfaceContainerHigh)
+                  : null,
+              children: cells,
+            ),
+          );
         }
       }
     }
@@ -162,13 +226,16 @@ class _ScrollableTableBuilder extends MarkdownElementBuilder {
     }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: Table(
-        defaultColumnWidth: const IntrinsicColumnWidth(),
-        border: TableBorder.all(
-          color: scheme.outlineVariant,
-          width: NotBorder.width,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(NotRadius.md),
+        child: Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(),
+          border: TableBorder.all(
+            color: scheme.outlineVariant,
+            width: NotBorder.width,
+          ),
+          children: rows,
         ),
-        children: rows,
       ),
     );
   }
@@ -287,15 +354,8 @@ class NotMarkdownView extends StatelessWidget {
       codeblockPadding: EdgeInsets.zero,
       codeblockDecoration: const BoxDecoration(),
       blockquote: body?.copyWith(color: scheme.onSurfaceVariant),
-      blockquotePadding: const EdgeInsets.symmetric(
-        horizontal: NotSpacing.md,
-        vertical: NotSpacing.xs,
-      ),
-      blockquoteDecoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: scheme.outline, width: NotBorder.focusWidth),
-        ),
-      ),
+      blockquotePadding: EdgeInsets.zero,
+      blockquoteDecoration: const BoxDecoration(),
       checkbox: textTheme.bodyMedium?.copyWith(color: scheme.primary),
       tableHead: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
       tableBody: body,
@@ -362,14 +422,19 @@ class NotMarkdownView extends StatelessWidget {
         checkboxBuilder: (checked) {
           final currentIndex = checkboxCounter;
           checkboxCounter += 1;
-          final icon = Icon(
-            checked ? LucideIcons.squareCheck : LucideIcons.square,
-            size: NotIconSize.md,
-            color: checked ? scheme.primary : scheme.onSurfaceVariant,
+          final icon = SizedBox(
+            height: 22,
+            child: Center(
+              child: Icon(
+                checked ? LucideIcons.squareCheck : LucideIcons.square,
+                size: 18,
+                color: checked ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+            ),
           );
           if (onChecklistToggle == null) {
             return Padding(
-              padding: const EdgeInsets.only(right: NotSpacing.xs),
+              padding: const EdgeInsets.only(right: NotSpacing.xs, top: 2),
               child: icon,
             );
           }
@@ -380,7 +445,7 @@ class NotMarkdownView extends StatelessWidget {
               borderRadius: BorderRadius.circular(NotRadius.sm),
               onTap: () => onChecklistToggle!(currentIndex),
               child: Padding(
-                padding: const EdgeInsets.only(right: NotSpacing.xs),
+                padding: const EdgeInsets.only(right: NotSpacing.xs, top: 2),
                 child: icon,
               ),
             ),
@@ -410,7 +475,7 @@ class NotMarkdownView extends StatelessWidget {
             enableLigatures: enableLigatures,
             codeThemePreset: codeThemePreset,
           ),
-          'blockquote': _CalloutBlockBuilder(),
+          'blockquote': _CalloutBlockBuilder(enableLigatures: enableLigatures),
           'table': _ScrollableTableBuilder(),
           'wikilink': _WikiLinkBuilder(onWikiLinkTap: onWikiLinkTap),
           'math_inline': MarkdownMathBuilder(
