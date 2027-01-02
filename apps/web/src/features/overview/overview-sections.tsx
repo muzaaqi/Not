@@ -4,8 +4,9 @@ import { Card, CardHeader, CardTitle } from '@not/ui/components/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@not/ui/components/empty'
 import { Separator } from '@not/ui/components/separator'
 import { Skeleton } from '@not/ui/components/skeleton'
+import { ToggleGroup, ToggleGroupItem } from '@not/ui/components/toggle-group'
 import { Link } from '@tanstack/react-router'
-import { ChevronRightIcon, ClockIcon, FileTextIcon, FolderIcon, RefreshCwIcon } from 'lucide-react'
+import { ChevronRightIcon, ClockIcon, FileTextIcon, FolderIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
 import { AgentBadge, ProjectBadges, TaskProjectBadge } from '../../components/entity-badges'
 import { ProjectIcon } from '../../components/project-icon'
 import type { WebProject } from '../../lib/api-client'
@@ -32,24 +33,67 @@ type RecentNotePreview = {
 	created_by_label: string | null
 }
 
-export function ProjectsSection({ projects }: { projects: readonly WebProject[] }) {
+export function ProjectsSection({
+	projects,
+	showArchived,
+	onToggleArchived,
+	onNewProject,
+}: {
+	projects: readonly WebProject[]
+	showArchived: boolean
+	onToggleArchived: (includeArchived: boolean) => void
+	onNewProject: () => void
+}) {
+	const visibleProjects = showArchived
+		? projects.filter((project) => project.archived_at !== null)
+		: projects.filter((project) => project.archived_at === null)
+
 	return (
 		<section id="projects" className="flex flex-col gap-3">
-			<h2 className="text-base font-semibold tracking-tight">{WEB_STRINGS.overview.projectsHeading}</h2>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<h2 className="text-base font-semibold tracking-tight">{WEB_STRINGS.overview.projectsHeading}</h2>
+				<div className="flex items-center gap-2">
+					<ToggleGroup
+						variant="outline"
+						size="sm"
+						aria-label={WEB_STRINGS.overview.projectsHeading}
+						value={[showArchived ? 'archived' : 'active']}
+						onValueChange={(nextValues) => {
+							const selected = nextValues[0]
+							if (selected === 'active' || selected === 'archived') {
+								onToggleArchived(selected === 'archived')
+							}
+						}}
+					>
+						<ToggleGroupItem value="active">{WEB_STRINGS.projectsManage.filterActive}</ToggleGroupItem>
+						<ToggleGroupItem value="archived">{WEB_STRINGS.projectsManage.filterArchived}</ToggleGroupItem>
+					</ToggleGroup>
+					<Button size="sm" onClick={onNewProject}>
+						<PlusIcon className="size-3.5" aria-hidden="true" />
+						{WEB_STRINGS.projectsManage.newProject}
+					</Button>
+				</div>
+			</div>
 
-			{projects.length === 0 ? (
+			{visibleProjects.length === 0 ? (
 				<Empty>
 					<EmptyHeader>
 						<EmptyMedia variant="icon">
 							<FolderIcon aria-hidden="true" />
 						</EmptyMedia>
-						<EmptyTitle>{WEB_STRINGS.overview.emptyTitle}</EmptyTitle>
-						<EmptyDescription>{WEB_STRINGS.overview.emptyDescription}</EmptyDescription>
+						<EmptyTitle>
+							{showArchived ? WEB_STRINGS.projectsManage.archivedEmptyTitle : WEB_STRINGS.overview.emptyTitle}
+						</EmptyTitle>
+						<EmptyDescription>
+							{showArchived
+								? WEB_STRINGS.projectsManage.archivedEmptyDescription
+								: WEB_STRINGS.overview.emptyDescription}
+						</EmptyDescription>
 					</EmptyHeader>
 				</Empty>
 			) : (
 				<div className="grid gap-3 sm:grid-cols-2">
-					{projects.map((project) => (
+					{visibleProjects.map((project) => (
 						<Link
 							key={project.id}
 							to="/app/projects/$projectId"
@@ -82,6 +126,7 @@ export function ProjectsSection({ projects }: { projects: readonly WebProject[] 
 										<ProjectBadges
 											isInbox={project.is_inbox}
 											pinnedAt={project.pinned_at}
+											archivedAt={project.archived_at}
 											createdBy={project.created_by}
 											createdByLabel={project.created_by_label}
 										/>

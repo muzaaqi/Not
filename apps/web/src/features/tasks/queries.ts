@@ -224,3 +224,30 @@ export function useLinkTaskNoteMutation(projectId: string) {
 		},
 	})
 }
+
+export function useUnlinkTaskNoteMutation(projectId: string) {
+	const queryClient = useQueryClient()
+	return useMutation({
+		mutationFn: async (input: {
+			link_id: string
+			expected_version: number
+			task_id: string
+			note_id: string
+		}) => {
+			const response = await getApiClient()
+				.links({ linkId: input.link_id })
+				.delete(undefined, { query: { expected_version: input.expected_version } })
+			return unwrapApiResponse(response)
+		},
+		onSuccess: (_data, variables) => {
+			void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.notes(variables.task_id) })
+			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.tasks(variables.note_id) })
+			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.byProject(projectId) })
+		},
+		onError: (error, variables) => {
+			void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.notes(variables.task_id) })
+			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.tasks(variables.note_id) })
+			toast.error(error instanceof ApiError ? error.message : WEB_STRINGS.taskDetail.unlinkError)
+		},
+	})
+}

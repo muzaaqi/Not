@@ -14,10 +14,13 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { Badge } from '@not/ui/components/badge'
 import { Button } from '@not/ui/components/button'
 import { Input } from '@not/ui/components/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@not/ui/components/select'
 import { Skeleton } from '@not/ui/components/skeleton'
+import { ToggleGroup, ToggleGroupItem } from '@not/ui/components/toggle-group'
 import { useQuery } from '@tanstack/react-query'
-import { PlusIcon, RefreshCwIcon } from 'lucide-react'
+import { PlusIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
 import * as React from 'react'
+import { CARD_COLOR_OPTIONS } from '../../components/card-color-picker'
 import { WEB_STRINGS } from '../../lib/strings'
 import { isTaskStatus } from '../../lib/validation'
 import {
@@ -26,6 +29,7 @@ import {
 	groupTasksByStatus,
 	splitTopLevelAndSubtasks,
 } from './board-utils'
+import { type CardColorFilter, type CreatorFilter, filterBoardTasks } from './filter-utils'
 import {
 	projectTasksQueryOptions,
 	useCreateTaskMutation,
@@ -147,6 +151,9 @@ export function KanbanBoard({
 	const duplicateTaskMutation = useDuplicateTaskMutation(projectId)
 	const deleteTaskMutation = useDeleteTaskMutation(projectId)
 	const [activeTaskId, setActiveTaskId] = React.useState<string | null>(null)
+	const [filterQuery, setFilterQuery] = React.useState('')
+	const [creatorFilter, setCreatorFilter] = React.useState<CreatorFilter>('all')
+	const [colorFilter, setColorFilter] = React.useState<CardColorFilter>('all')
 
 	const sensors = useSensors(
 		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -176,12 +183,19 @@ export function KanbanBoard({
 	}
 
 	const allTasks = tasksQuery.data
-	const { subtasksByParent } = splitTopLevelAndSubtasks(allTasks)
-	const columns = groupTasksByStatus(allTasks)
+	const { topLevel, subtasksByParent } = splitTopLevelAndSubtasks(allTasks)
+	const filteredTopLevel = filterBoardTasks(topLevel, {
+		query: filterQuery,
+		creator: creatorFilter,
+		color: colorFilter,
+	})
+	const hasActiveFilter = filterQuery.trim().length > 0 || creatorFilter !== 'all' || colorFilter !== 'all'
+	const columns = groupTasksByStatus(filteredTopLevel)
+	const fullColumns = groupTasksByStatus(allTasks)
 	const activeTask = activeTaskId ? allTasks.find((task) => task.id === activeTaskId) : undefined
 
 	function commitReorder(taskId: string, targetStatus: WebTaskStatus, targetIndex: number) {
-		const nextColumns = computeOptimisticMove(columns, taskId, targetStatus, targetIndex)
+		const nextColumns = computeOptimisticMove(fullColumns, taskId, targetStatus, targetIndex)
 		const targetColumnTasks = nextColumns[targetStatus]
 		const subtasks = allTasks.filter((task) => task.parent_id !== null)
 		const optimisticTasks = [...nextColumns.todo, ...nextColumns.doing, ...nextColumns.done, ...subtasks]
@@ -238,44 +252,107 @@ export function KanbanBoard({
 	}
 
 	return (
-		<DndContext
-			sensors={sensors}
-			collisionDetection={closestCorners}
-			onDragStart={handleDragStart}
-			onDragEnd={handleDragEnd}
-		>
-			<div className="grid gap-4 lg:grid-cols-3">
-				{COLUMNS.map((column) => (
-					<KanbanColumn
-						key={column.status}
-						status={column.status}
-						label={column.label}
-						tasks={columns[column.status]}
-						subtasksByParent={subtasksByParent}
-						onSelectTask={onSelectTask}
-						onMoveStatus={handleMoveStatus}
-						onDuplicate={(taskId) => duplicateTaskMutation.mutate(taskId)}
-						onDelete={(task) =>
-							deleteTaskMutation.mutate({ taskId: task.id, expected_version: task.version })
+		<div className="flex flex-col gap-4">
+			<div className="flex flex-wrap items-center gap-2">
+				<div className="flex min-w-48 flex-1 items-center gap-2">
+					<SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+					<Input
+						value={filterQuery}
+						onChange={(event) => setFilterQuery(event.target.value)}
+						placeholder={WEB_STRINGS.filters.searchTasksPlaceholder}
+						aria-label={WEB_STRINGS.filters.searchTasksPlaceholder}
+					/>
+				</div>
+				<ToggleGroup
+					variant="outline"
+					size="sm"
+					aria-label={WEB_STRINGS.filters.creatorAll}
+					value={[creatorFilter]}
+					onValueChange={(nextValues) => {
+						const selected = nextValues[0]
+						if (selected === 'all' || selected === 'human' || selected === 'agent') {
+							setCreatorFilter(selected)
 						}
-						onCreateTask={(status, title) => createTaskMutation.mutate({ status, title })}
-						isCreating={createTaskMutation.isPending}
-					/>
-				))}
-			</div>
-			<DragOverlay>
-				{activeTask ? (
-					<TaskCard
-						task={activeTask}
-						subtasks={subtasksByParent.get(activeTask.id) ?? []}
-						onOpen={() => {}}
-						onMoveStatus={() => {}}
-						onDuplicate={() => {}}
-						onDelete={() => {}}
-						isOverlay
-					/>
+					}}
+				>
+					<ToggleGroupItem value="all">{WEB_STRINGS.filters.creatorAll}</ToggleGroupItem>
+					<ToggleGroupItem value="human">{WEB_STRINGS.filters.creatorHuman}</ToggleGroupItem>
+					<ToggleGroupItem value="agent">{WEB_STRINGS.filters.creatorAgent}</ToggleGroupItem>
+				</ToggleGroup>
+				<Select
+					value={colorFilter}
+					onValueChange={(nextValue) => {
+						if (nextValue) {
+							setColorFilter(nextValue as CardColorFilter)
+						}
+					}}
+				>
+					<SelectTrigger>
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">{WEB_STRINGS.filters.colorAll}</SelectItem>
+						{CARD_COLOR_OPTIONS.filter((option) => option !== 'default').map((option) => (
+							<SelectItem key={option} value={option}>
+								{WEB_STRINGS.colors[option]}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				{hasActiveFilter ? (
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={() => {
+							setFilterQuery('')
+							setCreatorFilter('all')
+							setColorFilter('all')
+						}}
+					>
+						{WEB_STRINGS.filters.clear}
+					</Button>
 				) : null}
-			</DragOverlay>
-		</DndContext>
+			</div>
+
+			<DndContext
+				sensors={sensors}
+				collisionDetection={closestCorners}
+				onDragStart={handleDragStart}
+				onDragEnd={handleDragEnd}
+			>
+				<div className="grid gap-4 lg:grid-cols-3">
+					{COLUMNS.map((column) => (
+						<KanbanColumn
+							key={column.status}
+							status={column.status}
+							label={column.label}
+							tasks={columns[column.status]}
+							subtasksByParent={subtasksByParent}
+							onSelectTask={onSelectTask}
+							onMoveStatus={handleMoveStatus}
+							onDuplicate={(taskId) => duplicateTaskMutation.mutate(taskId)}
+							onDelete={(task) =>
+								deleteTaskMutation.mutate({ taskId: task.id, expected_version: task.version })
+							}
+							onCreateTask={(status, title) => createTaskMutation.mutate({ status, title })}
+							isCreating={createTaskMutation.isPending}
+						/>
+					))}
+				</div>
+				<DragOverlay>
+					{activeTask ? (
+						<TaskCard
+							task={activeTask}
+							subtasks={subtasksByParent.get(activeTask.id) ?? []}
+							onOpen={() => {}}
+							onMoveStatus={() => {}}
+							onDuplicate={() => {}}
+							onDelete={() => {}}
+							isOverlay
+						/>
+					) : null}
+				</DragOverlay>
+			</DndContext>
+		</div>
 	)
 }

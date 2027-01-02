@@ -39,6 +39,7 @@ import {
 	RefreshCwIcon,
 	SaveIcon,
 	Trash2Icon,
+	XIcon,
 } from 'lucide-react'
 import * as React from 'react'
 import { CardColorPicker, type CardColorValue } from '../../components/card-color-picker'
@@ -46,7 +47,11 @@ import { AgentBadge } from '../../components/entity-badges'
 import { ApiError } from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
 import { WEB_STRINGS } from '../../lib/strings'
-import { projectTasksQueryOptions, useLinkTaskNoteMutation } from '../tasks/queries'
+import {
+	projectTasksQueryOptions,
+	useLinkTaskNoteMutation,
+	useUnlinkTaskNoteMutation,
+} from '../tasks/queries'
 import { NotMarkdownView } from './not-markdown-view'
 import { NoteRevisionsOverlay } from './note-revisions-overlay'
 import {
@@ -82,6 +87,7 @@ export function NoteEditor({
 	const updateNoteMutation = useUpdateNoteMutation(projectId)
 	const deleteNoteMutation = useDeleteNoteMutation(projectId)
 	const linkTaskNoteMutation = useLinkTaskNoteMutation(projectId)
+	const unlinkTaskNoteMutation = useUnlinkTaskNoteMutation(projectId)
 
 	const [mode, setMode] = React.useState<EditorMode>('read')
 	const [draftTitle, setDraftTitle] = React.useState('')
@@ -401,9 +407,27 @@ export function NoteEditor({
 				) : (
 					<div className="flex flex-wrap gap-2">
 						{(linkedTasksQuery.data ?? []).map((task) => (
-							<Button key={task.id} variant="outline" size="xs" onClick={() => onOpenTask(task.id)}>
-								{task.title}
-							</Button>
+							<div key={task.id} className="inline-flex items-center gap-0.5 rounded-lg border pr-0.5">
+								<Button variant="ghost" size="xs" onClick={() => onOpenTask(task.id)}>
+									{task.title}
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									aria-label={WEB_STRINGS.notes.unlinkTask}
+									disabled={unlinkTaskNoteMutation.isPending}
+									onClick={() =>
+										unlinkTaskNoteMutation.mutate({
+											link_id: task.link_id,
+											expected_version: task.link_version,
+											task_id: task.id,
+											note_id: loadedNote.id,
+										})
+									}
+								>
+									<XIcon className="size-3" aria-hidden="true" />
+								</Button>
+							</div>
 						))}
 					</div>
 				)}

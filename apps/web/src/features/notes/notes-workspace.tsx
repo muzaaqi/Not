@@ -2,13 +2,17 @@ import { Badge } from '@not/ui/components/badge'
 import { Button } from '@not/ui/components/button'
 import { Card } from '@not/ui/components/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@not/ui/components/empty'
+import { Input } from '@not/ui/components/input'
 import { Separator } from '@not/ui/components/separator'
 import { Skeleton } from '@not/ui/components/skeleton'
+import { ToggleGroup, ToggleGroupItem } from '@not/ui/components/toggle-group'
 import { useQuery } from '@tanstack/react-query'
-import { FileTextIcon, PinIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
+import { FileTextIcon, PinIcon, PlusIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
+import * as React from 'react'
 import { AgentBadge } from '../../components/entity-badges'
 import { stripMarkdownPreview } from '../../lib/markdown-preview'
 import { WEB_STRINGS } from '../../lib/strings'
+import { filterProjectNotes, type NoteScopeFilter } from './filter-utils'
 import { NoteEditor } from './note-editor'
 import { projectNotesQueryOptions, useCreateNoteMutation } from './queries'
 
@@ -27,6 +31,8 @@ export function NotesWorkspace({
 }) {
 	const notesQuery = useQuery(projectNotesQueryOptions(projectId))
 	const createNoteMutation = useCreateNoteMutation(projectId)
+	const [filterQuery, setFilterQuery] = React.useState('')
+	const [scopeFilter, setScopeFilter] = React.useState<NoteScopeFilter>('all')
 
 	if (notesQuery.isPending) {
 		return (
@@ -55,6 +61,12 @@ export function NotesWorkspace({
 	}
 
 	const notes = notesQuery.data
+	const filteredNotes = filterProjectNotes(notes, {
+		query: filterQuery,
+		scope: scopeFilter,
+		creator: 'all',
+	})
+	const hasActiveFilter = filterQuery.trim().length > 0 || scopeFilter !== 'all'
 	const projectNotes = notes.map((note) => ({ id: note.id, title: note.title }))
 
 	function handleCreateNote() {
@@ -75,7 +87,7 @@ export function NotesWorkspace({
 			>
 				<div className="flex items-center justify-between gap-2">
 					<Badge variant="secondary">
-						<span className="tabular-nums">{notes.length}</span>
+						<span className="tabular-nums">{filteredNotes.length}</span>
 					</Badge>
 					<Button size="sm" onClick={handleCreateNote} disabled={createNoteMutation.isPending}>
 						<PlusIcon className="size-4" aria-hidden="true" />
@@ -83,20 +95,54 @@ export function NotesWorkspace({
 					</Button>
 				</div>
 
-				{notes.length === 0 ? (
+				{notes.length > 0 ? (
+					<div className="flex flex-col gap-2">
+						<div className="flex items-center gap-2">
+							<SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+							<Input
+								value={filterQuery}
+								onChange={(event) => setFilterQuery(event.target.value)}
+								placeholder={WEB_STRINGS.filters.searchNotesPlaceholder}
+								aria-label={WEB_STRINGS.filters.searchNotesPlaceholder}
+							/>
+						</div>
+						<ToggleGroup
+							variant="outline"
+							size="sm"
+							aria-label={WEB_STRINGS.filters.scopeAll}
+							value={[scopeFilter]}
+							onValueChange={(nextValues) => {
+								const selected = nextValues[0]
+								if (selected === 'all' || selected === 'pinned' || selected === 'context') {
+									setScopeFilter(selected)
+								}
+							}}
+						>
+							<ToggleGroupItem value="all">{WEB_STRINGS.filters.scopeAll}</ToggleGroupItem>
+							<ToggleGroupItem value="pinned">{WEB_STRINGS.filters.scopePinned}</ToggleGroupItem>
+							<ToggleGroupItem value="context">{WEB_STRINGS.filters.scopeContext}</ToggleGroupItem>
+						</ToggleGroup>
+					</div>
+				) : null}
+
+				{filteredNotes.length === 0 ? (
 					<Empty>
 						<EmptyHeader>
 							<EmptyMedia variant="icon">
 								<FileTextIcon aria-hidden="true" />
 							</EmptyMedia>
-							<EmptyTitle>{WEB_STRINGS.notes.emptyListTitle}</EmptyTitle>
-							<EmptyDescription>{WEB_STRINGS.notes.emptyListDescription}</EmptyDescription>
+							<EmptyTitle>
+								{hasActiveFilter ? WEB_STRINGS.filters.noMatches : WEB_STRINGS.notes.emptyListTitle}
+							</EmptyTitle>
+							<EmptyDescription>
+								{hasActiveFilter ? '' : WEB_STRINGS.notes.emptyListDescription}
+							</EmptyDescription>
 						</EmptyHeader>
 					</Empty>
 				) : (
 					<Card tone="default" size="sm">
 						<div className="flex flex-col">
-							{notes.map((note, index) => {
+							{filteredNotes.map((note, index) => {
 								const isSelected = note.id === selectedNoteId
 								const preview = stripMarkdownPreview(note.body_preview)
 								return (
