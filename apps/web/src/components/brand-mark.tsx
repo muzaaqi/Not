@@ -10,6 +10,7 @@ export function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
 				viewBox="0 0 1024 1024"
 				fill="none"
 				role="img"
+				data-brand-mark=""
 				aria-label={WEB_STRINGS.appName}
 				className="size-full"
 			>
