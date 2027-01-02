@@ -9,11 +9,13 @@ export const queryKeys = {
 	},
 	tasks: {
 		all: ['tasks'] as const,
+		active: ['tasks', 'active'] as const,
 		byProject: (projectId: string) => ['tasks', 'project', projectId] as const,
 		detail: (taskId: string) => ['tasks', 'detail', taskId] as const,
 	},
 	notes: {
 		all: ['notes'] as const,
+		recent: ['notes', 'recent'] as const,
 		byProject: (projectId: string) => ['notes', 'project', projectId] as const,
 		detail: (noteId: string) => ['notes', 'detail', noteId] as const,
 	},
