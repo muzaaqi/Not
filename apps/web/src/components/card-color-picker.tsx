@@ -1,23 +1,19 @@
-import { ToggleGroup, ToggleGroupItem } from '@not/ui/components/toggle-group'
+import { Button } from '@not/ui/components/button'
+import { CheckIcon } from 'lucide-react'
 import { WEB_STRINGS } from '../lib/strings'
 
 export const CARD_COLOR_OPTIONS = ['default', 'slate', 'lavender', 'sky', 'sage', 'amber', 'rose'] as const
-const CARD_COLOR_KEYS = new Set<string>(CARD_COLOR_OPTIONS)
 
 export type CardColorValue = 'slate' | 'lavender' | 'sky' | 'sage' | 'amber' | 'rose' | null
 
-function isCardColorOption(value: string): value is (typeof CARD_COLOR_OPTIONS)[number] {
-	return CARD_COLOR_KEYS.has(value)
-}
-
 const COLOR_SWATCH_CLASS: Record<(typeof CARD_COLOR_OPTIONS)[number], string> = {
-	default: 'bg-card border border-border',
-	slate: 'bg-tile-1',
-	lavender: 'bg-tile-2',
-	sky: 'bg-tile-3',
-	sage: 'bg-success-soft',
-	amber: 'bg-warning-soft',
-	rose: 'bg-rose-soft',
+	default: 'bg-card border border-border text-foreground',
+	slate: 'bg-tile-1 border border-border/40 text-tile-foreground',
+	lavender: 'bg-tile-2 border border-border/40 text-tile-foreground',
+	sky: 'bg-tile-3 border border-border/40 text-tile-foreground',
+	sage: 'bg-success-soft border border-border/40 text-success-soft-foreground',
+	amber: 'bg-warning-soft border border-border/40 text-warning-soft-foreground',
+	rose: 'bg-rose-soft border border-border/40 text-rose-soft-foreground',
 }
 
 export function CardColorPicker({
@@ -34,29 +30,38 @@ export function CardColorPicker({
 	const selectedKey = value ?? 'default'
 
 	return (
-		<ToggleGroup
-			variant="outline"
-			size="sm"
-			aria-label={ariaLabel}
-			value={[selectedKey]}
-			disabled={disabled}
-			onValueChange={(nextValues) => {
-				const selected = nextValues[0]
-				if (!selected || !isCardColorOption(selected)) {
-					return
-				}
-				onChange(selected === 'default' ? null : selected)
-			}}
-		>
-			{CARD_COLOR_OPTIONS.map((option) => (
-				<ToggleGroupItem key={option} value={option} aria-label={WEB_STRINGS.colors[option]}>
-					<span
-						className={`inline-block size-3 shrink-0 rounded-full ${COLOR_SWATCH_CLASS[option]}`}
-						aria-hidden="true"
-					/>
-					<span>{WEB_STRINGS.colors[option]}</span>
-				</ToggleGroupItem>
-			))}
-		</ToggleGroup>
+		<fieldset aria-label={ariaLabel} className="flex flex-wrap items-center gap-2.5 border-0 p-0">
+			{CARD_COLOR_OPTIONS.map((option) => {
+				const isSelected = selectedKey === option
+				const label = WEB_STRINGS.colors[option]
+				return (
+					<div
+						key={option}
+						className={
+							isSelected
+								? 'rounded-full ring-2 ring-primary ring-offset-2 ring-offset-popover'
+								: 'rounded-full'
+						}
+					>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-sm"
+							disabled={disabled}
+							aria-label={label}
+							aria-pressed={isSelected}
+							title={label}
+							onClick={() => onChange(option === 'default' ? null : option)}
+						>
+							<span
+								className={`flex size-7 items-center justify-center rounded-full ${COLOR_SWATCH_CLASS[option]}`}
+							>
+								{isSelected ? <CheckIcon className="size-3.5" aria-hidden="true" /> : null}
+							</span>
+						</Button>
+					</div>
+				)
+			})}
+		</fieldset>
 	)
 }
