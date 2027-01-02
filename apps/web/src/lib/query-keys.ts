@@ -12,12 +12,16 @@ export const queryKeys = {
 		active: ['tasks', 'active'] as const,
 		byProject: (projectId: string) => ['tasks', 'project', projectId] as const,
 		detail: (taskId: string) => ['tasks', 'detail', taskId] as const,
+		subtasks: (taskId: string) => ['tasks', 'subtasks', taskId] as const,
+		notes: (taskId: string) => ['tasks', 'notes', taskId] as const,
 	},
 	notes: {
 		all: ['notes'] as const,
 		recent: ['notes', 'recent'] as const,
 		byProject: (projectId: string) => ['notes', 'project', projectId] as const,
 		detail: (noteId: string) => ['notes', 'detail', noteId] as const,
+		revisions: (noteId: string) => ['notes', 'revisions', noteId] as const,
+		tasks: (noteId: string) => ['notes', 'tasks', noteId] as const,
 	},
 	search: {
 		all: ['search'] as const,
