@@ -16,14 +16,17 @@ export const Route = createFileRoute('/app')({
 	errorComponent: RouteErrorView,
 })
 
-function getSectionTitle(pathname: string): string {
+function getSectionTitle(pathname: string): string | null {
 	if (pathname.startsWith('/app/settings')) {
 		return WEB_STRINGS.nav.sectionSettings
+	}
+	if (pathname.startsWith('/app/active')) {
+		return WEB_STRINGS.nav.sectionActive
 	}
 	if (pathname.startsWith('/app/projects/')) {
 		return WEB_STRINGS.nav.sectionProject
 	}
-	return WEB_STRINGS.nav.sectionOverview
+	return null
 }
 
 function AppLayout() {
@@ -66,8 +69,12 @@ function AppLayout() {
 				<header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4">
 					<div className="flex min-w-0 items-center gap-2">
 						<SidebarTrigger aria-label={WEB_STRINGS.nav.toggleSidebar} />
-						<Separator orientation="vertical" className="mr-1 h-4" />
-						<span className="truncate text-sm font-medium text-foreground">{sectionTitle}</span>
+						{sectionTitle ? (
+							<>
+								<Separator orientation="vertical" className="mr-1 h-4" />
+								<span className="truncate text-sm font-medium text-foreground">{sectionTitle}</span>
+							</>
+						) : null}
 					</div>
 					<ThemeToggle />
 				</header>
