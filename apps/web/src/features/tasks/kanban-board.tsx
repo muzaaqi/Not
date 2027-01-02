@@ -41,6 +41,15 @@ import {
 } from './queries'
 import { TaskCard } from './task-card'
 
+const COLOR_FILTER_KEYS = new Set<string>([
+	'all',
+	...CARD_COLOR_OPTIONS.filter((option) => option !== 'default'),
+])
+
+function isCardColorFilter(value: string): value is CardColorFilter {
+	return COLOR_FILTER_KEYS.has(value)
+}
+
 const COLUMNS: Array<{ status: WebTaskStatus; label: string }> = [
 	{ status: 'todo', label: WEB_STRINGS.board.statusTodo },
 	{ status: 'doing', label: WEB_STRINGS.board.statusDoing },
@@ -229,14 +238,14 @@ export function KanbanBoard({
 			const columnKey = overId.replace('column:', '')
 			if (isTaskStatus(columnKey)) {
 				targetStatus = columnKey
-				targetIndex = columns[columnKey].length
+				targetIndex = fullColumns[columnKey].length
 			}
 		} else {
 			const overTask = allTasks.find((task) => task.id === overId && task.parent_id === null)
 			if (overTask) {
 				targetStatus = overTask.status
-				const indexInColumn = columns[targetStatus].findIndex((task) => task.id === overId)
-				targetIndex = indexInColumn >= 0 ? indexInColumn : columns[targetStatus].length
+				const indexInColumn = fullColumns[targetStatus].findIndex((task) => task.id === overId)
+				targetIndex = indexInColumn >= 0 ? indexInColumn : fullColumns[targetStatus].length
 			}
 		}
 
@@ -248,7 +257,7 @@ export function KanbanBoard({
 	}
 
 	function handleMoveStatus(task: WebTask, targetStatus: WebTaskStatus) {
-		commitReorder(task.id, targetStatus, columns[targetStatus].length)
+		commitReorder(task.id, targetStatus, fullColumns[targetStatus].length)
 	}
 
 	return (
@@ -266,7 +275,7 @@ export function KanbanBoard({
 				<ToggleGroup
 					variant="outline"
 					size="sm"
-					aria-label={WEB_STRINGS.filters.creatorAll}
+					aria-label={WEB_STRINGS.filters.creatorAriaLabel}
 					value={[creatorFilter]}
 					onValueChange={(nextValues) => {
 						const selected = nextValues[0]
@@ -282,12 +291,12 @@ export function KanbanBoard({
 				<Select
 					value={colorFilter}
 					onValueChange={(nextValue) => {
-						if (nextValue) {
-							setColorFilter(nextValue as CardColorFilter)
+						if (nextValue && isCardColorFilter(nextValue)) {
+							setColorFilter(nextValue)
 						}
 					}}
 				>
-					<SelectTrigger>
+					<SelectTrigger aria-label={WEB_STRINGS.filters.colorAriaLabel}>
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>

@@ -1,4 +1,3 @@
-import { Alert, AlertDescription, AlertTitle } from '@not/ui/components/alert'
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -19,16 +18,9 @@ import { Input } from '@not/ui/components/input'
 import { Label } from '@not/ui/components/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@not/ui/components/select'
 import { Skeleton } from '@not/ui/components/skeleton'
+import { toast } from '@not/ui/components/sonner'
 import { useQuery } from '@tanstack/react-query'
-import {
-	AlertTriangleIcon,
-	CheckIcon,
-	CopyIcon,
-	KeyRoundIcon,
-	PlusIcon,
-	RefreshCwIcon,
-	Trash2Icon,
-} from 'lucide-react'
+import { CheckIcon, CopyIcon, KeyRoundIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import * as React from 'react'
 import { ResponsiveOverlay } from '../../components/responsive-overlay'
 import { WEB_STRINGS } from '../../lib/strings'
@@ -60,6 +52,15 @@ export function AgentKeysSection() {
 	const [selectedProjectIds, setSelectedProjectIds] = React.useState<string[]>([])
 	const [revealedKey, setRevealedKey] = React.useState<string | null>(null)
 	const [copied, setCopied] = React.useState(false)
+	const copyTimerRef = React.useRef<number | null>(null)
+
+	React.useEffect(() => {
+		return () => {
+			if (copyTimerRef.current !== null) {
+				window.clearTimeout(copyTimerRef.current)
+			}
+		}
+	}, [])
 
 	function resetForm() {
 		setName('')
@@ -73,15 +74,19 @@ export function AgentKeysSection() {
 		if (!trimmed) {
 			return
 		}
-		const created = await createKeyMutation.mutateAsync({
-			name: trimmed,
-			scope,
-			expires_in_days: Number(expiresInDays),
-			...(selectedProjectIds.length > 0 ? { project_ids: selectedProjectIds } : {}),
-		})
-		setCreateOpen(false)
-		resetForm()
-		setRevealedKey(created.key)
+		try {
+			const created = await createKeyMutation.mutateAsync({
+				name: trimmed,
+				scope,
+				expires_in_days: Number(expiresInDays),
+				...(selectedProjectIds.length > 0 ? { project_ids: selectedProjectIds } : {}),
+			})
+			setCreateOpen(false)
+			resetForm()
+			setRevealedKey(created.key)
+		} catch {
+			return
+		}
 	}
 
 	async function handleCopyKey() {
@@ -91,9 +96,13 @@ export function AgentKeysSection() {
 		try {
 			await navigator.clipboard.writeText(revealedKey)
 			setCopied(true)
-			window.setTimeout(() => setCopied(false), 1500)
+			if (copyTimerRef.current !== null) {
+				window.clearTimeout(copyTimerRef.current)
+			}
+			copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500)
 		} catch {
 			setCopied(false)
+			toast.error(WEB_STRINGS.agentKeys.copyFailed)
 		}
 	}
 
@@ -165,7 +174,11 @@ export function AgentKeysSection() {
 										</Badge>
 										<Badge variant="outline">
 											{apiKey.project_ids && apiKey.project_ids.length > 0
-												? `${apiKey.project_ids.length} ${WEB_STRINGS.agentKeys.projectsCountSuffix}`
+												? `${apiKey.project_ids.length} ${
+														apiKey.project_ids.length === 1
+															? WEB_STRINGS.agentKeys.projectCountSingular
+															: WEB_STRINGS.agentKeys.projectsCountSuffix
+													}`
 												: WEB_STRINGS.agentKeys.allProjects}
 										</Badge>
 										{apiKey.expires_at ? (
@@ -242,7 +255,7 @@ export function AgentKeysSection() {
 					</div>
 
 					<div className="flex flex-col gap-2">
-						<Label>{WEB_STRINGS.agentKeys.scopeLabel}</Label>
+						<Label htmlFor="agent-key-scope">{WEB_STRINGS.agentKeys.scopeLabel}</Label>
 						<Select
 							value={scope}
 							onValueChange={(nextValue) => {
@@ -251,7 +264,7 @@ export function AgentKeysSection() {
 								}
 							}}
 						>
-							<SelectTrigger>
+							<SelectTrigger id="agent-key-scope" aria-label={WEB_STRINGS.agentKeys.scopeLabel}>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -262,7 +275,7 @@ export function AgentKeysSection() {
 					</div>
 
 					<div className="flex flex-col gap-2">
-						<Label>{WEB_STRINGS.agentKeys.expiryLabel}</Label>
+						<Label htmlFor="agent-key-expiry">{WEB_STRINGS.agentKeys.expiryLabel}</Label>
 						<Select
 							value={expiresInDays}
 							onValueChange={(nextValue) => {
@@ -271,7 +284,7 @@ export function AgentKeysSection() {
 								}
 							}}
 						>
-							<SelectTrigger>
+							<SelectTrigger id="agent-key-expiry" aria-label={WEB_STRINGS.agentKeys.expiryLabel}>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -288,15 +301,21 @@ export function AgentKeysSection() {
 						<Label>{WEB_STRINGS.agentKeys.projectsLabel}</Label>
 						<p className="text-xs text-muted-foreground">{WEB_STRINGS.agentKeys.projectsHint}</p>
 						<div className="flex flex-col gap-2">
-							{(projectsQuery.data ?? []).map((project) => (
-								<div key={project.id} className="flex items-center gap-2">
-									<Checkbox
-										checked={selectedProjectIds.includes(project.id)}
-										onCheckedChange={(checked) => toggleProject(project.id, Boolean(checked))}
-									/>
-									<span className="truncate text-sm">{project.name}</span>
-								</div>
-							))}
+							{(projectsQuery.data ?? []).map((project) => {
+								const checkboxId = `agent-key-project-${project.id}`
+								return (
+									<div key={project.id} className="flex items-center gap-2">
+										<Checkbox
+											id={checkboxId}
+											checked={selectedProjectIds.includes(project.id)}
+											onCheckedChange={(checked) => toggleProject(project.id, Boolean(checked))}
+										/>
+										<Label htmlFor={checkboxId}>
+											<span className="truncate font-normal">{project.name}</span>
+										</Label>
+									</div>
+								)
+							})}
 						</div>
 					</div>
 				</div>
@@ -334,11 +353,6 @@ export function AgentKeysSection() {
 				}
 			>
 				<div className="flex flex-col gap-3 py-1">
-					<Alert>
-						<AlertTriangleIcon className="size-4" aria-hidden="true" />
-						<AlertTitle>{WEB_STRINGS.agentKeys.revealTitle}</AlertTitle>
-						<AlertDescription>{WEB_STRINGS.agentKeys.revealDescription}</AlertDescription>
-					</Alert>
 					<pre className="overflow-x-auto rounded-xl border bg-muted p-3 font-mono text-xs break-all">
 						<code>{revealedKey ?? ''}</code>
 					</pre>

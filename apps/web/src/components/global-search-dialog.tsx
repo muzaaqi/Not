@@ -17,6 +17,12 @@ import { globalSearchQueryOptions, type SearchFilterType } from '../features/sea
 import { stripMarkdownPreview } from '../lib/markdown-preview'
 import { WEB_STRINGS } from '../lib/strings'
 
+const TASK_STATUS_LABEL = {
+	todo: WEB_STRINGS.board.statusTodo,
+	doing: WEB_STRINGS.board.statusDoing,
+	done: WEB_STRINGS.board.statusDone,
+} as const
+
 export function GlobalSearchDialog({
 	open,
 	onOpenChange,
@@ -46,7 +52,7 @@ export function GlobalSearchDialog({
 
 	const searchQuery = useQuery(
 		globalSearchQueryOptions({
-			q: debouncedQuery,
+			query: debouncedQuery,
 			type: filterType,
 		}),
 	)
@@ -89,9 +95,11 @@ export function GlobalSearchDialog({
 				<CommandList>
 					{!debouncedQuery ? (
 						<CommandEmpty>{WEB_STRINGS.search.emptyIdle}</CommandEmpty>
+					) : searchQuery.isPending ? (
+						<CommandEmpty>{WEB_STRINGS.search.loading}</CommandEmpty>
 					) : searchQuery.isError ? (
 						<CommandEmpty>{WEB_STRINGS.search.errorMessage}</CommandEmpty>
-					) : results.length === 0 && !searchQuery.isPending ? (
+					) : results.length === 0 ? (
 						<CommandEmpty>{WEB_STRINGS.search.emptyResults}</CommandEmpty>
 					) : null}
 
@@ -115,7 +123,7 @@ export function GlobalSearchDialog({
 										<span className="truncate font-medium">{task.title}</span>
 										<div className="flex flex-wrap items-center gap-1.5">
 											<Badge variant="secondary">{task.project_name}</Badge>
-											<Badge variant="outline">{task.status}</Badge>
+											<Badge variant="outline">{TASK_STATUS_LABEL[task.status]}</Badge>
 										</div>
 									</div>
 								</CommandItem>

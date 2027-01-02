@@ -6,10 +6,14 @@ type SearchResponse = NonNullable<Awaited<ReturnType<NotApiClient['search']['get
 export type SearchResultItem = SearchResponse['items'][number]
 export type SearchFilterType = 'all' | 'tasks' | 'notes'
 
-export function globalSearchQueryOptions(params: { q: string; type: SearchFilterType; projectId?: string }) {
-	const trimmedQuery = params.q.trim()
+export function globalSearchQueryOptions(params: {
+	query: string
+	type: SearchFilterType
+	projectId?: string
+}) {
+	const trimmedQuery = params.query.trim()
 	return queryOptions({
-		queryKey: [...queryKeys.search.query(trimmedQuery), params.type, params.projectId ?? 'all'] as const,
+		queryKey: queryKeys.search.query(trimmedQuery, params.type, params.projectId),
 		queryFn: async (): Promise<SearchResultItem[]> => {
 			if (!trimmedQuery) {
 				return []

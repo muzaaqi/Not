@@ -500,7 +500,7 @@ export function TaskDetailOverlay({
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											aria-label={WEB_STRINGS.taskDetail.unlinkNote}
+											aria-label={`${WEB_STRINGS.taskDetail.unlinkNote}: ${note.title}`}
 											disabled={unlinkTaskNoteMutation.isPending}
 											onClick={() =>
 												unlinkTaskNoteMutation.mutate({

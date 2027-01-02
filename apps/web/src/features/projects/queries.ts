@@ -122,7 +122,15 @@ export function useDeleteProjectMutation() {
 			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.recent })
 			toast.success(WEB_STRINGS.projectsManage.deleted)
 		},
-		onError: (error) => {
+		onError: (error, variables) => {
+			if (error instanceof ApiError && error.status === 409) {
+				void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all })
+				void queryClient.invalidateQueries({
+					queryKey: queryKeys.projects.detail(variables.projectId),
+				})
+				toast.error(WEB_STRINGS.projectsManage.conflictTitle)
+				return
+			}
 			toast.error(error instanceof ApiError ? error.message : WEB_STRINGS.projectsManage.deleteError)
 		},
 	})

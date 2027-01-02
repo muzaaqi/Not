@@ -26,7 +26,8 @@ export const queryKeys = {
 	},
 	search: {
 		all: ['search'] as const,
-		query: (term: string) => ['search', 'query', term] as const,
+		query: (term: string, type = 'all', projectId = 'all') =>
+			['search', 'query', term, type, projectId] as const,
 	},
 	trash: {
 		all: ['trash'] as const,

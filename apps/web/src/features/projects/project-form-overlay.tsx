@@ -42,6 +42,14 @@ export function ProjectFormOverlay({
 
 	const lastSyncedKeyRef = React.useRef<string | null>(null)
 
+	const applyProjectToDraft = React.useCallback((source: WebProject) => {
+		lastSyncedKeyRef.current = `${source.id}:${source.version}`
+		setName(source.name)
+		setIcon(source.icon ?? '')
+		setColor(source.color)
+		setHasConflict(false)
+	}, [])
+
 	React.useEffect(() => {
 		if (!open) {
 			lastSyncedKeyRef.current = null
@@ -63,25 +71,17 @@ export function ProjectFormOverlay({
 		}
 		const syncKey = `${project.id}:${project.version}`
 		if (lastSyncedKeyRef.current === null) {
-			lastSyncedKeyRef.current = syncKey
-			setName(project.name)
-			setIcon(project.icon ?? '')
-			setColor(project.color)
-			setHasConflict(false)
+			applyProjectToDraft(project)
 			return
 		}
 		if (lastSyncedKeyRef.current !== syncKey) {
 			if (isDirty) {
 				setHasConflict(true)
 			} else {
-				lastSyncedKeyRef.current = syncKey
-				setName(project.name)
-				setIcon(project.icon ?? '')
-				setColor(project.color)
-				setHasConflict(false)
+				applyProjectToDraft(project)
 			}
 		}
-	}, [isDirty, mode, open, project])
+	}, [applyProjectToDraft, isDirty, mode, open, project])
 
 	const isSubmitting = createProjectMutation.isPending || updateProjectMutation.isPending
 
@@ -93,13 +93,17 @@ export function ProjectFormOverlay({
 		const normalizedIcon = icon.trim() || null
 
 		if (mode === 'create') {
-			const created = await createProjectMutation.mutateAsync({
-				name: trimmedName,
-				icon: normalizedIcon,
-				color,
-			})
-			onOpenChange(false)
-			onCreated?.(created)
+			try {
+				const created = await createProjectMutation.mutateAsync({
+					name: trimmedName,
+					icon: normalizedIcon,
+					color,
+				})
+				onOpenChange(false)
+				onCreated?.(created)
+			} catch {
+				return
+			}
 			return
 		}
 

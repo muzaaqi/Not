@@ -414,7 +414,7 @@ export function NoteEditor({
 								<Button
 									variant="ghost"
 									size="icon-sm"
-									aria-label={WEB_STRINGS.notes.unlinkTask}
+									aria-label={`${WEB_STRINGS.notes.unlinkTask}: ${task.title}`}
 									disabled={unlinkTaskNoteMutation.isPending}
 									onClick={() =>
 										unlinkTaskNoteMutation.mutate({

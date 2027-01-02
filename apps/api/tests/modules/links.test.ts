@@ -101,6 +101,13 @@ describe('LinksService', () => {
 		expect(tasksForNote.items[0]?.link_version).toBe(baseLinkRow.version)
 		expect(tasksForNote.next_cursor).toBeNull()
 
+		const firstNote = notesForTask.items[0]
+		expect(firstNote).toBeDefined()
+		if (firstNote) {
+			const deleted = await LinksService.remove(fake.db, 'user-1', firstNote.link_id, firstNote.link_version)
+			expect(deleted.id).toBe(baseLinkRow.id)
+		}
+
 		await expect(LinksService.listNotesForTask(fake.db, 'user-2', baseTaskRow.id)).rejects.toBeInstanceOf(
 			TaskNotFoundError,
 		)

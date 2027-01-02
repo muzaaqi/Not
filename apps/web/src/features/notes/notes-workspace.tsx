@@ -12,7 +12,7 @@ import * as React from 'react'
 import { AgentBadge } from '../../components/entity-badges'
 import { stripMarkdownPreview } from '../../lib/markdown-preview'
 import { WEB_STRINGS } from '../../lib/strings'
-import { filterProjectNotes, type NoteScopeFilter } from './filter-utils'
+import { filterProjectNotes, type NoteCreatorFilter, type NoteScopeFilter } from './filter-utils'
 import { NoteEditor } from './note-editor'
 import { projectNotesQueryOptions, useCreateNoteMutation } from './queries'
 
@@ -33,6 +33,7 @@ export function NotesWorkspace({
 	const createNoteMutation = useCreateNoteMutation(projectId)
 	const [filterQuery, setFilterQuery] = React.useState('')
 	const [scopeFilter, setScopeFilter] = React.useState<NoteScopeFilter>('all')
+	const [creatorFilter, setCreatorFilter] = React.useState<NoteCreatorFilter>('all')
 
 	if (notesQuery.isPending) {
 		return (
@@ -64,9 +65,9 @@ export function NotesWorkspace({
 	const filteredNotes = filterProjectNotes(notes, {
 		query: filterQuery,
 		scope: scopeFilter,
-		creator: 'all',
+		creator: creatorFilter,
 	})
-	const hasActiveFilter = filterQuery.trim().length > 0 || scopeFilter !== 'all'
+	const hasActiveFilter = filterQuery.trim().length > 0 || scopeFilter !== 'all' || creatorFilter !== 'all'
 	const projectNotes = notes.map((note) => ({ id: note.id, title: note.title }))
 
 	function handleCreateNote() {
@@ -109,7 +110,7 @@ export function NotesWorkspace({
 						<ToggleGroup
 							variant="outline"
 							size="sm"
-							aria-label={WEB_STRINGS.filters.scopeAll}
+							aria-label={WEB_STRINGS.filters.scopeAriaLabel}
 							value={[scopeFilter]}
 							onValueChange={(nextValues) => {
 								const selected = nextValues[0]
@@ -121,6 +122,22 @@ export function NotesWorkspace({
 							<ToggleGroupItem value="all">{WEB_STRINGS.filters.scopeAll}</ToggleGroupItem>
 							<ToggleGroupItem value="pinned">{WEB_STRINGS.filters.scopePinned}</ToggleGroupItem>
 							<ToggleGroupItem value="context">{WEB_STRINGS.filters.scopeContext}</ToggleGroupItem>
+						</ToggleGroup>
+						<ToggleGroup
+							variant="outline"
+							size="sm"
+							aria-label={WEB_STRINGS.filters.creatorAriaLabel}
+							value={[creatorFilter]}
+							onValueChange={(nextValues) => {
+								const selected = nextValues[0]
+								if (selected === 'all' || selected === 'human' || selected === 'agent') {
+									setCreatorFilter(selected)
+								}
+							}}
+						>
+							<ToggleGroupItem value="all">{WEB_STRINGS.filters.creatorAll}</ToggleGroupItem>
+							<ToggleGroupItem value="human">{WEB_STRINGS.filters.creatorHuman}</ToggleGroupItem>
+							<ToggleGroupItem value="agent">{WEB_STRINGS.filters.creatorAgent}</ToggleGroupItem>
 						</ToggleGroup>
 					</div>
 				) : null}
@@ -134,9 +151,9 @@ export function NotesWorkspace({
 							<EmptyTitle>
 								{hasActiveFilter ? WEB_STRINGS.filters.noMatches : WEB_STRINGS.notes.emptyListTitle}
 							</EmptyTitle>
-							<EmptyDescription>
-								{hasActiveFilter ? '' : WEB_STRINGS.notes.emptyListDescription}
-							</EmptyDescription>
+							{hasActiveFilter ? null : (
+								<EmptyDescription>{WEB_STRINGS.notes.emptyListDescription}</EmptyDescription>
+							)}
 						</EmptyHeader>
 					</Empty>
 				) : (

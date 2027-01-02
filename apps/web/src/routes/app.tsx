@@ -40,6 +40,19 @@ function AppLayout() {
 
 	React.useEffect(() => {
 		function handleKeyDown(event: KeyboardEvent) {
+			if (event.isComposing || event.defaultPrevented) {
+				return
+			}
+			const target = event.target
+			if (
+				target instanceof HTMLElement &&
+				(target.isContentEditable ||
+					target.tagName === 'INPUT' ||
+					target.tagName === 'TEXTAREA' ||
+					target.tagName === 'SELECT')
+			) {
+				return
+			}
 			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 				event.preventDefault()
 				setSearchOpen((previous) => !previous)

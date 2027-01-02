@@ -136,6 +136,19 @@ async function softDeleteActiveLinks(
 		.where(and(targetCondition, isNull(taskNoteLinks.deletedAt)))
 }
 
+function attachLinkMeta<Item extends { id: string }>(
+	items: readonly Item[],
+	linkMetaById: ReadonlyMap<string, { id: string; version: number }>,
+): Array<Item & { link_id: string; link_version: number }> {
+	return items.flatMap((item) => {
+		const linkMeta = linkMetaById.get(item.id)
+		if (!linkMeta) {
+			return []
+		}
+		return [{ ...item, link_id: linkMeta.id, link_version: linkMeta.version }]
+	})
+}
+
 export const LinksService = {
 	getMemberLink: async (
 		db: Db,
@@ -187,13 +200,7 @@ export const LinksService = {
 		const noteIds = linkRows.map((linkRow) => linkRow.noteId)
 		const result = await NotesService.listActiveByIdsInProject(db, task.projectId, noteIds, options)
 		return {
-			items: result.items.flatMap((note) => {
-				const linkMeta = linkMetaByNoteId.get(note.id)
-				if (!linkMeta) {
-					return []
-				}
-				return [{ ...note, link_id: linkMeta.id, link_version: linkMeta.version }]
-			}),
+			items: attachLinkMeta(result.items, linkMetaByNoteId),
 			next_cursor: result.next_cursor,
 		}
 	},
@@ -226,13 +233,7 @@ export const LinksService = {
 		const taskIds = linkRows.map((linkRow) => linkRow.taskId)
 		const result = await TasksService.listActiveByIdsInProject(db, note.projectId, taskIds, options)
 		return {
-			items: result.items.flatMap((task) => {
-				const linkMeta = linkMetaByTaskId.get(task.id)
-				if (!linkMeta) {
-					return []
-				}
-				return [{ ...task, link_id: linkMeta.id, link_version: linkMeta.version }]
-			}),
+			items: attachLinkMeta(result.items, linkMetaByTaskId),
 			next_cursor: result.next_cursor,
 		}
 	},
