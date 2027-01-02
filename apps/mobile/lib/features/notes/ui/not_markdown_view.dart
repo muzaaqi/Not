@@ -438,7 +438,6 @@ class NotMarkdownView extends StatelessWidget {
           data: markdown,
           selectable: false,
           softLineBreak: true,
-          listItemCrossAxisAlignment: MarkdownListItemCrossAxisAlignment.start,
           extensionSet: _extensionSet(),
           styleSheet: _styleSheet(context),
           onTapLink: _handleLinkTap,
