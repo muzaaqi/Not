@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/settings/code_ligatures_provider.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
@@ -93,7 +94,11 @@ class AppUpdateSheetBody extends ConsumerWidget {
                         color: scheme.onSurface,
                         fontWeight: FontWeight.w600,
                       ),
-                      code: textTheme.bodySmall?.copyWith(
+                      code: NotTypography.monoStyle(
+                        textTheme.bodySmall,
+                        enableLigatures: ref.watch(
+                          codeLigaturesSettingProvider,
+                        ),
                         color: scheme.onSurface,
                         backgroundColor: scheme.surfaceContainerHighest,
                       ),

@@ -410,6 +410,17 @@ abstract final class AppStrings {
   static const String uploadingImage = 'Uploading image...';
   static const String imageUploadFailed = 'Could not upload image.';
   static const String imageTooLarge = 'Image must be 5 MB or smaller.';
+  static const String settingsCodeLigaturesTitle = 'Code ligatures';
+  static const String settingsCodeLigaturesSubtitle = '-> => != ===';
+  static const String codeCopied = 'Code copied';
+  static const String copyCodeLabel = 'Copy code';
+  static const String plainCodeLabel = 'Code';
+  static const String calloutNoteLabel = 'Note';
+  static const String calloutTipLabel = 'Tip';
+  static const String calloutImportantLabel = 'Important';
+  static const String calloutWarningLabel = 'Warning';
+  static const String calloutCautionLabel = 'Caution';
+  static const String closeImageViewerLabel = 'Close image viewer';
   static const String appUpdatesSection = 'App updates';
   static const String appVersionLabel = 'Version';
   static const String checkForUpdates = 'Check for updates';

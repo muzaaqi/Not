@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/settings/code_ligatures_provider.dart';
 import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/settings/theme_mode_provider.dart';
 import '../../../core/strings/app_strings.dart';
@@ -340,10 +341,7 @@ class SettingsScreen extends ConsumerWidget {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text(message),
-          ),
+          SnackBar(behavior: SnackBarBehavior.floating, content: Text(message)),
         );
     }
   }
@@ -508,6 +506,35 @@ class SettingsScreen extends ConsumerWidget {
                 icon: LucideIcons.moon,
               ),
             ],
+          ),
+          const SizedBox(height: NotSpacing.md),
+          NotCard(
+            size: NotCardSize.sm,
+            color: scheme.surfaceContainer,
+            borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
+            showShadow: false,
+            padding: EdgeInsets.zero,
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: NotSpacing.lg,
+                vertical: NotSpacing.xs,
+              ),
+              title: const Text(AppStrings.settingsCodeLigaturesTitle),
+              subtitle: Text(
+                AppStrings.settingsCodeLigaturesSubtitle,
+                style: NotTypography.monoStyle(
+                  textTheme.bodySmall,
+                  enableLigatures: ref.watch(codeLigaturesSettingProvider),
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              value: ref.watch(codeLigaturesSettingProvider),
+              onChanged: (value) {
+                ref
+                    .read(codeLigaturesSettingProvider.notifier)
+                    .setEnabled(value);
+              },
+            ),
           ),
           const SizedBox(height: NotSpacing.xl),
           const _SectionHeader(title: AppStrings.settingsSwipeSection),
@@ -753,7 +780,11 @@ class SettingsScreen extends ConsumerWidget {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (var index = 0; index < connections.length; index += 1) ...[
+                    for (
+                      var index = 0;
+                      index < connections.length;
+                      index += 1
+                    ) ...[
                       if (index > 0)
                         Divider(
                           height: NotSpacing.xl,
@@ -1484,10 +1515,7 @@ class _OneTimeApiKeyDialogState extends State<_OneTimeApiKeyDialog> {
 }
 
 class _OAuthConnectionRow extends StatelessWidget {
-  const _OAuthConnectionRow({
-    required this.connection,
-    required this.onRevoke,
-  });
+  const _OAuthConnectionRow({required this.connection, required this.onRevoke});
 
   final OAuthConnection connection;
   final VoidCallback onRevoke;
