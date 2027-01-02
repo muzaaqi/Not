@@ -1,7 +1,13 @@
 import { toast } from '@not/ui/components/sonner'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { CardColorValue } from '../../components/card-color-picker'
-import { ApiError, getApiClient, type NotApiClient, unwrapApiResponse } from '../../lib/api-client'
+import {
+	ApiError,
+	getApiClient,
+	isVersionConflictError,
+	type NotApiClient,
+	unwrapApiResponse,
+} from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
 import { WEB_STRINGS } from '../../lib/strings'
 
@@ -122,14 +128,18 @@ export function useUpdateNoteMutation(projectId: string) {
 			const response = await getApiClient().notes({ noteId }).patch(body)
 			return unwrapApiResponse(response)
 		},
-		onSuccess: (updated) => {
+		onSuccess: (updated, variables) => {
 			queryClient.setQueryData(queryKeys.notes.detail(updated.id), updated)
-			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.byProject(projectId) })
-			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.recent })
-			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.revisions(updated.id) })
+			if (variables.is_context === true) {
+				void queryClient.invalidateQueries({ queryKey: queryKeys.notes.all })
+			} else {
+				void queryClient.invalidateQueries({ queryKey: queryKeys.notes.byProject(projectId) })
+				void queryClient.invalidateQueries({ queryKey: queryKeys.notes.recent })
+				void queryClient.invalidateQueries({ queryKey: queryKeys.notes.revisions(updated.id) })
+			}
 		},
 		onError: (error, variables) => {
-			if (error instanceof ApiError && error.status === 409) {
+			if (isVersionConflictError(error)) {
 				void queryClient.invalidateQueries({ queryKey: queryKeys.notes.byProject(projectId) })
 				if (!variables.suppressConflictToast) {
 					toast.error(WEB_STRINGS.notes.conflictTitle)
@@ -156,7 +166,11 @@ export function useDeleteNoteMutation(projectId: string) {
 			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.byProject(projectId) })
 			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.recent })
 		},
-		onError: (error) => {
+		onError: (error, variables) => {
+			if (error instanceof ApiError && error.status === 409) {
+				void queryClient.invalidateQueries({ queryKey: queryKeys.notes.byProject(projectId) })
+				void queryClient.invalidateQueries({ queryKey: queryKeys.notes.detail(variables.noteId) })
+			}
 			toast.error(error instanceof ApiError ? error.message : WEB_STRINGS.notes.deleteError)
 		},
 	})

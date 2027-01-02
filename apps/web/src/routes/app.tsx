@@ -62,15 +62,23 @@ function AppLayout() {
 		return () => window.removeEventListener('keydown', handleKeyDown)
 	}, [])
 
+	const hasRedirectedRef = React.useRef(false)
+
 	React.useEffect(() => {
-		if (!isPending && !session) {
-			const currentTarget = sanitizeRedirectPath(`${location.pathname}${location.searchStr ?? ''}`, '/app')
-			void navigate({
-				to: '/login',
-				search: { redirect: currentTarget },
-				replace: true,
-			})
+		if (isPending || session) {
+			hasRedirectedRef.current = false
+			return
 		}
+		if (hasRedirectedRef.current || !location.pathname.startsWith('/app')) {
+			return
+		}
+		hasRedirectedRef.current = true
+		const currentTarget = sanitizeRedirectPath(`${location.pathname}${location.searchStr ?? ''}`, '/app')
+		void navigate({
+			to: '/login',
+			search: { redirect: currentTarget },
+			replace: true,
+		})
 	}, [isPending, location.pathname, location.searchStr, navigate, session])
 
 	if (isPending || !session) {

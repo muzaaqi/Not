@@ -153,6 +153,7 @@ export const WEB_STRINGS = {
 		openTask: 'Open details',
 		duplicateTask: 'Duplicate',
 		deleteTask: 'Delete',
+		dragTask: 'Drag task',
 		taskActions: 'Task actions',
 		createError: 'Could not create task.',
 		reorderConflict: 'Task order changed elsewhere. Reloading latest board.',

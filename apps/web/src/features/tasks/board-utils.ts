@@ -9,6 +9,17 @@ export type ProjectWorkspaceSearch = {
 	note?: string
 }
 
+function compareTasks(first: WebTask, second: WebTask): number {
+	if (first.position !== second.position) {
+		return first.position - second.position
+	}
+	const createdOrder = first.created_at.localeCompare(second.created_at)
+	if (createdOrder !== 0) {
+		return createdOrder
+	}
+	return first.id.localeCompare(second.id)
+}
+
 export function splitTopLevelAndSubtasks(tasks: readonly WebTask[]): {
 	topLevel: WebTask[]
 	subtasksByParent: Map<string, WebTask[]>
@@ -29,9 +40,9 @@ export function splitTopLevelAndSubtasks(tasks: readonly WebTask[]): {
 		}
 	}
 
-	topLevel.sort((first, second) => first.position - second.position)
+	topLevel.sort(compareTasks)
 	for (const subtasks of subtasksByParent.values()) {
-		subtasks.sort((first, second) => first.position - second.position)
+		subtasks.sort(compareTasks)
 	}
 
 	return { topLevel, subtasksByParent }
@@ -84,6 +95,24 @@ export function computeOptimisticMove(
 	destination.splice(clampedIndex, 0, { ...movingTask, status: targetStatus })
 
 	return nextColumns
+}
+
+export function computeInsertPosition(destinationTasks: readonly WebTask[], targetIndex: number): number {
+	const clamped = Math.max(0, Math.min(targetIndex, destinationTasks.length))
+	if (destinationTasks.length === 0) {
+		return 1024
+	}
+	if (clamped === 0) {
+		const firstPosition = destinationTasks[0]?.position ?? 1024
+		return firstPosition > 1 ? Math.floor(firstPosition / 2) : 0
+	}
+	if (clamped >= destinationTasks.length) {
+		const lastPosition = destinationTasks[destinationTasks.length - 1]?.position ?? 0
+		return lastPosition + 1024
+	}
+	const prevPosition = destinationTasks[clamped - 1]?.position ?? 0
+	const nextPosition = destinationTasks[clamped]?.position ?? prevPosition + 1024
+	return Math.floor((prevPosition + nextPosition) / 2)
 }
 
 export function buildReorderPayload(status: WebTaskStatus, columnTasks: readonly WebTask[]) {

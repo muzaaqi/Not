@@ -25,6 +25,7 @@ import { WEB_STRINGS } from '../../lib/strings'
 import { isTaskStatus } from '../../lib/validation'
 import {
 	buildReorderPayload,
+	computeInsertPosition,
 	computeOptimisticMove,
 	groupTasksByStatus,
 	splitTopLevelAndSubtasks,
@@ -36,6 +37,7 @@ import {
 	useDeleteTaskMutation,
 	useDuplicateTaskMutation,
 	useReorderTasksMutation,
+	useUpdateTaskMutation,
 	type WebTask,
 	type WebTaskStatus,
 } from './queries'
@@ -156,6 +158,7 @@ export function KanbanBoard({
 }) {
 	const tasksQuery = useQuery(projectTasksQueryOptions(projectId))
 	const createTaskMutation = useCreateTaskMutation(projectId)
+	const updateTaskMutation = useUpdateTaskMutation(projectId)
 	const reorderTasksMutation = useReorderTasksMutation(projectId)
 	const duplicateTaskMutation = useDuplicateTaskMutation(projectId)
 	const deleteTaskMutation = useDeleteTaskMutation(projectId)
@@ -204,10 +207,27 @@ export function KanbanBoard({
 	const activeTask = activeTaskId ? allTasks.find((task) => task.id === activeTaskId) : undefined
 
 	function commitReorder(taskId: string, targetStatus: WebTaskStatus, targetIndex: number) {
+		const movingTask = allTasks.find((task) => task.id === taskId && task.parent_id === null)
+		if (!movingTask) {
+			return
+		}
 		const nextColumns = computeOptimisticMove(fullColumns, taskId, targetStatus, targetIndex)
 		const targetColumnTasks = nextColumns[targetStatus]
 		const subtasks = allTasks.filter((task) => task.parent_id !== null)
 		const optimisticTasks = [...nextColumns.todo, ...nextColumns.doing, ...nextColumns.done, ...subtasks]
+		if (movingTask.status !== targetStatus) {
+			const nextPosition = computeInsertPosition(fullColumns[targetStatus], targetIndex)
+			updateTaskMutation.mutate({
+				taskId: movingTask.id,
+				expected_version: movingTask.version,
+				status: targetStatus,
+				position: nextPosition,
+				optimisticTasks: optimisticTasks.map((task) =>
+					task.id === movingTask.id ? { ...task, position: nextPosition } : task,
+				),
+			})
+			return
+		}
 		const payload = buildReorderPayload(targetStatus, targetColumnTasks)
 		reorderTasksMutation.mutate({
 			...payload,

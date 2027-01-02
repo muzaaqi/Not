@@ -11,7 +11,7 @@ export function globalSearchQueryOptions(params: {
 	type: SearchFilterType
 	projectId?: string
 }) {
-	const trimmedQuery = params.query.trim()
+	const trimmedQuery = params.query.trim().slice(0, 120)
 	return queryOptions({
 		queryKey: queryKeys.search.query(trimmedQuery, params.type, params.projectId),
 		queryFn: async (): Promise<SearchResultItem[]> => {
