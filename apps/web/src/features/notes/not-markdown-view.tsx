@@ -5,7 +5,13 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { WEB_STRINGS } from '../../lib/strings'
 import { DiagramView } from './diagram-view'
-import { isSafeLinkHref, parseNoteLinkHref, transformWikiLinksToMarkdown } from './wiki-links'
+import {
+	isSafeLinkHref,
+	MISSING_NOTE_LINK,
+	parseNoteLinkHref,
+	transformNoteUrl,
+	transformWikiLinksToMarkdown,
+} from './wiki-links'
 
 function CodeBlockWithCopy({ language, code }: { language: string; code: string }) {
 	const [copied, setCopied] = React.useState(false)
@@ -58,6 +64,7 @@ export function NotMarkdownView({
 		<div className="flex flex-col gap-3 text-sm leading-relaxed">
 			<ReactMarkdown
 				remarkPlugins={[remarkGfm]}
+				urlTransform={transformNoteUrl}
 				components={{
 					h1: ({ children }) => <h1 className="mt-4 text-2xl font-semibold tracking-tight">{children}</h1>,
 					h2: ({ children }) => <h2 className="mt-3 text-xl font-semibold tracking-tight">{children}</h2>,
@@ -77,19 +84,22 @@ export function NotMarkdownView({
 					),
 					th: ({ children }) => <th className="border-b bg-muted px-3 py-2 font-semibold">{children}</th>,
 					td: ({ children }) => <td className="border-b px-3 py-2">{children}</td>,
-					pre: ({ children }) => <>{children}</>,
-					code: ({ className, children }) => {
-						const rawText = String(children).replace(/\n$/, '')
-						const languageMatch = className?.match(/language-([\w-]+)/)
-						if (!languageMatch) {
-							return <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{children}</code>
+					pre: ({ children }) => {
+						if (React.isValidElement<{ className?: string; children?: React.ReactNode }>(children)) {
+							const codeProps = children.props
+							const rawText = String(codeProps.children ?? '').replace(/\n$/, '')
+							const languageMatch = codeProps.className?.match(/language-([\w-]+)/)
+							const language = languageMatch?.[1] ?? 'text'
+							if (language === 'mermaid') {
+								return <DiagramView code={rawText} />
+							}
+							return <CodeBlockWithCopy language={language} code={rawText} />
 						}
-						const language = languageMatch[1]
-						if (language === 'mermaid') {
-							return <DiagramView code={rawText} />
-						}
-						return <CodeBlockWithCopy language={language} code={rawText} />
+						return <CodeBlockWithCopy language="text" code={String(children ?? '')} />
 					},
+					code: ({ children }) => (
+						<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{children}</code>
+					),
 					a: ({ href, children }) => {
 						const targetNoteId = parseNoteLinkHref(href)
 						if (targetNoteId) {
@@ -99,7 +109,7 @@ export function NotMarkdownView({
 								</Button>
 							)
 						}
-						if (href === 'not-note://missing') {
+						if (href === MISSING_NOTE_LINK) {
 							return (
 								<span
 									className="rounded bg-muted px-1 py-0.5 text-muted-foreground line-through"

@@ -1,5 +1,15 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from '@not/ui/components/alert-dialog'
 import { Badge } from '@not/ui/components/badge'
 import { Button } from '@not/ui/components/button'
 import { Card, CardHeader, CardTitle } from '@not/ui/components/card'
@@ -10,7 +20,15 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from '@not/ui/components/dropdown-menu'
-import { ArrowRightIcon, CheckSquareIcon, CopyIcon, MoreHorizontalIcon, Trash2Icon } from 'lucide-react'
+import {
+	ArrowRightIcon,
+	CheckSquareIcon,
+	CopyIcon,
+	GripVerticalIcon,
+	MoreHorizontalIcon,
+	Trash2Icon,
+} from 'lucide-react'
+import * as React from 'react'
 import { AgentBadge } from '../../components/entity-badges'
 import { WEB_STRINGS } from '../../lib/strings'
 import type { WebTask, WebTaskStatus } from './queries'
@@ -38,6 +56,7 @@ export function TaskCard({
 	onDelete: (task: WebTask) => void
 	isOverlay?: boolean
 }) {
+	const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
 	const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
 		id: task.id,
 		data: { status: task.status },
@@ -59,24 +78,35 @@ export function TaskCard({
 			ref={isOverlay ? undefined : setNodeRef}
 			style={style}
 			className={isDragging ? 'dnd-sortable-item opacity-40' : 'dnd-sortable-item'}
-			{...(isOverlay ? {} : attributes)}
-			{...(isOverlay ? {} : listeners)}
 		>
 			<Card tone={task.color ?? 'default'} size="sm">
 				<CardHeader>
-					<div className="flex items-start justify-between gap-2">
-						<div className="min-w-0 flex-1">
-							<Button variant="ghost" size="sm" onClick={() => onOpen(task.id)}>
-								<CardTitle>
-									<span className="line-clamp-2 text-left">{task.title}</span>
-								</CardTitle>
-							</Button>
+					<div className="flex items-start justify-between gap-1.5">
+						<div className="flex min-w-0 flex-1 items-start gap-1">
+							{!isOverlay ? (
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									aria-label={WEB_STRINGS.board.taskActions}
+									{...attributes}
+									{...listeners}
+								>
+									<GripVerticalIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+								</Button>
+							) : null}
+							<div className="min-w-0 flex-1">
+								<Button variant="ghost" size="sm" onClick={() => onOpen(task.id)}>
+									<CardTitle>
+										<span className="line-clamp-2 text-left">{task.title}</span>
+									</CardTitle>
+								</Button>
+							</div>
 						</div>
 						{!isOverlay ? (
 							<DropdownMenu>
 								<DropdownMenuTrigger
 									render={
-										<Button variant="ghost" size="icon-xs" aria-label={WEB_STRINGS.board.taskActions} />
+										<Button variant="ghost" size="icon-sm" aria-label={WEB_STRINGS.board.taskActions} />
 									}
 								>
 									<MoreHorizontalIcon className="size-4" aria-hidden="true" />
@@ -99,7 +129,7 @@ export function TaskCard({
 										<CopyIcon className="size-3.5" aria-hidden="true" />
 										<span>{WEB_STRINGS.board.duplicateTask}</span>
 									</DropdownMenuItem>
-									<DropdownMenuItem variant="destructive" onClick={() => onDelete(task)}>
+									<DropdownMenuItem variant="destructive" onClick={() => setDeleteDialogOpen(true)}>
 										<Trash2Icon className="size-3.5" aria-hidden="true" />
 										<span>{WEB_STRINGS.board.deleteTask}</span>
 									</DropdownMenuItem>
@@ -122,6 +152,21 @@ export function TaskCard({
 					) : null}
 				</CardHeader>
 			</Card>
+
+			<AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>{WEB_STRINGS.taskDetail.deleteConfirmTitle}</AlertDialogTitle>
+						<AlertDialogDescription>{WEB_STRINGS.taskDetail.deleteConfirmDescription}</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>{WEB_STRINGS.taskDetail.cancel}</AlertDialogCancel>
+						<AlertDialogAction onClick={() => onDelete(task)}>
+							{WEB_STRINGS.taskDetail.confirmDelete}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	)
 }

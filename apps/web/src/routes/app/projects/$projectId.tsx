@@ -14,6 +14,7 @@ import { KanbanBoard } from '../../../features/tasks/kanban-board'
 import { TaskDetailOverlay } from '../../../features/tasks/task-detail-overlay'
 import { ApiError } from '../../../lib/api-client'
 import { WEB_STRINGS } from '../../../lib/strings'
+import { isValidUuid } from '../../../lib/validation'
 
 export const Route = createFileRoute('/app/projects/$projectId')({
 	validateSearch: parseProjectWorkspaceSearch,
@@ -26,7 +27,22 @@ function ProjectDetailPage() {
 	const { projectId } = Route.useParams()
 	const search = Route.useSearch()
 	const navigate = Route.useNavigate()
-	const projectQuery = useQuery(projectDetailQueryOptions(projectId))
+	const isValidProject = isValidUuid(projectId)
+	const projectQuery = useQuery({
+		...projectDetailQueryOptions(projectId),
+		enabled: isValidProject,
+	})
+
+	if (!isValidProject) {
+		return (
+			<RouteNotFoundView
+				title={WEB_STRINGS.project.notFoundTitle}
+				description={WEB_STRINGS.project.notFoundDescription}
+				actionLabel={WEB_STRINGS.project.backToOverview}
+				actionTo="/app"
+			/>
+		)
+	}
 
 	if (projectQuery.isPending) {
 		return <RoutePendingSkeleton />

@@ -43,6 +43,7 @@ import { ResponsiveOverlay } from '../../components/responsive-overlay'
 import { ApiError } from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
 import { WEB_STRINGS } from '../../lib/strings'
+import { isTaskStatus } from '../../lib/validation'
 import { projectNotesQueryOptions } from '../notes/queries'
 import { splitTopLevelAndSubtasks } from './board-utils'
 import {
@@ -106,23 +107,9 @@ export function TaskDetailOverlay({
 	const [hasConflict, setHasConflict] = React.useState(false)
 
 	const loadedTask = taskQuery.data
-	const lastSyncedKeyRef = React.useRef<string | null>(null)
-
-	React.useEffect(() => {
-		if (!loadedTask) {
-			return
-		}
-		const syncKey = `${loadedTask.id}:${loadedTask.version}`
-		if (lastSyncedKeyRef.current === syncKey) {
-			return
-		}
-		lastSyncedKeyRef.current = syncKey
-		setDraftTitle(loadedTask.title)
-		setDraftDescription(loadedTask.description)
-		setDraftStatus(loadedTask.status)
-		setDraftColor(loadedTask.color)
-		setHasConflict(false)
-	}, [loadedTask])
+	const isWrongProject = Boolean(loadedTask && loadedTask.project_id !== projectId)
+	const lastSyncedTaskIdRef = React.useRef<string | null>(null)
+	const lastSyncedVersionRef = React.useRef<number | null>(null)
 
 	const isDirty = Boolean(
 		loadedTask &&
@@ -131,6 +118,34 @@ export function TaskDetailOverlay({
 				draftStatus !== loadedTask.status ||
 				draftColor !== loadedTask.color),
 	)
+
+	React.useEffect(() => {
+		if (!loadedTask || loadedTask.project_id !== projectId) {
+			return
+		}
+		if (lastSyncedTaskIdRef.current !== loadedTask.id) {
+			lastSyncedTaskIdRef.current = loadedTask.id
+			lastSyncedVersionRef.current = loadedTask.version
+			setDraftTitle(loadedTask.title)
+			setDraftDescription(loadedTask.description)
+			setDraftStatus(loadedTask.status)
+			setDraftColor(loadedTask.color)
+			setHasConflict(false)
+			return
+		}
+		if (lastSyncedVersionRef.current !== loadedTask.version) {
+			if (isDirty) {
+				setHasConflict(true)
+			} else {
+				lastSyncedVersionRef.current = loadedTask.version
+				setDraftTitle(loadedTask.title)
+				setDraftDescription(loadedTask.description)
+				setDraftStatus(loadedTask.status)
+				setDraftColor(loadedTask.color)
+				setHasConflict(false)
+			}
+		}
+	}, [isDirty, loadedTask, projectId])
 
 	const subtasks = React.useMemo(() => {
 		if (!loadedTask || !allTasksQuery.data) {
@@ -154,6 +169,7 @@ export function TaskDetailOverlay({
 				description: draftDescription,
 				status: draftStatus,
 				color: draftColor,
+				suppressConflictToast: true,
 			})
 			setHasConflict(false)
 			toast.success(WEB_STRINGS.taskDetail.saved)
@@ -168,6 +184,8 @@ export function TaskDetailOverlay({
 		if (!taskId) {
 			return
 		}
+		lastSyncedTaskIdRef.current = null
+		lastSyncedVersionRef.current = null
 		setHasConflict(false)
 		await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.detail(taskId) })
 		await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
@@ -253,7 +271,7 @@ export function TaskDetailOverlay({
 					<Skeleton className="h-24 w-full" />
 					<Skeleton className="h-16 w-full" />
 				</div>
-			) : taskQuery.isError || !loadedTask ? (
+			) : taskQuery.isError || !loadedTask || isWrongProject ? (
 				<div className="flex flex-col gap-2 py-4">
 					<p className="text-sm font-medium">{WEB_STRINGS.taskDetail.notFoundTitle}</p>
 					<p className="text-xs text-muted-foreground">{WEB_STRINGS.taskDetail.notFoundDescription}</p>
@@ -299,7 +317,7 @@ export function TaskDetailOverlay({
 						<Select
 							value={draftStatus}
 							onValueChange={(nextValue) => {
-								if (nextValue === 'todo' || nextValue === 'doing' || nextValue === 'done') {
+								if (isTaskStatus(nextValue)) {
 									setDraftStatus(nextValue)
 								}
 							}}
@@ -374,7 +392,7 @@ export function TaskDetailOverlay({
 											</div>
 											<Button
 												variant="ghost"
-												size="icon-xs"
+												size="icon-sm"
 												aria-label={WEB_STRINGS.taskDetail.deleteSubtask}
 												onClick={() =>
 													deleteTaskMutation.mutate({
@@ -396,6 +414,7 @@ export function TaskDetailOverlay({
 								value={subtaskTitle}
 								onChange={(event) => setSubtaskTitle(event.target.value)}
 								placeholder={WEB_STRINGS.taskDetail.subtaskPlaceholder}
+								aria-label={WEB_STRINGS.taskDetail.subtaskPlaceholder}
 								disabled={createTaskMutation.isPending}
 							/>
 							<Button

@@ -19,6 +19,7 @@ import { useQuery } from '@tanstack/react-query'
 import { PlusIcon, RefreshCwIcon } from 'lucide-react'
 import * as React from 'react'
 import { WEB_STRINGS } from '../../lib/strings'
+import { isTaskStatus } from '../../lib/validation'
 import {
 	buildReorderPayload,
 	computeOptimisticMove,
@@ -121,6 +122,7 @@ function KanbanColumn({
 					value={draftTitle}
 					onChange={(event) => setDraftTitle(event.target.value)}
 					placeholder={WEB_STRINGS.board.addTaskPlaceholder}
+					aria-label={WEB_STRINGS.board.addTaskPlaceholder}
 					disabled={isCreating}
 				/>
 				<Button type="submit" variant="outline" size="icon" disabled={isCreating || !draftTitle.trim()}>
@@ -211,7 +213,7 @@ export function KanbanBoard({
 
 		if (overId.startsWith('column:')) {
 			const columnKey = overId.replace('column:', '')
-			if (columnKey === 'todo' || columnKey === 'doing' || columnKey === 'done') {
+			if (isTaskStatus(columnKey)) {
 				targetStatus = columnKey
 				targetIndex = columns[columnKey].length
 			}

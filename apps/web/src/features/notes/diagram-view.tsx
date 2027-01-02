@@ -1,8 +1,33 @@
 import { Alert, AlertDescription, AlertTitle } from '@not/ui/components/alert'
 import { useTheme } from '@not/ui/components/theme-provider'
+import DOMPurify from 'dompurify'
 import { AlertTriangleIcon } from 'lucide-react'
 import * as React from 'react'
 import { WEB_STRINGS } from '../../lib/strings'
+
+const NOT_MERMAID_LIGHT_THEME = {
+	primaryColor: '#c8d3ea',
+	primaryTextColor: '#0e141d',
+	primaryBorderColor: '#485d87',
+	lineColor: '#5c6678',
+	secondaryColor: '#d6cee7',
+	tertiaryColor: '#bdd8e5',
+	background: '#ffffff',
+	mainBkg: '#c8d3ea',
+	textColor: '#0e141d',
+}
+
+const NOT_MERMAID_DARK_THEME = {
+	primaryColor: '#232d45',
+	primaryTextColor: '#f0f2f5',
+	primaryBorderColor: '#c8d3ea',
+	lineColor: '#98a6c4',
+	secondaryColor: '#312941',
+	tertiaryColor: '#123240',
+	background: '#171c26',
+	mainBkg: '#232d45',
+	textColor: '#f0f2f5',
+}
 
 export function DiagramView({ code }: { code: string }) {
 	const { resolvedTheme } = useTheme()
@@ -20,11 +45,13 @@ export function DiagramView({ code }: { code: string }) {
 				mermaid.initialize({
 					startOnLoad: false,
 					securityLevel: 'strict',
-					theme: resolvedTheme === 'dark' ? 'dark' : 'default',
+					theme: 'base',
+					themeVariables: resolvedTheme === 'dark' ? NOT_MERMAID_DARK_THEME : NOT_MERMAID_LIGHT_THEME,
 				})
 				const { svg } = await mermaid.render(`not-mermaid-${diagramId}`, code)
+				const sanitizedSvg = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true } })
 				if (!cancelled && containerRef.current) {
-					containerRef.current.innerHTML = svg
+					containerRef.current.innerHTML = sanitizedSvg
 					setErrorMessage(null)
 				}
 			} catch (error) {

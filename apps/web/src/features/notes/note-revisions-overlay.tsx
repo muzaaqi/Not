@@ -7,11 +7,13 @@ import { HistoryIcon, RotateCcwIcon } from 'lucide-react'
 import * as React from 'react'
 import { AgentBadge } from '../../components/entity-badges'
 import { ResponsiveOverlay } from '../../components/responsive-overlay'
-import { getApiClient, unwrapApiResponse } from '../../lib/api-client'
-import { queryKeys } from '../../lib/query-keys'
 import { WEB_STRINGS } from '../../lib/strings'
 import { NotMarkdownView } from './not-markdown-view'
-import { noteRevisionsQueryOptions, useRestoreNoteRevisionMutation } from './queries'
+import {
+	noteRevisionDetailQueryOptions,
+	noteRevisionsQueryOptions,
+	useRestoreNoteRevisionMutation,
+} from './queries'
 
 export function NoteRevisionsOverlay({
 	projectId,
@@ -36,14 +38,7 @@ export function NoteRevisionsOverlay({
 		enabled: open,
 	})
 	const revisionDetailQuery = useQuery({
-		queryKey: [...queryKeys.notes.revisions(noteId), selectedRevisionId ?? 'none'],
-		queryFn: async () => {
-			const response = await getApiClient()
-				.notes({ noteId })
-				.revisions({ revisionId: selectedRevisionId ?? '' })
-				.get()
-			return unwrapApiResponse(response)
-		},
+		...noteRevisionDetailQueryOptions(noteId, selectedRevisionId ?? 'none'),
 		enabled: open && Boolean(selectedRevisionId),
 	})
 	const restoreMutation = useRestoreNoteRevisionMutation(projectId)

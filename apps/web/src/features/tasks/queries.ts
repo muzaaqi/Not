@@ -84,8 +84,9 @@ export function useUpdateTaskMutation(projectId: string) {
 			status?: WebTaskStatus
 			color?: CardColorValue
 			position?: number
+			suppressConflictToast?: boolean
 		}) => {
-			const { taskId, ...body } = input
+			const { taskId, suppressConflictToast: _suppress, ...body } = input
 			const response = await getApiClient().tasks({ taskId }).patch(body)
 			return unwrapApiResponse(response)
 		},
@@ -94,8 +95,13 @@ export function useUpdateTaskMutation(projectId: string) {
 			void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
 			void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.active })
 		},
-		onError: (error) => {
+		onError: (error, variables) => {
 			if (error instanceof ApiError && error.status === 409) {
+				void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
+				if (!variables.suppressConflictToast) {
+					toast.error(WEB_STRINGS.taskDetail.conflictTitle)
+					void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.detail(variables.taskId) })
+				}
 				return
 			}
 			toast.error(error instanceof ApiError ? error.message : WEB_STRINGS.taskDetail.saveError)

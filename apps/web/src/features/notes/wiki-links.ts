@@ -1,5 +1,8 @@
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { defaultUrlTransform } from 'react-markdown'
+import { isValidUuid } from '../../lib/validation'
+
 const NOTE_LINK_PREFIX = 'not-note://'
+export const MISSING_NOTE_LINK = `${NOTE_LINK_PREFIX}missing`
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 
 export function isSafeLinkHref(href: string | undefined): boolean {
@@ -10,7 +13,10 @@ export function isSafeLinkHref(href: string | undefined): boolean {
 	if (!trimmed) {
 		return false
 	}
-	if (trimmed.startsWith('#') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+	if (
+		trimmed.startsWith('#') ||
+		(trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\'))
+	) {
 		return true
 	}
 	try {
@@ -26,7 +32,22 @@ export function parseNoteLinkHref(href: string | undefined): string | null {
 		return null
 	}
 	const candidate = href.slice(NOTE_LINK_PREFIX.length)
-	return UUID_PATTERN.test(candidate) ? candidate : null
+	return isValidUuid(candidate) ? candidate : null
+}
+
+export function transformNoteUrl(url: string): string {
+	const trimmed = url.trim()
+	if (trimmed === MISSING_NOTE_LINK) {
+		return MISSING_NOTE_LINK
+	}
+	if (parseNoteLinkHref(trimmed)) {
+		return trimmed
+	}
+	return defaultUrlTransform(trimmed)
+}
+
+function escapeMarkdownLabel(label: string): string {
+	return label.replace(/([\\[\]])/g, '\\$1')
 }
 
 function replaceWikiLinksInText(text: string, noteIdsByTitle: ReadonlyMap<string, string>): string {
@@ -41,13 +62,22 @@ function replaceWikiLinksInText(text: string, noteIdsByTitle: ReadonlyMap<string
 				if (!trimmedTitle) {
 					return _match
 				}
+				const safeLabel = escapeMarkdownLabel(trimmedTitle)
 				const targetId = noteIdsByTitle.get(trimmedTitle.toLowerCase())
 				return targetId
-					? `[${trimmedTitle}](${NOTE_LINK_PREFIX}${targetId})`
-					: `[${trimmedTitle}](${NOTE_LINK_PREFIX}missing)`
+					? `[${safeLabel}](${NOTE_LINK_PREFIX}${targetId})`
+					: `[${safeLabel}](${MISSING_NOTE_LINK})`
 			})
 		})
 		.join('')
+}
+
+function matchFenceMarker(line: string): { char: string; length: number } | null {
+	const match = line.match(/^\s*(`{3,}|~{3,})/)
+	if (!match?.[1]) {
+		return null
+	}
+	return { char: match[1][0] ?? '`', length: match[1].length }
 }
 
 export function transformWikiLinksToMarkdown(
@@ -60,17 +90,21 @@ export function transformWikiLinksToMarkdown(
 	}
 
 	const lines = markdown.split('\n')
-	let insideFence = false
+	let openFence: { char: string; length: number } | null = null
 	const result: string[] = []
 
 	for (const line of lines) {
-		const trimmedStart = line.trimStart()
-		if (trimmedStart.startsWith('```') || trimmedStart.startsWith('~~~')) {
-			insideFence = !insideFence
+		const fence = matchFenceMarker(line)
+		if (fence) {
+			if (!openFence) {
+				openFence = fence
+			} else if (fence.char === openFence.char && fence.length >= openFence.length) {
+				openFence = null
+			}
 			result.push(line)
 			continue
 		}
-		result.push(insideFence ? line : replaceWikiLinksInText(line, noteIdsByTitle))
+		result.push(openFence ? line : replaceWikiLinksInText(line, noteIdsByTitle))
 	}
 
 	return result.join('\n')

@@ -59,6 +59,16 @@ export function noteRevisionsQueryOptions(noteId: string) {
 	})
 }
 
+export function noteRevisionDetailQueryOptions(noteId: string, revisionId: string) {
+	return queryOptions({
+		queryKey: queryKeys.notes.revisionDetail(noteId, revisionId),
+		queryFn: async () => {
+			const response = await getApiClient().notes({ noteId }).revisions({ revisionId }).get()
+			return unwrapApiResponse(response)
+		},
+	})
+}
+
 export function noteTasksQueryOptions(noteId: string) {
 	return queryOptions({
 		queryKey: queryKeys.notes.tasks(noteId),
@@ -106,8 +116,9 @@ export function useUpdateNoteMutation(projectId: string) {
 			color?: CardColorValue
 			pinned?: boolean
 			is_context?: boolean
+			suppressConflictToast?: boolean
 		}) => {
-			const { noteId, ...body } = input
+			const { noteId, suppressConflictToast: _suppress, ...body } = input
 			const response = await getApiClient().notes({ noteId }).patch(body)
 			return unwrapApiResponse(response)
 		},
@@ -117,8 +128,13 @@ export function useUpdateNoteMutation(projectId: string) {
 			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.recent })
 			void queryClient.invalidateQueries({ queryKey: queryKeys.notes.revisions(updated.id) })
 		},
-		onError: (error) => {
+		onError: (error, variables) => {
 			if (error instanceof ApiError && error.status === 409) {
+				void queryClient.invalidateQueries({ queryKey: queryKeys.notes.byProject(projectId) })
+				if (!variables.suppressConflictToast) {
+					toast.error(WEB_STRINGS.notes.conflictTitle)
+					void queryClient.invalidateQueries({ queryKey: queryKeys.notes.detail(variables.noteId) })
+				}
 				return
 			}
 			toast.error(error instanceof ApiError ? error.message : WEB_STRINGS.notes.saveError)

@@ -20,6 +20,7 @@ import {
 	DropdownMenuTrigger,
 } from '@not/ui/components/dropdown-menu'
 import { Input } from '@not/ui/components/input'
+import { Label } from '@not/ui/components/label'
 import { Separator } from '@not/ui/components/separator'
 import { Skeleton } from '@not/ui/components/skeleton'
 import { Textarea } from '@not/ui/components/textarea'
@@ -40,7 +41,7 @@ import {
 	Trash2Icon,
 } from 'lucide-react'
 import * as React from 'react'
-import { CardColorPicker } from '../../components/card-color-picker'
+import { CardColorPicker, type CardColorValue } from '../../components/card-color-picker'
 import { AgentBadge } from '../../components/entity-badges'
 import { ApiError } from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
@@ -85,26 +86,48 @@ export function NoteEditor({
 	const [mode, setMode] = React.useState<EditorMode>('read')
 	const [draftTitle, setDraftTitle] = React.useState('')
 	const [draftBody, setDraftBody] = React.useState('')
+	const [draftColor, setDraftColor] = React.useState<CardColorValue>(null)
 	const [hasConflict, setHasConflict] = React.useState(false)
 	const [revisionsOpen, setRevisionsOpen] = React.useState(false)
 	const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
 
 	const loadedNote = noteQuery.data
-	const lastSyncedKeyRef = React.useRef<string | null>(null)
+	const isWrongProject = Boolean(loadedNote && loadedNote.project_id !== projectId)
+	const lastSyncedNoteIdRef = React.useRef<string | null>(null)
+	const lastSyncedVersionRef = React.useRef<number | null>(null)
+
+	const isDirty = Boolean(
+		loadedNote &&
+			(draftTitle !== loadedNote.title ||
+				draftBody !== loadedNote.body_markdown ||
+				draftColor !== loadedNote.color),
+	)
 
 	React.useEffect(() => {
-		if (!loadedNote) {
+		if (!loadedNote || loadedNote.project_id !== projectId) {
 			return
 		}
-		const syncKey = `${loadedNote.id}:${loadedNote.version}`
-		if (lastSyncedKeyRef.current === syncKey) {
+		if (lastSyncedNoteIdRef.current !== loadedNote.id) {
+			lastSyncedNoteIdRef.current = loadedNote.id
+			lastSyncedVersionRef.current = loadedNote.version
+			setDraftTitle(loadedNote.title)
+			setDraftBody(loadedNote.body_markdown)
+			setDraftColor(loadedNote.color)
+			setHasConflict(false)
 			return
 		}
-		lastSyncedKeyRef.current = syncKey
-		setDraftTitle(loadedNote.title)
-		setDraftBody(loadedNote.body_markdown)
-		setHasConflict(false)
-	}, [loadedNote])
+		if (lastSyncedVersionRef.current !== loadedNote.version) {
+			if (isDirty) {
+				setHasConflict(true)
+			} else {
+				lastSyncedVersionRef.current = loadedNote.version
+				setDraftTitle(loadedNote.title)
+				setDraftBody(loadedNote.body_markdown)
+				setDraftColor(loadedNote.color)
+				setHasConflict(false)
+			}
+		}
+	}, [isDirty, loadedNote, projectId])
 
 	if (noteQuery.isPending) {
 		return (
@@ -115,7 +138,7 @@ export function NoteEditor({
 		)
 	}
 
-	if (noteQuery.isError || !loadedNote) {
+	if (noteQuery.isError || !loadedNote || isWrongProject) {
 		return (
 			<div className="flex flex-col gap-2 py-8">
 				<p className="text-sm font-medium">{WEB_STRINGS.notes.notFoundTitle}</p>
@@ -124,7 +147,6 @@ export function NoteEditor({
 		)
 	}
 
-	const isDirty = draftTitle !== loadedNote.title || draftBody !== loadedNote.body_markdown
 	const linkedTaskIds = new Set((linkedTasksQuery.data ?? []).map((task) => task.id))
 	const availableTasks = (projectTasksQuery.data ?? []).filter(
 		(task) => task.parent_id === null && !linkedTaskIds.has(task.id),
@@ -140,6 +162,8 @@ export function NoteEditor({
 				expected_version: loadedNote.version,
 				title: draftTitle.trim(),
 				body_markdown: draftBody,
+				color: draftColor,
+				suppressConflictToast: true,
 			})
 			setHasConflict(false)
 		} catch (error) {
@@ -150,6 +174,8 @@ export function NoteEditor({
 	}
 
 	async function handleReloadLatest() {
+		lastSyncedNoteIdRef.current = null
+		lastSyncedVersionRef.current = null
 		setHasConflict(false)
 		await queryClient.invalidateQueries({ queryKey: queryKeys.notes.detail(noteId) })
 	}
@@ -170,6 +196,7 @@ export function NoteEditor({
 						value={draftTitle}
 						onChange={(event) => setDraftTitle(event.target.value)}
 						placeholder={WEB_STRINGS.notes.titlePlaceholder}
+						aria-label={WEB_STRINGS.notes.titlePlaceholder}
 					/>
 				</div>
 
@@ -195,7 +222,7 @@ export function NoteEditor({
 						</ToggleGroupItem>
 						<ToggleGroupItem value="split" aria-label={WEB_STRINGS.notes.modeSplit}>
 							<Columns2Icon className="size-3.5" aria-hidden="true" />
-							<span>{WEB_STRINGS.notes.modeSplit}</span>
+							<span className="hidden lg:inline">{WEB_STRINGS.notes.modeSplit}</span>
 						</ToggleGroupItem>
 					</ToggleGroup>
 
@@ -275,17 +302,14 @@ export function NoteEditor({
 				{loadedNote.created_by === 'agent' ? <AgentBadge label={loadedNote.created_by_label} /> : null}
 			</div>
 
-			<CardColorPicker
-				value={loadedNote.color}
-				disabled={updateNoteMutation.isPending}
-				onChange={(nextColor) =>
-					updateNoteMutation.mutate({
-						noteId: loadedNote.id,
-						expected_version: loadedNote.version,
-						color: nextColor,
-					})
-				}
-			/>
+			<div className="flex flex-col gap-2">
+				<Label>{WEB_STRINGS.taskDetail.colorLabel}</Label>
+				<CardColorPicker
+					value={draftColor}
+					disabled={updateNoteMutation.isPending}
+					onChange={setDraftColor}
+				/>
+			</div>
 
 			{hasConflict ? (
 				<Alert variant="destructive">
@@ -306,7 +330,7 @@ export function NoteEditor({
 			) : null}
 
 			{mode === 'read' ? (
-				<Card tone={loadedNote.color ?? 'default'} size="sm">
+				<Card tone={draftColor ?? 'default'} size="sm">
 					<CardContent>
 						<div className="min-h-64 py-2">
 							<NotMarkdownView markdown={draftBody} projectNotes={projectNotes} onSelectNote={onSelectNote} />
@@ -328,7 +352,7 @@ export function NoteEditor({
 						onChange={(event) => setDraftBody(event.target.value)}
 						placeholder={WEB_STRINGS.notes.bodyPlaceholder}
 					/>
-					<Card tone={loadedNote.color ?? 'default'} size="sm">
+					<Card tone={draftColor ?? 'default'} size="sm">
 						<CardContent>
 							<div className="min-h-64 py-2">
 								<NotMarkdownView
