@@ -19,6 +19,8 @@ class GetNotesByNoteIdTasksResponse200ItemsItem {
     required this.createdAt,
     required this.updatedAt,
     required this.version,
+    required this.linkId,
+    required this.linkVersion,
   });
 
   factory GetNotesByNoteIdTasksResponse200ItemsItem.fromJson(
@@ -58,6 +60,8 @@ class GetNotesByNoteIdTasksResponse200ItemsItem {
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
       updatedAt: DateTime.parse(json["updated_at"] as String).toUtc(),
       version: _readJsonInteger(json["version"]),
+      linkId: json["link_id"] as String,
+      linkVersion: _readJsonInteger(json["link_version"]),
     );
   }
 
@@ -87,6 +91,10 @@ class GetNotesByNoteIdTasksResponse200ItemsItem {
 
   final int version;
 
+  final String linkId;
+
+  final int linkVersion;
+
   static const _knownKeys = <String>{
     "id",
     "project_id",
@@ -101,6 +109,8 @@ class GetNotesByNoteIdTasksResponse200ItemsItem {
     "created_at",
     "updated_at",
     "version",
+    "link_id",
+    "link_version",
   };
 
   Map<String, Object?> toJson() => {
@@ -117,6 +127,8 @@ class GetNotesByNoteIdTasksResponse200ItemsItem {
     "created_at": this.createdAt.toUtc().toIso8601String(),
     "updated_at": this.updatedAt.toUtc().toIso8601String(),
     "version": this.version,
+    "link_id": this.linkId,
+    "link_version": this.linkVersion,
   };
 }
 

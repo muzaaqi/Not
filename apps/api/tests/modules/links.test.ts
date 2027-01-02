@@ -89,12 +89,16 @@ describe('LinksService', () => {
 
 		const notesForTask = await LinksService.listNotesForTask(fake.db, 'user-1', baseTaskRow.id)
 		expect(notesForTask.items.map((note) => note.id)).toEqual([baseNoteRow.id])
+		expect(notesForTask.items[0]?.link_id).toBe(baseLinkRow.id)
+		expect(notesForTask.items[0]?.link_version).toBe(baseLinkRow.version)
 		expect(notesForTask.next_cursor).toBeNull()
 		expect('body_markdown' in (notesForTask.items[0] ?? {})).toBe(false)
 		expect(typeof notesForTask.items[0]?.body_preview).toBe('string')
 
 		const tasksForNote = await LinksService.listTasksForNote(fake.db, 'user-1', baseNoteRow.id)
 		expect(tasksForNote.items.map((task) => task.id)).toEqual([baseTaskRow.id])
+		expect(tasksForNote.items[0]?.link_id).toBe(baseLinkRow.id)
+		expect(tasksForNote.items[0]?.link_version).toBe(baseLinkRow.version)
 		expect(tasksForNote.next_cursor).toBeNull()
 
 		await expect(LinksService.listNotesForTask(fake.db, 'user-2', baseTaskRow.id)).rejects.toBeInstanceOf(
