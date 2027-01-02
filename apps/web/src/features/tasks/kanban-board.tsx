@@ -36,6 +36,7 @@ import {
 	useDeleteTaskMutation,
 	useDuplicateTaskMutation,
 	useReorderTasksMutation,
+	useUpdateTaskMutation,
 	type WebTask,
 	type WebTaskStatus,
 } from './queries'
@@ -156,6 +157,7 @@ export function KanbanBoard({
 }) {
 	const tasksQuery = useQuery(projectTasksQueryOptions(projectId))
 	const createTaskMutation = useCreateTaskMutation(projectId)
+	const updateTaskMutation = useUpdateTaskMutation(projectId)
 	const reorderTasksMutation = useReorderTasksMutation(projectId)
 	const duplicateTaskMutation = useDuplicateTaskMutation(projectId)
 	const deleteTaskMutation = useDeleteTaskMutation(projectId)
@@ -204,6 +206,19 @@ export function KanbanBoard({
 	const activeTask = activeTaskId ? allTasks.find((task) => task.id === activeTaskId) : undefined
 
 	function commitReorder(taskId: string, targetStatus: WebTaskStatus, targetIndex: number) {
+		const movingTask = allTasks.find((task) => task.id === taskId && task.parent_id === null)
+		if (!movingTask) {
+			return
+		}
+		if (movingTask.status !== targetStatus) {
+			updateTaskMutation.mutate({
+				taskId: movingTask.id,
+				expected_version: movingTask.version,
+				status: targetStatus,
+				position: (targetIndex + 1) * 1024,
+			})
+			return
+		}
 		const nextColumns = computeOptimisticMove(fullColumns, taskId, targetStatus, targetIndex)
 		const targetColumnTasks = nextColumns[targetStatus]
 		const subtasks = allTasks.filter((task) => task.parent_id !== null)
