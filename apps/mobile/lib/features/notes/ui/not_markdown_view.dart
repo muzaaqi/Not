@@ -379,6 +379,7 @@ class NotMarkdownView extends StatelessWidget {
         width: NotBorder.width,
       ),
       tableColumnWidth: const IntrinsicColumnWidth(),
+      tableScrollbarThumbVisibility: false,
       tableCellsPadding: const EdgeInsets.symmetric(
         horizontal: NotSpacing.sm,
         vertical: NotSpacing.xs,
@@ -426,80 +427,94 @@ class NotMarkdownView extends StatelessWidget {
     var checkboxCounter = 0;
     final scheme = context.colorScheme;
 
-    return SelectionArea(
-      child: MarkdownBody(
-        data: markdown,
-        selectable: false,
-        softLineBreak: true,
-        extensionSet: _extensionSet(),
-        styleSheet: _styleSheet(context),
-        onTapLink: _handleLinkTap,
-        checkboxBuilder: (checked) {
-          final currentIndex = checkboxCounter;
-          checkboxCounter += 1;
-          final icon = Padding(
-            padding: const EdgeInsets.only(right: NotSpacing.xs, top: 2.5),
-            child: SizedBox(
-              width: 18,
-              height: 18,
-              child: Center(
-                child: Icon(
-                  checked ? LucideIcons.squareCheck : LucideIcons.square,
-                  size: 16,
-                  color: checked ? scheme.primary : scheme.onSurfaceVariant,
+    return ScrollbarTheme(
+      data: const ScrollbarThemeData(
+        thickness: WidgetStatePropertyAll<double>(0),
+        thumbVisibility: WidgetStatePropertyAll<bool>(false),
+      ),
+      child: SelectionArea(
+        child: MarkdownBody(
+          data: markdown,
+          selectable: false,
+          softLineBreak: true,
+          extensionSet: _extensionSet(),
+          styleSheet: _styleSheet(context),
+          onTapLink: _handleLinkTap,
+          checkboxBuilder: (checked) {
+            final currentIndex = checkboxCounter;
+            checkboxCounter += 1;
+            final lineHeight =
+                (context.textTheme.bodyMedium?.fontSize ?? 15) *
+                (context.textTheme.bodyMedium?.height ?? 1.45);
+            final icon = Padding(
+              padding: const EdgeInsets.only(right: NotSpacing.xs),
+              child: SizedBox(
+                width: 18,
+                height: lineHeight,
+                child: Center(
+                  child: Transform.translate(
+                    offset: const Offset(0, 1),
+                    child: Icon(
+                      checked ? LucideIcons.squareCheck : LucideIcons.square,
+                      size: 16,
+                      color: checked ? scheme.primary : scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          );
-          if (onChecklistToggle == null) {
-            return icon;
-          }
-          return Semantics(
-            checked: checked,
-            button: true,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(NotRadius.sm),
-              onTap: () => onChecklistToggle!(currentIndex),
-              child: icon,
-            ),
-          );
-        },
-        imageBuilder: (uri, title, alt) {
-          final label = (alt != null && alt.trim().isNotEmpty)
-              ? alt.trim()
-              : uri.toString();
-          final url = uri.toString();
-          if (imageLoader != null && url.startsWith('/attachments/')) {
-            return _AuthenticatedAttachmentImage(
-              url: url,
-              altLabel: label,
-              loader: imageLoader!,
             );
-          }
-          return Text(
-            '[$label]',
-            style: context.textTheme.bodySmall?.copyWith(
-              color: context.colorScheme.onSurfaceVariant,
+            if (onChecklistToggle == null) {
+              return icon;
+            }
+            return Semantics(
+              checked: checked,
+              button: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(NotRadius.sm),
+                onTap: () => onChecklistToggle!(currentIndex),
+                child: icon,
+              ),
+            );
+          },
+          imageBuilder: (uri, title, alt) {
+            final label = (alt != null && alt.trim().isNotEmpty)
+                ? alt.trim()
+                : uri.toString();
+            final url = uri.toString();
+            if (imageLoader != null && url.startsWith('/attachments/')) {
+              return _AuthenticatedAttachmentImage(
+                url: url,
+                altLabel: label,
+                loader: imageLoader!,
+              );
+            }
+            return Text(
+              '[$label]',
+              style: context.textTheme.bodySmall?.copyWith(
+                color: context.colorScheme.onSurfaceVariant,
+              ),
+            );
+          },
+          builders: <String, MarkdownElementBuilder>{
+            'pre': _MermaidCodeBlockBuilder(
+              enableLigatures: enableLigatures,
+              codeThemePreset: codeThemePreset,
             ),
-          );
-        },
-        builders: <String, MarkdownElementBuilder>{
-          'pre': _MermaidCodeBlockBuilder(
-            enableLigatures: enableLigatures,
-            codeThemePreset: codeThemePreset,
-          ),
-          'blockquote': _CalloutBlockBuilder(enableLigatures: enableLigatures),
-          'table': _ScrollableTableBuilder(),
-          'wikilink': _WikiLinkBuilder(onWikiLinkTap: onWikiLinkTap),
-          'math_inline': MarkdownMathBuilder(
-            isBlock: false,
-            enableLigatures: enableLigatures,
-          ),
-          'math_block': MarkdownMathBuilder(
-            isBlock: true,
-            enableLigatures: enableLigatures,
-          ),
-        },
+            'blockquote': _CalloutBlockBuilder(
+              enableLigatures: enableLigatures,
+            ),
+            'table': _ScrollableTableBuilder(),
+            'wikilink': _WikiLinkBuilder(onWikiLinkTap: onWikiLinkTap),
+            'math_inline': MarkdownMathBuilder(
+              isBlock: false,
+              enableLigatures: enableLigatures,
+            ),
+            'math_block': MarkdownMathBuilder(
+              isBlock: true,
+              enableLigatures: enableLigatures,
+            ),
+          },
+        ),
       ),
     );
   }
