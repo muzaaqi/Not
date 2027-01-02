@@ -1,6 +1,5 @@
 export const WEB_STRINGS = {
 	appName: 'Not',
-	brandMark: 'N',
 	landing: {
 		title: 'Not',
 		headline: 'Tasks, notes, and diagrams shared between you and your AI agents.',
@@ -151,6 +150,7 @@ export const WEB_STRINGS = {
 		genericTitle: 'Something went wrong',
 		genericMessage: 'An unexpected error occurred. Try again.',
 		requestFailed: 'Request failed',
+		signOutFailed: 'Could not sign out. Please try again.',
 		retry: 'Retry',
 		notFoundTitle: 'Page not found',
 		notFoundDescription: 'The page you requested does not exist.',

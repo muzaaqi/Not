@@ -1,10 +1,10 @@
-import { Badge } from '@not/ui/components/badge'
 import { Button } from '@not/ui/components/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@not/ui/components/empty'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeftIcon, BotIcon, ClockIcon, FolderIcon } from 'lucide-react'
+import { ArrowLeftIcon, ClockIcon } from 'lucide-react'
+import { AgentBadge, TaskProjectBadge } from '../../components/entity-badges'
 import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-states'
 import { activeTasksQueryOptions } from '../../features/overview/queries'
 import { WEB_STRINGS } from '../../lib/strings'
@@ -35,7 +35,7 @@ function ActiveTasksPage() {
 	const tasks = activeTasksQuery.data.items
 
 	return (
-		<main className="flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
+		<main className="flex w-full flex-col gap-6 p-4 sm:p-6 lg:p-8">
 			<div>
 				<Button variant="ghost" size="sm" nativeButton={false} render={<Link to="/app" />}>
 					<ArrowLeftIcon className="size-4" aria-hidden="true" />
@@ -74,20 +74,8 @@ function ActiveTasksPage() {
 											<span className="block truncate">{task.title}</span>
 										</CardTitle>
 										<div className="flex flex-wrap items-center gap-1.5">
-											<Badge variant="secondary">
-												{task.project_icon ? (
-													<span>{task.project_icon}</span>
-												) : (
-													<FolderIcon className="size-3" aria-hidden="true" />
-												)}
-												{task.project_name}
-											</Badge>
-											{task.created_by === 'agent' ? (
-												<Badge variant="agent">
-													<BotIcon className="size-3" aria-hidden="true" />
-													{task.created_by_label ?? WEB_STRINGS.overview.agentBadge}
-												</Badge>
-											) : null}
+											<TaskProjectBadge projectName={task.project_name} projectIcon={task.project_icon} />
+											{task.created_by === 'agent' ? <AgentBadge label={task.created_by_label} /> : null}
 										</div>
 									</div>
 									{task.description ? <CardDescription>{task.description}</CardDescription> : null}
