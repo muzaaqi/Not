@@ -35,6 +35,14 @@ export class ApiError extends Error {
 	}
 }
 
+export function isVersionConflictError(error: unknown): boolean {
+	return (
+		error instanceof ApiError &&
+		error.status === 409 &&
+		error.message.toLowerCase().includes('version conflict')
+	)
+}
+
 export type EdenErrorPayload = {
 	status: number
 	value: unknown

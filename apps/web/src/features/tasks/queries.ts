@@ -1,7 +1,13 @@
 import { toast } from '@not/ui/components/sonner'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { CardColorValue } from '../../components/card-color-picker'
-import { ApiError, getApiClient, type NotApiClient, unwrapApiResponse } from '../../lib/api-client'
+import {
+	ApiError,
+	getApiClient,
+	isVersionConflictError,
+	type NotApiClient,
+	unwrapApiResponse,
+} from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
 import { WEB_STRINGS } from '../../lib/strings'
 
@@ -99,18 +105,31 @@ export function useUpdateTaskMutation(projectId: string) {
 			color?: CardColorValue
 			position?: number
 			suppressConflictToast?: boolean
+			optimisticTasks?: WebTask[]
 		}) => {
-			const { taskId, suppressConflictToast: _suppress, ...body } = input
+			const { taskId, suppressConflictToast: _suppress, optimisticTasks: _optimistic, ...body } = input
 			const response = await getApiClient().tasks({ taskId }).patch(body)
 			return unwrapApiResponse(response)
+		},
+		onMutate: async (input) => {
+			if (!input.optimisticTasks) {
+				return { previous: undefined }
+			}
+			await queryClient.cancelQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
+			const previous = queryClient.getQueryData<WebTask[]>(queryKeys.tasks.byProject(projectId))
+			queryClient.setQueryData(queryKeys.tasks.byProject(projectId), input.optimisticTasks)
+			return { previous }
 		},
 		onSuccess: (updated) => {
 			queryClient.setQueryData(queryKeys.tasks.detail(updated.id), updated)
 			void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
 			void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.active })
 		},
-		onError: (error, variables) => {
-			if (error instanceof ApiError && error.status === 409) {
+		onError: (error, variables, context) => {
+			if (context?.previous) {
+				queryClient.setQueryData(queryKeys.tasks.byProject(projectId), context.previous)
+			}
+			if (isVersionConflictError(error)) {
 				void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
 				if (!variables.suppressConflictToast) {
 					toast.error(WEB_STRINGS.taskDetail.conflictTitle)
@@ -149,7 +168,7 @@ export function useReorderTasksMutation(projectId: string) {
 			if (context?.previous) {
 				queryClient.setQueryData(queryKeys.tasks.byProject(projectId), context.previous)
 			}
-			if (error instanceof ApiError && error.status === 409) {
+			if (isVersionConflictError(error)) {
 				toast.error(WEB_STRINGS.board.reorderConflict)
 				void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
 				return
@@ -194,7 +213,11 @@ export function useDeleteTaskMutation(projectId: string) {
 			void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
 			void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.active })
 		},
-		onError: (error) => {
+		onError: (error, variables) => {
+			if (error instanceof ApiError && error.status === 409) {
+				void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(projectId) })
+				void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.detail(variables.taskId) })
+			}
 			toast.error(error instanceof ApiError ? error.message : WEB_STRINGS.board.deleteError)
 		},
 	})

@@ -1,7 +1,13 @@
 import { toast } from '@not/ui/components/sonner'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { CardColorValue } from '../../components/card-color-picker'
-import { ApiError, getApiClient, unwrapApiResponse, type WebProject } from '../../lib/api-client'
+import {
+	ApiError,
+	getApiClient,
+	isVersionConflictError,
+	unwrapApiResponse,
+	type WebProject,
+} from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
 import { WEB_STRINGS } from '../../lib/strings'
 import { isValidUuid } from '../../lib/validation'
@@ -30,7 +36,10 @@ export function projectsListQueryOptions(options?: { includeArchived?: boolean }
 		queryKey: queryKeys.projects.list({ includeArchived }),
 		queryFn: async (): Promise<WebProject[]> => {
 			const response = await getApiClient().projects.get({
-				query: includeArchived ? { include_archived: 'true' } : {},
+				query: {
+					limit: 100,
+					...(includeArchived ? { include_archived: 'true' } : {}),
+				},
 			})
 			const data = unwrapApiResponse(response)
 			return sortProjectsForSidebar(data.items)
@@ -91,7 +100,7 @@ export function useUpdateProjectMutation() {
 			void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all })
 		},
 		onError: (error, variables) => {
-			if (error instanceof ApiError && error.status === 409) {
+			if (isVersionConflictError(error)) {
 				void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all })
 				if (!variables.suppressConflictToast) {
 					toast.error(WEB_STRINGS.projectsManage.conflictTitle)

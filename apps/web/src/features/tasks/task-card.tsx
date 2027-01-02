@@ -87,7 +87,7 @@ export function TaskCard({
 								<Button
 									variant="ghost"
 									size="icon-sm"
-									aria-label={WEB_STRINGS.board.taskActions}
+									aria-label={WEB_STRINGS.board.dragTask}
 									{...attributes}
 									{...listeners}
 								>

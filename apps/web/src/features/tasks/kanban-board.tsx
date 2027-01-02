@@ -25,6 +25,7 @@ import { WEB_STRINGS } from '../../lib/strings'
 import { isTaskStatus } from '../../lib/validation'
 import {
 	buildReorderPayload,
+	computeInsertPosition,
 	computeOptimisticMove,
 	groupTasksByStatus,
 	splitTopLevelAndSubtasks,
@@ -210,19 +211,23 @@ export function KanbanBoard({
 		if (!movingTask) {
 			return
 		}
-		if (movingTask.status !== targetStatus) {
-			updateTaskMutation.mutate({
-				taskId: movingTask.id,
-				expected_version: movingTask.version,
-				status: targetStatus,
-				position: (targetIndex + 1) * 1024,
-			})
-			return
-		}
 		const nextColumns = computeOptimisticMove(fullColumns, taskId, targetStatus, targetIndex)
 		const targetColumnTasks = nextColumns[targetStatus]
 		const subtasks = allTasks.filter((task) => task.parent_id !== null)
 		const optimisticTasks = [...nextColumns.todo, ...nextColumns.doing, ...nextColumns.done, ...subtasks]
+		if (movingTask.status !== targetStatus) {
+			const nextPosition = computeInsertPosition(fullColumns[targetStatus], targetIndex)
+			updateTaskMutation.mutate({
+				taskId: movingTask.id,
+				expected_version: movingTask.version,
+				status: targetStatus,
+				position: nextPosition,
+				optimisticTasks: optimisticTasks.map((task) =>
+					task.id === movingTask.id ? { ...task, position: nextPosition } : task,
+				),
+			})
+			return
+		}
 		const payload = buildReorderPayload(targetStatus, targetColumnTasks)
 		reorderTasksMutation.mutate({
 			...payload,
