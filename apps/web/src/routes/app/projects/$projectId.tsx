@@ -3,7 +3,8 @@ import { Button } from '@not/ui/components/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeftIcon, FolderIcon, InboxIcon } from 'lucide-react'
+import { ArrowLeftIcon } from 'lucide-react'
+import { ProjectIcon } from '../../../components/project-icon'
 import { RouteErrorView, RouteNotFoundView, RoutePendingSkeleton } from '../../../components/route-states'
 import { projectDetailQueryOptions } from '../../../features/projects/queries'
 import { ApiError } from '../../../lib/api-client'
@@ -56,13 +57,7 @@ function ProjectDetailPage() {
 
 			<div className="flex flex-wrap items-center gap-3">
 				<span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
-					{project.icon ? (
-						<span className="text-lg">{project.icon}</span>
-					) : project.is_inbox ? (
-						<InboxIcon className="size-5" />
-					) : (
-						<FolderIcon className="size-5" />
-					)}
+					<ProjectIcon project={project} size="lg" />
 				</span>
 				<h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
 				{project.is_inbox ? <Badge variant="secondary">{WEB_STRINGS.project.inboxBadge}</Badge> : null}

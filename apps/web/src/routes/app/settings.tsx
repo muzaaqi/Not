@@ -1,9 +1,10 @@
 import { Button } from '@not/ui/components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
 import { useTheme } from '@not/ui/components/theme-provider'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
+import { createFileRoute } from '@tanstack/react-router'
+import { CheckIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
 import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-states'
+import { useSignOut } from '../../hooks/use-sign-out'
 import { getAuthClient } from '../../lib/auth-client'
 import { WEB_STRINGS } from '../../lib/strings'
 
@@ -13,21 +14,21 @@ export const Route = createFileRoute('/app/settings')({
 	errorComponent: RouteErrorView,
 })
 
+const THEME_OPTIONS = [
+	{ value: 'system', label: WEB_STRINGS.settings.themeSystem, Icon: MonitorIcon },
+	{ value: 'light', label: WEB_STRINGS.settings.themeLight, Icon: SunIcon },
+	{ value: 'dark', label: WEB_STRINGS.settings.themeDark, Icon: MoonIcon },
+] as const
+
 function SettingsPage() {
-	const navigate = useNavigate()
 	const { theme, setTheme } = useTheme()
 	const authClient = getAuthClient()
 	const { data: session } = authClient.useSession()
+	const signOut = useSignOut()
 
-	const handleSignOut = async () => {
-		await authClient.signOut({
-			fetchOptions: {
-				onSuccess: () => {
-					void navigate({ to: '/login', search: {} })
-				},
-			},
-		})
-	}
+	const userDisplayName =
+		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
+	const userEmail = session?.user.email || WEB_STRINGS.sidebar.userFallback
 
 	return (
 		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -39,12 +40,12 @@ function SettingsPage() {
 			<Card>
 				<CardHeader>
 					<CardTitle>{WEB_STRINGS.settings.accountTitle}</CardTitle>
-					<CardDescription>{session?.user.email ?? ''}</CardDescription>
+					<CardDescription>{userEmail}</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<div className="flex flex-wrap items-center justify-between gap-4">
-						<span className="text-sm font-medium">{session?.user.name ?? ''}</span>
-						<Button variant="outline" onClick={() => void handleSignOut()}>
+						<span className="text-sm font-medium">{userDisplayName}</span>
+						<Button variant="outline" onClick={() => void signOut()}>
 							<LogOutIcon className="size-4" />
 							{WEB_STRINGS.settings.signOut}
 						</Button>
@@ -59,30 +60,23 @@ function SettingsPage() {
 				</CardHeader>
 				<CardContent>
 					<div className="flex flex-wrap gap-2">
-						<Button
-							variant={theme === 'system' ? 'default' : 'outline'}
-							size="sm"
-							onClick={() => setTheme('system')}
-						>
-							<MonitorIcon className="size-4" />
-							{WEB_STRINGS.settings.themeSystem}
-						</Button>
-						<Button
-							variant={theme === 'light' ? 'default' : 'outline'}
-							size="sm"
-							onClick={() => setTheme('light')}
-						>
-							<SunIcon className="size-4" />
-							{WEB_STRINGS.settings.themeLight}
-						</Button>
-						<Button
-							variant={theme === 'dark' ? 'default' : 'outline'}
-							size="sm"
-							onClick={() => setTheme('dark')}
-						>
-							<MoonIcon className="size-4" />
-							{WEB_STRINGS.settings.themeDark}
-						</Button>
+						{THEME_OPTIONS.map((option) => {
+							const isSelected = theme === option.value
+							const OptionIcon = option.Icon
+							return (
+								<Button
+									key={option.value}
+									variant={isSelected ? 'default' : 'outline'}
+									size="sm"
+									aria-pressed={isSelected}
+									onClick={() => setTheme(option.value)}
+								>
+									<OptionIcon className="size-4" />
+									{option.label}
+									{isSelected ? <CheckIcon className="size-4" /> : null}
+								</Button>
+							)
+						})}
 					</div>
 				</CardContent>
 			</Card>

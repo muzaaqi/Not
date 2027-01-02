@@ -40,8 +40,8 @@ export type EdenErrorPayload = {
 	value: unknown
 }
 
-export type EdenResult<T> = {
-	data: T | null
+export type EdenResult<Data> = {
+	data: Data | null
 	error: EdenErrorPayload | null
 }
 
@@ -53,7 +53,9 @@ function extractErrorDetails(value: unknown): { message: string; currentVersion?
 				? record.error
 				: WEB_STRINGS.errors.requestFailed
 		const currentVersion =
-			typeof record.current_version === 'number' && Number.isFinite(record.current_version)
+			typeof record.current_version === 'number' &&
+			Number.isInteger(record.current_version) &&
+			record.current_version >= 0
 				? record.current_version
 				: undefined
 		return { message, currentVersion }
@@ -61,7 +63,7 @@ function extractErrorDetails(value: unknown): { message: string; currentVersion?
 	return { message: WEB_STRINGS.errors.requestFailed }
 }
 
-export function unwrapApiResponse<T>(result: EdenResult<T>): T {
+export function unwrapApiResponse<Data>(result: EdenResult<Data>): Data {
 	if (result.error) {
 		const { message, currentVersion } = extractErrorDetails(result.error.value)
 		throw new ApiError(result.error.status, message, currentVersion)

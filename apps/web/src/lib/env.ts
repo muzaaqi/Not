@@ -19,14 +19,19 @@ function normalizeHttpUrl(rawValue: string): string {
 	try {
 		parsed = new URL(trimmed)
 	} catch {
-		throw new WebEnvError(`Invalid PUBLIC_WEB_API_URL: "${trimmed}"`)
+		throw new WebEnvError('PUBLIC_WEB_API_URL is not a valid URL')
 	}
 
 	if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
 		throw new WebEnvError('PUBLIC_WEB_API_URL must use http or https')
 	}
 
-	return trimmed.replace(/\/+$/, '')
+	if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+		throw new WebEnvError('PUBLIC_WEB_API_URL must not include credentials, query strings, or hashes')
+	}
+
+	const normalizedPath = parsed.pathname.replace(/\/+$/, '')
+	return `${parsed.origin}${normalizedPath}`
 }
 
 export function readWebEnv(

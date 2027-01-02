@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ApiError, createApiClient, unwrapApiResponse } from '../../src/lib/api-client'
+import { WEB_STRINGS } from '../../src/lib/strings'
 
 describe('unwrapApiResponse', () => {
 	it('returns data when response has no error', () => {
@@ -23,6 +24,21 @@ describe('unwrapApiResponse', () => {
 		}
 	})
 
+	it('ignores invalid non-integer or negative current_version values', () => {
+		for (const invalidVersion of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+			try {
+				unwrapApiResponse({
+					data: null,
+					error: { status: 409, value: { error: 'Version conflict', current_version: invalidVersion } },
+				})
+				expect.unreachable('expected ApiError')
+			} catch (error) {
+				const apiError = error as ApiError
+				expect(apiError.currentVersion).toBeUndefined()
+			}
+		}
+	})
+
 	it('falls back to safe generic message when error payload has no string error field', () => {
 		try {
 			unwrapApiResponse({
@@ -34,7 +50,7 @@ describe('unwrapApiResponse', () => {
 			expect(error).toBeInstanceOf(ApiError)
 			const apiError = error as ApiError
 			expect(apiError.status).toBe(500)
-			expect(apiError.message).toBe('Request failed')
+			expect(apiError.message).toBe(WEB_STRINGS.errors.requestFailed)
 		}
 	})
 })

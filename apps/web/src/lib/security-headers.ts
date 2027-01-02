@@ -9,3 +9,13 @@ export function applyWebSecurityHeaders(headers: Headers): void {
 		headers.set(headerName, headerValue)
 	}
 }
+
+export function withWebSecurityHeaders(response: Response): Response {
+	const headers = new Headers(response.headers)
+	applyWebSecurityHeaders(headers)
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	})
+}

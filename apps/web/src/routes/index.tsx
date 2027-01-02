@@ -2,6 +2,7 @@ import { Button } from '@not/ui/components/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRightIcon, BotIcon, FileTextIcon, KanbanSquareIcon } from 'lucide-react'
+import { BrandMark } from '../components/brand-mark'
 import { RouteErrorView, RoutePendingSkeleton } from '../components/route-states'
 import { getAuthClient } from '../lib/auth-client'
 import { WEB_STRINGS } from '../lib/strings'
@@ -23,9 +24,7 @@ function LandingPage() {
 			<header className="border-b">
 				<div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-6">
 					<Link to="/" className="flex items-center gap-2.5">
-						<span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-							{WEB_STRINGS.brandMark}
-						</span>
+						<BrandMark size="sm" />
 						<span className="text-base font-semibold tracking-tight">{WEB_STRINGS.appName}</span>
 					</Link>
 					{isAuthenticated ? (

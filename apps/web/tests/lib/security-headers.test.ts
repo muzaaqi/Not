@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import { applyWebSecurityHeaders, WEB_SECURITY_HEADERS } from '../../src/lib/security-headers'
+import {
+	applyWebSecurityHeaders,
+	WEB_SECURITY_HEADERS,
+	withWebSecurityHeaders,
+} from '../../src/lib/security-headers'
 
 describe('applyWebSecurityHeaders', () => {
 	it('sets required security headers and preserves existing headers', () => {
@@ -23,5 +27,18 @@ describe('applyWebSecurityHeaders', () => {
 			'x-content-type-options',
 			'referrer-policy',
 		])
+	})
+})
+
+describe('withWebSecurityHeaders', () => {
+	it('applies security headers to immutable redirect responses without throwing', () => {
+		const redirectResponse = Response.redirect('https://not.muzone.my.id/login', 302)
+		const secured = withWebSecurityHeaders(redirectResponse)
+
+		expect(secured.status).toBe(302)
+		expect(secured.headers.get('location')).toBe('https://not.muzone.my.id/login')
+		expect(secured.headers.get('x-frame-options')).toBe('DENY')
+		expect(secured.headers.get('x-content-type-options')).toBe('nosniff')
+		expect(secured.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
 	})
 })

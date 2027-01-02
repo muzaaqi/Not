@@ -16,26 +16,20 @@ import {
 } from '@not/ui/components/sidebar'
 import { useTheme } from '@not/ui/components/theme-provider'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import {
-	FolderIcon,
-	InboxIcon,
-	LayoutGridIcon,
-	LogOutIcon,
-	MoonIcon,
-	RefreshCwIcon,
-	SettingsIcon,
-	SunIcon,
-} from 'lucide-react'
+import { Link, useRouterState } from '@tanstack/react-router'
+import { LayoutGridIcon, LogOutIcon, MoonIcon, RefreshCwIcon, SettingsIcon, SunIcon } from 'lucide-react'
 import { projectsListQueryOptions } from '../features/projects/queries'
+import { useSignOut } from '../hooks/use-sign-out'
 import { getAuthClient } from '../lib/auth-client'
 import { WEB_STRINGS } from '../lib/strings'
+import { BrandMark } from './brand-mark'
+import { ProjectIcon } from './project-icon'
 
 export function AppSidebar() {
-	const navigate = useNavigate()
 	const { resolvedTheme, setTheme } = useTheme()
 	const authClient = getAuthClient()
 	const { data: session } = authClient.useSession()
+	const signOut = useSignOut()
 	const pathname = useRouterState({ select: (state) => state.location.pathname })
 
 	const projectsQuery = useQuery(projectsListQueryOptions())
@@ -43,22 +37,13 @@ export function AppSidebar() {
 	const isOverviewActive = pathname === '/app' || pathname === '/app/'
 	const isSettingsActive = pathname.startsWith('/app/settings')
 
-	const handleSignOut = async () => {
-		await authClient.signOut({
-			fetchOptions: {
-				onSuccess: () => {
-					void navigate({ to: '/login', search: {} })
-				},
-			},
-		})
-	}
-
 	const handleToggleTheme = () => {
 		setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
 	}
 
 	const userDisplayName =
 		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
+	const userEmail = session?.user.email ?? ''
 
 	return (
 		<Sidebar collapsible="icon">
@@ -66,9 +51,7 @@ export function AppSidebar() {
 				<SidebarMenu>
 					<SidebarMenuItem>
 						<SidebarMenuButton size="lg" render={<Link to="/app" />}>
-							<span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-								{WEB_STRINGS.brandMark}
-							</span>
+							<BrandMark size="sm" />
 							<span className="truncate font-semibold">{WEB_STRINGS.appName}</span>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
@@ -140,13 +123,7 @@ export function AppSidebar() {
 												tooltip={project.name}
 												render={<Link to="/app/projects/$projectId" params={{ projectId: project.id }} />}
 											>
-												{project.icon ? (
-													<span className="shrink-0 text-sm">{project.icon}</span>
-												) : project.is_inbox ? (
-													<InboxIcon />
-												) : (
-													<FolderIcon />
-												)}
+												<ProjectIcon project={project} size="sm" />
 												<span>{project.name}</span>
 											</SidebarMenuButton>
 										</SidebarMenuItem>
@@ -176,10 +153,19 @@ export function AppSidebar() {
 							<span>{WEB_STRINGS.nav.toggleTheme}</span>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
+				</SidebarMenu>
+				<SidebarSeparator />
+				<div className="flex flex-col gap-0.5 px-2 py-1 group-data-[collapsible=icon]:hidden">
+					<span className="truncate text-xs font-medium">{userDisplayName}</span>
+					{userEmail && userEmail !== userDisplayName ? (
+						<span className="truncate text-xs text-muted-foreground">{userEmail}</span>
+					) : null}
+				</div>
+				<SidebarMenu>
 					<SidebarMenuItem>
-						<SidebarMenuButton tooltip={WEB_STRINGS.nav.signOut} onClick={() => void handleSignOut()}>
+						<SidebarMenuButton tooltip={WEB_STRINGS.nav.signOut} onClick={() => void signOut()}>
 							<LogOutIcon />
-							<span className="truncate">{userDisplayName}</span>
+							<span>{WEB_STRINGS.nav.signOut}</span>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 				</SidebarMenu>

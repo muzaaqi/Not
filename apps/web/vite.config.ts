@@ -7,7 +7,7 @@ import { defineConfig } from 'vite'
 
 const config = defineConfig({
 	envDir: '../..',
-	envPrefix: ['VITE_', 'PUBLIC_WEB_'],
+	envPrefix: 'PUBLIC_WEB_',
 	resolve: { tsconfigPaths: true },
 	plugins: [
 		devtools(),

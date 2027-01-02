@@ -1,5 +1,6 @@
 import { Separator } from '@not/ui/components/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@not/ui/components/sidebar'
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import * as React from 'react'
 import { AppSidebar } from '../components/app-sidebar'
@@ -15,9 +16,19 @@ export const Route = createFileRoute('/app')({
 
 function AppLayout() {
 	const navigate = useNavigate()
+	const queryClient = useQueryClient()
 	const authClient = getAuthClient()
 	const { data: session, isPending } = authClient.useSession()
 	const location = useRouterState({ select: (state) => state.location })
+	const previousUserIdRef = React.useRef<string | undefined>(undefined)
+
+	React.useEffect(() => {
+		const currentUserId = session?.user.id
+		if (previousUserIdRef.current && previousUserIdRef.current !== currentUserId) {
+			queryClient.clear()
+		}
+		previousUserIdRef.current = currentUserId
+	}, [queryClient, session?.user.id])
 
 	React.useEffect(() => {
 		if (!isPending && !session) {

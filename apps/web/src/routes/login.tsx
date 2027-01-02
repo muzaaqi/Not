@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@not/
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { AlertCircleIcon, ArrowLeftIcon } from 'lucide-react'
 import * as React from 'react'
+import { BrandMark } from '../components/brand-mark'
 import { RouteErrorView, RoutePendingSkeleton } from '../components/route-states'
 import { buildAuthCallbackUrl, getAuthClient, sanitizeRedirectPath } from '../lib/auth-client'
 import { WEB_STRINGS } from '../lib/strings'
@@ -62,8 +63,8 @@ function LoginPage() {
 			<div className="flex w-full max-w-sm flex-col gap-4">
 				<Card>
 					<CardHeader className="items-center text-center">
-						<div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary text-base font-bold text-primary-foreground">
-							{WEB_STRINGS.brandMark}
+						<div className="mb-2">
+							<BrandMark size="lg" />
 						</div>
 						<CardTitle>{WEB_STRINGS.login.title}</CardTitle>
 						<CardDescription>{WEB_STRINGS.login.subtitle}</CardDescription>

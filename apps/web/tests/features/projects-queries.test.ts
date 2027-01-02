@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { sortProjectsForSidebar } from '../../src/features/projects/queries'
+import { isValidProjectId, sortProjectsForSidebar } from '../../src/features/projects/queries'
 import type { WebProject } from '../../src/lib/api-client'
 
 function makeProject(overrides: Partial<WebProject>): WebProject {
@@ -31,5 +31,14 @@ describe('sortProjectsForSidebar', () => {
 
 		const sorted = sortProjectsForSidebar(unsorted)
 		expect(sorted.map((project) => project.id)).toEqual(['1', '2', '4', '3'])
+	})
+})
+
+describe('isValidProjectId', () => {
+	it('accepts valid UUID strings and rejects malformed ids', () => {
+		expect(isValidProjectId('7238c342-17cc-46c0-b2c3-432769b02a0a')).toBe(true)
+		expect(isValidProjectId('not-a-uuid')).toBe(false)
+		expect(isValidProjectId('../admin')).toBe(false)
+		expect(isValidProjectId('')).toBe(false)
 	})
 })

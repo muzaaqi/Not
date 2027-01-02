@@ -1,10 +1,10 @@
 import { Badge } from '@not/ui/components/badge'
 import { Card, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@not/ui/components/empty'
-import { Skeleton } from '@not/ui/components/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { FolderIcon, InboxIcon } from 'lucide-react'
+import { FolderIcon } from 'lucide-react'
+import { ProjectIcon } from '../../components/project-icon'
 import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-states'
 import { projectsListQueryOptions } from '../../features/projects/queries'
 import { WEB_STRINGS } from '../../lib/strings'
@@ -19,19 +19,7 @@ function OverviewPage() {
 	const projectsQuery = useQuery(projectsListQueryOptions())
 
 	if (projectsQuery.isPending) {
-		return (
-			<div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-				<div className="flex flex-col gap-2">
-					<Skeleton className="h-8 w-40" />
-					<Skeleton className="h-4 w-64" />
-				</div>
-				<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-					<Skeleton className="h-28 w-full" />
-					<Skeleton className="h-28 w-full" />
-					<Skeleton className="h-28 w-full" />
-				</div>
-			</div>
-		)
+		return <RoutePendingSkeleton />
 	}
 
 	if (projectsQuery.isError) {
@@ -88,13 +76,7 @@ function OverviewPage() {
 									<div className="flex items-center justify-between gap-2">
 										<div className="flex min-w-0 items-center gap-2.5">
 											<span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
-												{project.icon ? (
-													<span className="text-base">{project.icon}</span>
-												) : project.is_inbox ? (
-													<InboxIcon className="size-4" />
-												) : (
-													<FolderIcon className="size-4" />
-												)}
+												<ProjectIcon project={project} size="md" />
 											</span>
 											<CardTitle>
 												<span className="block truncate">{project.name}</span>
