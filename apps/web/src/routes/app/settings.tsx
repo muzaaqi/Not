@@ -2,6 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@not/ui/components/avatar'
 import { Button } from '@not/ui/components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
 import { useTheme } from '@not/ui/components/theme-provider'
+import { ToggleGroup, ToggleGroupItem } from '@not/ui/components/toggle-group'
 import { createFileRoute } from '@tanstack/react-router'
 import { CheckIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
 import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-states'
@@ -30,6 +31,7 @@ function SettingsPage() {
 	const userDisplayName =
 		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
 	const userEmail = session?.user.email || WEB_STRINGS.sidebar.userFallback
+	const activeTheme = theme ?? 'system'
 
 	return (
 		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -53,7 +55,7 @@ function SettingsPage() {
 							<span className="truncate text-sm font-medium">{userDisplayName}</span>
 						</div>
 						<Button variant="outline" onClick={() => void signOut()}>
-							<LogOutIcon className="size-4" />
+							<LogOutIcon className="size-4" aria-hidden="true" />
 							{WEB_STRINGS.settings.signOut}
 						</Button>
 					</div>
@@ -66,25 +68,28 @@ function SettingsPage() {
 					<CardDescription>{WEB_STRINGS.settings.appearanceDescription}</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<div className="flex flex-wrap gap-2">
+					<ToggleGroup
+						variant="outline"
+						value={[activeTheme]}
+						onValueChange={(nextValues) => {
+							const nextTheme = nextValues[0]
+							if (nextTheme === 'system' || nextTheme === 'light' || nextTheme === 'dark') {
+								setTheme(nextTheme)
+							}
+						}}
+					>
 						{THEME_OPTIONS.map((option) => {
-							const isSelected = theme === option.value
+							const isSelected = activeTheme === option.value
 							const OptionIcon = option.Icon
 							return (
-								<Button
-									key={option.value}
-									variant={isSelected ? 'default' : 'outline'}
-									size="sm"
-									aria-pressed={isSelected}
-									onClick={() => setTheme(option.value)}
-								>
-									<OptionIcon className="size-4" />
+								<ToggleGroupItem key={option.value} value={option.value} aria-label={option.label}>
+									<OptionIcon className="size-4" aria-hidden="true" />
 									{option.label}
-									{isSelected ? <CheckIcon className="size-4" /> : null}
-								</Button>
+									{isSelected ? <CheckIcon className="size-4" aria-hidden="true" /> : null}
+								</ToggleGroupItem>
 							)
 						})}
-					</div>
+					</ToggleGroup>
 				</CardContent>
 			</Card>
 

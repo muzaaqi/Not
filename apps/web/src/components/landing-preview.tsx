@@ -1,5 +1,6 @@
 import { Badge } from '@not/ui/components/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@not/ui/components/card'
+import { Separator } from '@not/ui/components/separator'
 import { BotIcon, CheckCircle2Icon, CircleDotIcon, CircleIcon, FileTextIcon, FolderIcon } from 'lucide-react'
 import { WEB_STRINGS } from '../lib/strings'
 
@@ -32,7 +33,7 @@ export function LandingPreview() {
 			</CardHeader>
 
 			<CardContent>
-				<div className="flex flex-col divide-y divide-border">
+				<div className="flex flex-col">
 					<div className="flex items-center justify-between gap-3 py-3">
 						<div className="flex min-w-0 items-center gap-2.5">
 							<CircleDotIcon className="size-4 shrink-0 text-warning" aria-hidden="true" />
@@ -40,6 +41,8 @@ export function LandingPreview() {
 						</div>
 						<Badge variant="warning">{preview.statusDoing}</Badge>
 					</div>
+
+					<Separator />
 
 					<div className="flex items-center justify-between gap-3 py-3">
 						<div className="flex min-w-0 items-center gap-2.5">
@@ -52,7 +55,9 @@ export function LandingPreview() {
 						</Badge>
 					</div>
 
-					<div className="mt-2 flex items-start gap-2.5 rounded-xl bg-primary-soft p-3 text-primary-soft-foreground">
+					<Separator />
+
+					<div className="mt-3 flex items-start gap-2.5 rounded-xl bg-primary-soft p-3 text-primary-soft-foreground">
 						<FileTextIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 						<div className="flex min-w-0 flex-col gap-0.5">
 							<span className="text-xs font-medium">{preview.contextLabel}</span>

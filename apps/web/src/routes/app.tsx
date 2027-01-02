@@ -1,3 +1,4 @@
+import { ScrollArea } from '@not/ui/components/scroll-area'
 import { Separator } from '@not/ui/components/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@not/ui/components/sidebar'
 import { useQueryClient } from '@tanstack/react-query'
@@ -70,9 +71,9 @@ function AppLayout() {
 					</div>
 					<ThemeToggle />
 				</header>
-				<div className="flex-1 overflow-auto">
+				<ScrollArea className="flex-1">
 					<Outlet />
-				</div>
+				</ScrollArea>
 			</SidebarInset>
 		</SidebarProvider>
 	)

@@ -133,18 +133,22 @@ function LandingPage() {
 					<h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
 						{WEB_STRINGS.landing.platformsTitle}
 					</h2>
-					<div className="flex flex-col divide-y divide-border border-y border-border">
+					<div className="flex flex-col">
+						<Separator />
 						{WEB_STRINGS.landing.platforms.map((platform) => (
-							<div key={platform.name} className="grid gap-2 py-5 sm:grid-cols-12 sm:items-baseline sm:gap-4">
-								<div className="flex items-center gap-2.5 sm:col-span-4">
-									<span className="text-base font-medium">{platform.name}</span>
-									<Badge variant={platform.status === 'Live' ? 'agent' : 'secondary'}>
-										{platform.status}
-									</Badge>
+							<div key={platform.name}>
+								<div className="grid gap-2 py-5 sm:grid-cols-12 sm:items-baseline sm:gap-4">
+									<div className="flex items-center gap-2.5 sm:col-span-4">
+										<span className="text-base font-medium">{platform.name}</span>
+										<Badge variant={platform.status === 'Live' ? 'agent' : 'secondary'}>
+											{platform.status}
+										</Badge>
+									</div>
+									<p className="text-sm leading-relaxed text-muted-foreground sm:col-span-8">
+										{platform.detail}
+									</p>
 								</div>
-								<p className="text-sm leading-relaxed text-muted-foreground sm:col-span-8">
-									{platform.detail}
-								</p>
+								<Separator />
 							</div>
 						))}
 					</div>

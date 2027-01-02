@@ -2,6 +2,15 @@ import { Avatar, AvatarFallback, AvatarImage } from '@not/ui/components/avatar'
 import { Badge } from '@not/ui/components/badge'
 import { Button } from '@not/ui/components/button'
 import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuGroup,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from '@not/ui/components/dropdown-menu'
+import {
 	Sidebar,
 	SidebarContent,
 	SidebarFooter,
@@ -16,10 +25,9 @@ import {
 	SidebarRail,
 	SidebarSeparator,
 } from '@not/ui/components/sidebar'
-import { useTheme } from '@not/ui/components/theme-provider'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { LayoutGridIcon, LogOutIcon, MoonIcon, RefreshCwIcon, SettingsIcon, SunIcon } from 'lucide-react'
+import { ChevronsUpDownIcon, LayoutGridIcon, LogOutIcon, RefreshCwIcon, SettingsIcon } from 'lucide-react'
 import { projectsListQueryOptions } from '../features/projects/queries'
 import { useSignOut } from '../hooks/use-sign-out'
 import { getAuthClient } from '../lib/auth-client'
@@ -32,7 +40,6 @@ function getUserInitial(displayName: string): string {
 }
 
 export function AppSidebar() {
-	const { resolvedTheme, setTheme } = useTheme()
 	const authClient = getAuthClient()
 	const { data: session } = authClient.useSession()
 	const signOut = useSignOut()
@@ -41,12 +48,6 @@ export function AppSidebar() {
 	const projectsQuery = useQuery(projectsListQueryOptions())
 
 	const isOverviewActive = pathname === '/app' || pathname === '/app/'
-	const isSettingsActive = pathname.startsWith('/app/settings')
-
-	const handleToggleTheme = () => {
-		setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
-	}
-
 	const userDisplayName =
 		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
 	const userEmail = session?.user.email ?? ''
@@ -155,41 +156,45 @@ export function AppSidebar() {
 			<SidebarFooter>
 				<SidebarMenu>
 					<SidebarMenuItem>
-						<SidebarMenuButton
-							isActive={isSettingsActive}
-							tooltip={WEB_STRINGS.nav.settings}
-							render={<Link to="/app/settings" />}
-						>
-							<SettingsIcon aria-hidden="true" />
-							<span>{WEB_STRINGS.nav.settings}</span>
-						</SidebarMenuButton>
-					</SidebarMenuItem>
-					<SidebarMenuItem>
-						<SidebarMenuButton tooltip={WEB_STRINGS.nav.toggleTheme} onClick={handleToggleTheme}>
-							{resolvedTheme === 'dark' ? <SunIcon aria-hidden="true" /> : <MoonIcon aria-hidden="true" />}
-							<span>{WEB_STRINGS.nav.toggleTheme}</span>
-						</SidebarMenuButton>
-					</SidebarMenuItem>
-				</SidebarMenu>
-				<SidebarSeparator />
-				<div className="flex items-center gap-2.5 px-2 py-1.5 group-data-[collapsible=icon]:hidden">
-					<Avatar size="sm">
-						{session?.user.image ? <AvatarImage src={session.user.image} alt={userDisplayName} /> : null}
-						<AvatarFallback>{userInitial}</AvatarFallback>
-					</Avatar>
-					<div className="flex min-w-0 flex-col">
-						<span className="truncate text-xs font-medium">{userDisplayName}</span>
-						{userEmail && userEmail !== userDisplayName ? (
-							<span className="truncate text-xs text-muted-foreground">{userEmail}</span>
-						) : null}
-					</div>
-				</div>
-				<SidebarMenu>
-					<SidebarMenuItem>
-						<SidebarMenuButton tooltip={WEB_STRINGS.nav.signOut} onClick={() => void signOut()}>
-							<LogOutIcon aria-hidden="true" />
-							<span>{WEB_STRINGS.nav.signOut}</span>
-						</SidebarMenuButton>
+						<DropdownMenu>
+							<DropdownMenuTrigger render={<SidebarMenuButton size="lg" tooltip={userDisplayName} />}>
+								<Avatar size="sm">
+									{session?.user.image ? (
+										<AvatarImage src={session.user.image} alt={userDisplayName} />
+									) : null}
+									<AvatarFallback>{userInitial}</AvatarFallback>
+								</Avatar>
+								<div className="grid flex-1 text-left text-xs leading-tight">
+									<span className="truncate font-medium">{userDisplayName}</span>
+									{userEmail && userEmail !== userDisplayName ? (
+										<span className="truncate text-muted-foreground">{userEmail}</span>
+									) : null}
+								</div>
+								<ChevronsUpDownIcon className="ml-auto size-4" aria-hidden="true" />
+							</DropdownMenuTrigger>
+							<DropdownMenuContent side="top" align="start" sideOffset={8}>
+								<DropdownMenuGroup>
+									<DropdownMenuLabel>
+										<div className="flex flex-col gap-0.5">
+											<span className="font-medium text-foreground">{userDisplayName}</span>
+											{userEmail && userEmail !== userDisplayName ? (
+												<span className="text-muted-foreground">{userEmail}</span>
+											) : null}
+										</div>
+									</DropdownMenuLabel>
+								</DropdownMenuGroup>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem render={<Link to="/app/settings" />}>
+									<SettingsIcon aria-hidden="true" />
+									<span>{WEB_STRINGS.nav.settings}</span>
+								</DropdownMenuItem>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem variant="destructive" onClick={() => void signOut()}>
+									<LogOutIcon aria-hidden="true" />
+									<span>{WEB_STRINGS.nav.signOut}</span>
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						</DropdownMenu>
 					</SidebarMenuItem>
 				</SidebarMenu>
 			</SidebarFooter>
