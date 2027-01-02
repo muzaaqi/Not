@@ -6,12 +6,80 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/widgets.dart';
 
+Future<void> _openFullscreenDiagram(
+  BuildContext context, {
+  required String source,
+}) {
+  final scheme = context.colorScheme;
+  return showDialog<void>(
+    context: context,
+    useRootNavigator: true,
+    barrierColor: scheme.scrim.withValues(alpha: 0.94),
+    builder: (dialogContext) {
+      return Dialog.fullscreen(
+        backgroundColor: scheme.surface,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: MermaidView(
+                source: source,
+                theme: scheme.brightness == Brightness.dark
+                    ? MermaidTheme.darkTheme
+                    : MermaidTheme.defaultTheme,
+                backgroundColor: scheme.surface,
+                keepLastGoodSceneOnError: false,
+                showControls: true,
+                allowFullscreen: false,
+                errorBuilder: (errorContext, error) => Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(NotSpacing.lg),
+                    child: Text(
+                      error.toString(),
+                      style: errorContext.textTheme.bodySmall?.copyWith(
+                        color: errorContext.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.all(NotSpacing.sm),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(NotRadius.full),
+                      border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: 0.6),
+                        width: NotBorder.width,
+                      ),
+                    ),
+                    child: NotButton(
+                      variant: NotButtonVariant.icon,
+                      icon: LucideIcons.x,
+                      semanticLabel: AppStrings.closeImageViewerLabel,
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 class DiagramView extends StatelessWidget {
   const DiagramView({
     super.key,
     required this.source,
     this.height = 280,
-    this.showControls = true,
+    this.showControls = false,
     this.allowFullscreen = true,
   });
 
@@ -45,59 +113,91 @@ class DiagramView extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(NotRadius.xl2),
-              child: MermaidView(
-                source: trimmed,
-                theme: scheme.brightness == Brightness.dark
-                    ? MermaidTheme.darkTheme
-                    : MermaidTheme.defaultTheme,
-                backgroundColor: scheme.surfaceContainerLow,
-                keepLastGoodSceneOnError: false,
-                showControls: showControls,
-                allowFullscreen: allowFullscreen,
-                errorBuilder: (errorContext, error) {
-                  return SizedBox(
-                    width: fallbackWidth,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(NotSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const NotBadge(
-                            icon: LucideIcons.triangleAlert,
-                            label: AppStrings.diagramRenderError,
-                            variant: NotBadgeVariant.destructive,
-                          ),
-                          const SizedBox(height: NotSpacing.xs),
-                          Text(
-                            error.toString(),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: MermaidView(
+                      source: trimmed,
+                      theme: scheme.brightness == Brightness.dark
+                          ? MermaidTheme.darkTheme
+                          : MermaidTheme.defaultTheme,
+                      backgroundColor: scheme.surfaceContainerLow,
+                      keepLastGoodSceneOnError: false,
+                      showControls: showControls,
+                      allowFullscreen: false,
+                      errorBuilder: (errorContext, error) {
+                        return SizedBox(
+                          width: fallbackWidth,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(NotSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const NotBadge(
+                                  icon: LucideIcons.triangleAlert,
+                                  label: AppStrings.diagramRenderError,
+                                  variant: NotBadgeVariant.destructive,
+                                ),
+                                const SizedBox(height: NotSpacing.xs),
+                                Text(
+                                  error.toString(),
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: NotSpacing.sm),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(NotSpacing.sm),
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(
+                                      NotRadius.lg,
+                                    ),
+                                  ),
+                                  child: SelectableText(
+                                    trimmed,
+                                    style: NotTypography.monoStyle(
+                                      textTheme.bodySmall,
+                                      color: scheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: NotSpacing.sm),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(NotSpacing.sm),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(NotRadius.lg),
-                            ),
-                            child: SelectableText(
-                              trimmed,
-                              style: textTheme.bodySmall?.copyWith(
-                                fontFamily: 'monospace',
-                                color: scheme.onSurface,
-                              ),
-                            ),
+                        );
+                      },
+                    ),
+                  ),
+                  if (allowFullscreen)
+                    Positioned(
+                      top: NotSpacing.xs,
+                      right: NotSpacing.xs,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh.withValues(
+                            alpha: 0.85,
                           ),
-                        ],
+                          borderRadius: BorderRadius.circular(NotRadius.full),
+                          border: Border.all(
+                            color: scheme.outlineVariant.withValues(alpha: 0.6),
+                            width: NotBorder.width,
+                          ),
+                        ),
+                        child: NotButton(
+                          variant: NotButtonVariant.icon,
+                          icon: LucideIcons.maximize2,
+                          semanticLabel: AppStrings.diagramBadgeLabel,
+                          onPressed: () =>
+                              _openFullscreenDiagram(context, source: trimmed),
+                        ),
                       ),
                     ),
-                  );
-                },
+                ],
               ),
             ),
           );
