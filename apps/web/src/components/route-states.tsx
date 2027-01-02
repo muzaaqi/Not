@@ -51,7 +51,7 @@ export function RouteErrorView({
 			<Card className="w-full">
 				<CardHeader>
 					<div className="flex items-center gap-2 text-destructive">
-						<AlertCircleIcon className="size-5 shrink-0" />
+						<AlertCircleIcon className="size-5 shrink-0" aria-hidden="true" />
 						<CardTitle>{title}</CardTitle>
 					</div>
 					<CardDescription>{getSafeErrorMessage(error)}</CardDescription>
@@ -59,7 +59,7 @@ export function RouteErrorView({
 				{reset ? (
 					<CardContent>
 						<Button variant="outline" onClick={() => reset()}>
-							<RefreshCwIcon className="size-4" />
+							<RefreshCwIcon className="size-4" aria-hidden="true" />
 							{WEB_STRINGS.errors.retry}
 						</Button>
 					</CardContent>
@@ -85,7 +85,7 @@ export function RouteNotFoundView({
 			<Empty>
 				<EmptyHeader>
 					<EmptyMedia variant="icon">
-						<CompassIcon />
+						<CompassIcon aria-hidden="true" />
 					</EmptyMedia>
 					<EmptyTitle>{title}</EmptyTitle>
 					<EmptyDescription>{description}</EmptyDescription>

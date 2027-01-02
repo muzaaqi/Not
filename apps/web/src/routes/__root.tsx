@@ -8,6 +8,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-r
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import * as React from 'react'
 import { RouteErrorView, RouteNotFoundView, RoutePendingSkeleton } from '../components/route-states'
+import { getAuthClient } from '../lib/auth-client'
 import { WEB_STRINGS } from '../lib/strings'
 import { createWebQueryClient } from '../router'
 
@@ -62,6 +63,20 @@ export const Route = createRootRoute({
 
 function RootComponent() {
 	const [queryClient] = React.useState(() => createWebQueryClient())
+	const authClient = getAuthClient()
+	const { data: session, isPending } = authClient.useSession()
+	const previousUserIdRef = React.useRef<string | undefined>(undefined)
+
+	React.useEffect(() => {
+		if (isPending) {
+			return
+		}
+		const currentUserId = session?.user.id
+		if (previousUserIdRef.current && previousUserIdRef.current !== currentUserId) {
+			queryClient.clear()
+		}
+		previousUserIdRef.current = currentUserId
+	}, [isPending, queryClient, session?.user.id])
 
 	return (
 		<QueryClientProvider client={queryClient}>

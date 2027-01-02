@@ -9,6 +9,7 @@ import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-sta
 import { useSignOut } from '../../hooks/use-sign-out'
 import { getAuthClient } from '../../lib/auth-client'
 import { WEB_STRINGS } from '../../lib/strings'
+import { getUserDisplayName, getUserInitial } from '../../lib/user-display'
 
 export const Route = createFileRoute('/app/settings')({
 	component: SettingsPage,
@@ -28,13 +29,13 @@ function SettingsPage() {
 	const { data: session } = authClient.useSession()
 	const signOut = useSignOut()
 
-	const userDisplayName =
-		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
+	const userDisplayName = getUserDisplayName(session?.user)
 	const userEmail = session?.user.email || WEB_STRINGS.sidebar.userFallback
+	const userInitial = getUserInitial(userDisplayName)
 	const activeTheme = theme ?? 'system'
 
 	return (
-		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+		<main className="flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
 			<div className="flex flex-col gap-1">
 				<h1 className="text-2xl font-semibold tracking-tight">{WEB_STRINGS.settings.title}</h1>
 				<p className="text-sm text-muted-foreground">{WEB_STRINGS.settings.subtitle}</p>
@@ -50,7 +51,7 @@ function SettingsPage() {
 						<div className="flex min-w-0 items-center gap-3">
 							<Avatar>
 								{session?.user.image ? <AvatarImage src={session.user.image} alt={userDisplayName} /> : null}
-								<AvatarFallback>{userDisplayName.charAt(0).toUpperCase()}</AvatarFallback>
+								<AvatarFallback>{userInitial}</AvatarFallback>
 							</Avatar>
 							<span className="truncate text-sm font-medium">{userDisplayName}</span>
 						</div>

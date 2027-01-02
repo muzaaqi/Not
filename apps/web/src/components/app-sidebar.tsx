@@ -39,12 +39,9 @@ import { projectsListQueryOptions } from '../features/projects/queries'
 import { useSignOut } from '../hooks/use-sign-out'
 import { getAuthClient } from '../lib/auth-client'
 import { WEB_STRINGS } from '../lib/strings'
+import { getUserDisplayName, getUserInitial } from '../lib/user-display'
 import { BrandMark } from './brand-mark'
 import { ProjectIcon } from './project-icon'
-
-function getUserInitial(displayName: string): string {
-	return displayName.trim().charAt(0).toUpperCase() || 'A'
-}
 
 export function AppSidebar() {
 	const authClient = getAuthClient()
@@ -56,8 +53,7 @@ export function AppSidebar() {
 
 	const isOverviewActive = pathname === '/app' || pathname === '/app/'
 	const isActiveTasksActive = pathname.startsWith('/app/active')
-	const userDisplayName =
-		session?.user.name?.trim() || session?.user.email || WEB_STRINGS.sidebar.userFallback
+	const userDisplayName = getUserDisplayName(session?.user)
 	const userEmail = session?.user.email ?? ''
 	const userInitial = getUserInitial(userDisplayName)
 

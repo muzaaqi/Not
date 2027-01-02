@@ -105,7 +105,7 @@ The web app is expected to be TanStack Start (React) with shadcn/ui; the CSS bel
 
 Replace the color variables in the generated stylesheet with the block below and keep the font imports. The
 `@theme inline` block adds the Not extensions; keep the existing `chart-*`, `sidebar-*` and `--radius-*` mappings.
-`--radius` is raised to `0.875rem` for the bento look.
+`--radius` is `0.625rem` (`10px`) to match Android parity tokens (`not_tokens.dart`), with `rounded-4xl` (`26px`) cards and `rounded-lg` (`10px`) icon containers.
 
 ```css
 :root {
@@ -164,7 +164,7 @@ Replace the color variables in the generated stylesheet with the block below and
 	--agent-foreground: oklch(0.99 0 0);
 	--agent-soft: oklch(0.93 0.04 195);
 	--agent-soft-foreground: oklch(0.34 0.05 195);
-	--radius: 0.875rem;
+	--radius: 0.625rem;
 }
 
 .dark {
