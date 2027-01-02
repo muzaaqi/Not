@@ -2,11 +2,10 @@ import { queryOptions } from '@tanstack/react-query'
 import { ApiError, getApiClient, unwrapApiResponse, type WebProject } from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
 import { WEB_STRINGS } from '../../lib/strings'
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { isValidUuid } from '../../lib/validation'
 
 export function isValidProjectId(projectId: string): boolean {
-	return UUID_PATTERN.test(projectId)
+	return isValidUuid(projectId)
 }
 
 export function sortProjectsForSidebar(projects: readonly WebProject[]): WebProject[] {

@@ -65,6 +65,7 @@ function ActiveTasksPage() {
 							key={task.id}
 							to="/app/projects/$projectId"
 							params={{ projectId: task.project_id }}
+							search={{ tab: 'board', task: task.id }}
 							className="block rounded-4xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							<Card tone={task.color ?? 'default'} size="sm">

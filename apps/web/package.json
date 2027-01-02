@@ -20,6 +20,9 @@
 		"deploy": "bun run build && wrangler deploy"
 	},
 	"dependencies": {
+		"@dnd-kit/core": "^6.3.1",
+		"@dnd-kit/sortable": "^10.0.0",
+		"@dnd-kit/utilities": "^3.2.2",
 		"@elysia/eden": "2.0.0-rc.2",
 		"@not/ui": "workspace:*",
 		"@tailwindcss/vite": "^4.1.18",
@@ -28,9 +31,13 @@
 		"@tanstack/react-start": "1.170.3",
 		"@tanstack/router-core": "1.173.1",
 		"better-auth": "1.7.32",
+		"dompurify": "^3.5.3",
 		"lucide-react": "^1.96.0",
+		"mermaid": "13.0.0",
 		"react": "^19.2.0",
 		"react-dom": "^19.2.0",
+		"react-markdown": "^10.1.0",
+		"remark-gfm": "^4.0.1",
 		"tailwindcss": "^4.1.18",
 		"zod": "^4.6.7"
 	},
@@ -42,6 +49,7 @@
 		"@tanstack/react-devtools": "0.10.17",
 		"@tanstack/react-query-devtools": "^5.108.9",
 		"@tanstack/react-router-devtools": "1.167.7",
+		"@types/dompurify": "^3.0.5",
 		"@types/node": "^22.10.2",
 		"@types/react": "^19.2.0",
 		"@types/react-dom": "^19.2.0",

@@ -1,0 +1,281 @@
+import {
+	closestCorners,
+	DndContext,
+	type DragEndEvent,
+	DragOverlay,
+	type DragStartEvent,
+	KeyboardSensor,
+	PointerSensor,
+	useDroppable,
+	useSensor,
+	useSensors,
+} from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { Badge } from '@not/ui/components/badge'
+import { Button } from '@not/ui/components/button'
+import { Input } from '@not/ui/components/input'
+import { Skeleton } from '@not/ui/components/skeleton'
+import { useQuery } from '@tanstack/react-query'
+import { PlusIcon, RefreshCwIcon } from 'lucide-react'
+import * as React from 'react'
+import { WEB_STRINGS } from '../../lib/strings'
+import { isTaskStatus } from '../../lib/validation'
+import {
+	buildReorderPayload,
+	computeOptimisticMove,
+	groupTasksByStatus,
+	splitTopLevelAndSubtasks,
+} from './board-utils'
+import {
+	projectTasksQueryOptions,
+	useCreateTaskMutation,
+	useDeleteTaskMutation,
+	useDuplicateTaskMutation,
+	useReorderTasksMutation,
+	type WebTask,
+	type WebTaskStatus,
+} from './queries'
+import { TaskCard } from './task-card'
+
+const COLUMNS: Array<{ status: WebTaskStatus; label: string }> = [
+	{ status: 'todo', label: WEB_STRINGS.board.statusTodo },
+	{ status: 'doing', label: WEB_STRINGS.board.statusDoing },
+	{ status: 'done', label: WEB_STRINGS.board.statusDone },
+]
+
+function KanbanColumn({
+	status,
+	label,
+	tasks,
+	subtasksByParent,
+	onSelectTask,
+	onMoveStatus,
+	onDuplicate,
+	onDelete,
+	onCreateTask,
+	isCreating,
+}: {
+	status: WebTaskStatus
+	label: string
+	tasks: readonly WebTask[]
+	subtasksByParent: ReadonlyMap<string, WebTask[]>
+	onSelectTask: (taskId: string) => void
+	onMoveStatus: (task: WebTask, targetStatus: WebTaskStatus) => void
+	onDuplicate: (taskId: string) => void
+	onDelete: (task: WebTask) => void
+	onCreateTask: (status: WebTaskStatus, title: string) => void
+	isCreating: boolean
+}) {
+	const [draftTitle, setDraftTitle] = React.useState('')
+	const { setNodeRef, isOver } = useDroppable({ id: `column:${status}` })
+
+	function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+		event.preventDefault()
+		const trimmed = draftTitle.trim()
+		if (!trimmed) {
+			return
+		}
+		onCreateTask(status, trimmed)
+		setDraftTitle('')
+	}
+
+	return (
+		<section
+			ref={setNodeRef}
+			className={
+				isOver
+					? 'flex min-h-64 flex-col gap-3 rounded-4xl bg-accent/50 p-3 transition-colors'
+					: 'flex min-h-64 flex-col gap-3 rounded-4xl bg-muted/50 p-3 transition-colors'
+			}
+		>
+			<div className="flex items-center justify-between gap-2 px-1">
+				<h2 className="text-sm font-semibold tracking-tight">{label}</h2>
+				<Badge variant="secondary">
+					<span className="tabular-nums">{tasks.length}</span>
+				</Badge>
+			</div>
+
+			<SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
+				<div className="flex flex-1 flex-col gap-2.5">
+					{tasks.length === 0 ? (
+						<p className="px-1 py-6 text-center text-xs text-muted-foreground">
+							{WEB_STRINGS.board.emptyColumn}
+						</p>
+					) : (
+						tasks.map((task) => (
+							<TaskCard
+								key={task.id}
+								task={task}
+								subtasks={subtasksByParent.get(task.id) ?? []}
+								onOpen={onSelectTask}
+								onMoveStatus={onMoveStatus}
+								onDuplicate={onDuplicate}
+								onDelete={onDelete}
+							/>
+						))
+					)}
+				</div>
+			</SortableContext>
+
+			<form onSubmit={handleSubmit} className="flex items-center gap-2 pt-1">
+				<Input
+					value={draftTitle}
+					onChange={(event) => setDraftTitle(event.target.value)}
+					placeholder={WEB_STRINGS.board.addTaskPlaceholder}
+					aria-label={WEB_STRINGS.board.addTaskPlaceholder}
+					disabled={isCreating}
+				/>
+				<Button type="submit" variant="outline" size="icon" disabled={isCreating || !draftTitle.trim()}>
+					<PlusIcon className="size-4" aria-hidden="true" />
+					<span className="sr-only">{WEB_STRINGS.board.addTaskAction}</span>
+				</Button>
+			</form>
+		</section>
+	)
+}
+
+export function KanbanBoard({
+	projectId,
+	onSelectTask,
+}: {
+	projectId: string
+	onSelectTask: (taskId: string) => void
+}) {
+	const tasksQuery = useQuery(projectTasksQueryOptions(projectId))
+	const createTaskMutation = useCreateTaskMutation(projectId)
+	const reorderTasksMutation = useReorderTasksMutation(projectId)
+	const duplicateTaskMutation = useDuplicateTaskMutation(projectId)
+	const deleteTaskMutation = useDeleteTaskMutation(projectId)
+	const [activeTaskId, setActiveTaskId] = React.useState<string | null>(null)
+
+	const sensors = useSensors(
+		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+	)
+
+	if (tasksQuery.isPending) {
+		return (
+			<div className="grid gap-4 lg:grid-cols-3">
+				<Skeleton className="h-64 w-full" />
+				<Skeleton className="h-64 w-full" />
+				<Skeleton className="h-64 w-full" />
+			</div>
+		)
+	}
+
+	if (tasksQuery.isError) {
+		return (
+			<div className="flex flex-wrap items-center gap-3 py-6">
+				<span className="text-sm text-muted-foreground">{WEB_STRINGS.board.errorTitle}</span>
+				<Button variant="outline" size="sm" onClick={() => void tasksQuery.refetch()}>
+					<RefreshCwIcon className="size-3.5" aria-hidden="true" />
+					{WEB_STRINGS.sidebar.retry}
+				</Button>
+			</div>
+		)
+	}
+
+	const allTasks = tasksQuery.data
+	const { subtasksByParent } = splitTopLevelAndSubtasks(allTasks)
+	const columns = groupTasksByStatus(allTasks)
+	const activeTask = activeTaskId ? allTasks.find((task) => task.id === activeTaskId) : undefined
+
+	function commitReorder(taskId: string, targetStatus: WebTaskStatus, targetIndex: number) {
+		const nextColumns = computeOptimisticMove(columns, taskId, targetStatus, targetIndex)
+		const targetColumnTasks = nextColumns[targetStatus]
+		const subtasks = allTasks.filter((task) => task.parent_id !== null)
+		const optimisticTasks = [...nextColumns.todo, ...nextColumns.doing, ...nextColumns.done, ...subtasks]
+		const payload = buildReorderPayload(targetStatus, targetColumnTasks)
+		reorderTasksMutation.mutate({
+			...payload,
+			optimisticTasks,
+		})
+	}
+
+	function handleDragStart(event: DragStartEvent) {
+		setActiveTaskId(String(event.active.id))
+	}
+
+	function handleDragEnd(event: DragEndEvent) {
+		setActiveTaskId(null)
+		const { active, over } = event
+		if (!over) {
+			return
+		}
+		const activeId = String(active.id)
+		const overId = String(over.id)
+		if (activeId === overId) {
+			return
+		}
+
+		let targetStatus: WebTaskStatus | undefined
+		let targetIndex = 0
+
+		if (overId.startsWith('column:')) {
+			const columnKey = overId.replace('column:', '')
+			if (isTaskStatus(columnKey)) {
+				targetStatus = columnKey
+				targetIndex = columns[columnKey].length
+			}
+		} else {
+			const overTask = allTasks.find((task) => task.id === overId && task.parent_id === null)
+			if (overTask) {
+				targetStatus = overTask.status
+				const indexInColumn = columns[targetStatus].findIndex((task) => task.id === overId)
+				targetIndex = indexInColumn >= 0 ? indexInColumn : columns[targetStatus].length
+			}
+		}
+
+		if (!targetStatus) {
+			return
+		}
+
+		commitReorder(activeId, targetStatus, targetIndex)
+	}
+
+	function handleMoveStatus(task: WebTask, targetStatus: WebTaskStatus) {
+		commitReorder(task.id, targetStatus, columns[targetStatus].length)
+	}
+
+	return (
+		<DndContext
+			sensors={sensors}
+			collisionDetection={closestCorners}
+			onDragStart={handleDragStart}
+			onDragEnd={handleDragEnd}
+		>
+			<div className="grid gap-4 lg:grid-cols-3">
+				{COLUMNS.map((column) => (
+					<KanbanColumn
+						key={column.status}
+						status={column.status}
+						label={column.label}
+						tasks={columns[column.status]}
+						subtasksByParent={subtasksByParent}
+						onSelectTask={onSelectTask}
+						onMoveStatus={handleMoveStatus}
+						onDuplicate={(taskId) => duplicateTaskMutation.mutate(taskId)}
+						onDelete={(task) =>
+							deleteTaskMutation.mutate({ taskId: task.id, expected_version: task.version })
+						}
+						onCreateTask={(status, title) => createTaskMutation.mutate({ status, title })}
+						isCreating={createTaskMutation.isPending}
+					/>
+				))}
+			</div>
+			<DragOverlay>
+				{activeTask ? (
+					<TaskCard
+						task={activeTask}
+						subtasks={subtasksByParent.get(activeTask.id) ?? []}
+						onOpen={() => {}}
+						onMoveStatus={() => {}}
+						onDuplicate={() => {}}
+						onDelete={() => {}}
+						isOverlay
+					/>
+				) : null}
+			</DragOverlay>
+		</DndContext>
+	)
+}
