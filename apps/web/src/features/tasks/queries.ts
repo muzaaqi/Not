@@ -11,19 +11,33 @@ type ProjectTasksResponse = NonNullable<
 export type WebTask = ProjectTasksResponse['items'][number]
 export type WebTaskStatus = WebTask['status']
 
+const PROJECT_TASKS_PAGE_LIMIT = 100
+const MAX_PROJECT_TASK_PAGES = 5
+
 export function projectTasksQueryOptions(projectId: string) {
 	return queryOptions({
 		queryKey: queryKeys.tasks.byProject(projectId),
 		queryFn: async (): Promise<WebTask[]> => {
-			const response = await getApiClient()
-				.projects({ projectId })
-				.tasks.get({
-					query: {
-						include_subtasks: 'true',
-						limit: 200,
-					},
-				})
-			return unwrapApiResponse(response).items
+			const collected: WebTask[] = []
+			let cursor: string | undefined
+			for (let pageIndex = 0; pageIndex < MAX_PROJECT_TASK_PAGES; pageIndex += 1) {
+				const response = await getApiClient()
+					.projects({ projectId })
+					.tasks.get({
+						query: {
+							include_subtasks: 'true',
+							limit: PROJECT_TASKS_PAGE_LIMIT,
+							...(cursor ? { cursor } : {}),
+						},
+					})
+				const page = unwrapApiResponse(response)
+				collected.push(...page.items)
+				if (!page.next_cursor) {
+					break
+				}
+				cursor = page.next_cursor
+			}
+			return collected
 		},
 	})
 }
