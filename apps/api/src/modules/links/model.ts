@@ -1,8 +1,24 @@
 import { z } from 'zod'
 import { DeletedRecordSchema, ExpectedVersionQuerySchema } from '../../utils/errors'
-import { NoteSchema } from '../notes/model'
+import { paginatedResponseSchema } from '../../utils/pagination'
+import { NoteSchema, NoteSummarySchema } from '../notes/model'
+import { TaskSchema } from '../tasks/model'
 
 export { ErrorResponseSchema } from '../../utils/errors'
+
+export const LinkedNoteSummarySchema = NoteSummarySchema.extend({
+	link_id: z.uuid(),
+	link_version: z.number().int(),
+})
+
+export const PaginatedLinkedNoteSummariesSchema = paginatedResponseSchema(LinkedNoteSummarySchema)
+
+export const LinkedTaskSchema = TaskSchema.extend({
+	link_id: z.uuid(),
+	link_version: z.number().int(),
+})
+
+export const PaginatedLinkedTasksSchema = paginatedResponseSchema(LinkedTaskSchema)
 
 export const TaskNoteLinkSchema = z.object({
 	id: z.uuid(),
@@ -39,3 +55,7 @@ export type CreateLinkBody = z.infer<typeof CreateLinkBodySchema>
 export type NoteFromTaskResult = z.infer<typeof NoteFromTaskResultSchema>
 export type DeleteLinkQuery = z.infer<typeof DeleteLinkQuerySchema>
 export type DeletedLink = z.infer<typeof DeletedLinkSchema>
+export type LinkedNoteSummary = z.infer<typeof LinkedNoteSummarySchema>
+export type PaginatedLinkedNoteSummaries = z.infer<typeof PaginatedLinkedNoteSummariesSchema>
+export type LinkedTask = z.infer<typeof LinkedTaskSchema>
+export type PaginatedLinkedTasks = z.infer<typeof PaginatedLinkedTasksSchema>

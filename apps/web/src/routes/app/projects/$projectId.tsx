@@ -1,14 +1,46 @@
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from '@not/ui/components/alert-dialog'
 import { Button } from '@not/ui/components/button'
 import { Card, CardHeader } from '@not/ui/components/card'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from '@not/ui/components/dropdown-menu'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@not/ui/components/tabs'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeftIcon, FileTextIcon, KanbanSquareIcon } from 'lucide-react'
+import {
+	ArchiveIcon,
+	ArrowLeftIcon,
+	FileTextIcon,
+	KanbanSquareIcon,
+	MoreHorizontalIcon,
+	PencilIcon,
+	PinIcon,
+	Trash2Icon,
+} from 'lucide-react'
+import * as React from 'react'
 import { ProjectBadges } from '../../../components/entity-badges'
 import { ProjectIcon } from '../../../components/project-icon'
 import { RouteErrorView, RouteNotFoundView, RoutePendingSkeleton } from '../../../components/route-states'
 import { NotesWorkspace } from '../../../features/notes/notes-workspace'
-import { projectDetailQueryOptions } from '../../../features/projects/queries'
+import { ProjectFormOverlay } from '../../../features/projects/project-form-overlay'
+import {
+	projectDetailQueryOptions,
+	useDeleteProjectMutation,
+	useUpdateProjectMutation,
+} from '../../../features/projects/queries'
 import { parseProjectWorkspaceSearch } from '../../../features/tasks/board-utils'
 import { KanbanBoard } from '../../../features/tasks/kanban-board'
 import { TaskDetailOverlay } from '../../../features/tasks/task-detail-overlay'
@@ -32,6 +64,10 @@ function ProjectDetailPage() {
 		...projectDetailQueryOptions(projectId),
 		enabled: isValidProject,
 	})
+	const updateProjectMutation = useUpdateProjectMutation()
+	const deleteProjectMutation = useDeleteProjectMutation()
+	const [editOpen, setEditOpen] = React.useState(false)
+	const [deleteOpen, setDeleteOpen] = React.useState(false)
 
 	if (!isValidProject) {
 		return (
@@ -69,11 +105,10 @@ function ProjectDetailPage() {
 	}
 
 	const project = projectQuery.data
+	const activeTab = search.tab ?? 'board'
 	const iconBoxClassName = project.color
 		? 'flex size-10 shrink-0 items-center justify-center rounded-lg bg-foreground/8 text-tile-foreground'
 		: 'flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground'
-
-	const activeTab = search.tab ?? 'board'
 
 	return (
 		<main className="flex w-full flex-col gap-6 p-4 sm:p-6 lg:p-8">
@@ -101,6 +136,66 @@ function ProjectDetailPage() {
 								createdBy={project.created_by}
 								createdByLabel={project.created_by_label}
 							/>
+							<DropdownMenu>
+								<DropdownMenuTrigger
+									render={
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											aria-label={WEB_STRINGS.projectsManage.moreActions}
+										/>
+									}
+								>
+									<MoreHorizontalIcon className="size-4" aria-hidden="true" />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="end">
+									<DropdownMenuItem onClick={() => setEditOpen(true)}>
+										<PencilIcon className="size-3.5" aria-hidden="true" />
+										<span>{WEB_STRINGS.projectsManage.editAction}</span>
+									</DropdownMenuItem>
+									<DropdownMenuItem
+										onClick={() =>
+											updateProjectMutation.mutate({
+												projectId: project.id,
+												expected_version: project.version,
+												pinned: project.pinned_at === null,
+											})
+										}
+									>
+										<PinIcon className="size-3.5" aria-hidden="true" />
+										<span>
+											{project.pinned_at
+												? WEB_STRINGS.projectsManage.unpinAction
+												: WEB_STRINGS.projectsManage.pinAction}
+										</span>
+									</DropdownMenuItem>
+									{!project.is_inbox ? (
+										<>
+											<DropdownMenuSeparator />
+											<DropdownMenuItem
+												onClick={() =>
+													updateProjectMutation.mutate({
+														projectId: project.id,
+														expected_version: project.version,
+														archived: project.archived_at === null,
+													})
+												}
+											>
+												<ArchiveIcon className="size-3.5" aria-hidden="true" />
+												<span>
+													{project.archived_at
+														? WEB_STRINGS.projectsManage.unarchiveAction
+														: WEB_STRINGS.projectsManage.archiveAction}
+												</span>
+											</DropdownMenuItem>
+											<DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
+												<Trash2Icon className="size-3.5" aria-hidden="true" />
+												<span>{WEB_STRINGS.projectsManage.deleteAction}</span>
+											</DropdownMenuItem>
+										</>
+									) : null}
+								</DropdownMenuContent>
+							</DropdownMenu>
 						</div>
 					</div>
 				</CardHeader>
@@ -180,6 +275,36 @@ function ProjectDetailPage() {
 					})
 				}}
 			/>
+
+			<ProjectFormOverlay mode="edit" project={project} open={editOpen} onOpenChange={setEditOpen} />
+
+			<AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>{WEB_STRINGS.projectsManage.deleteConfirmTitle}</AlertDialogTitle>
+						<AlertDialogDescription>
+							{WEB_STRINGS.projectsManage.deleteConfirmDescription}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>{WEB_STRINGS.projectsManage.cancel}</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() =>
+								deleteProjectMutation.mutate(
+									{ projectId: project.id, expected_version: project.version },
+									{
+										onSuccess: () => {
+											void navigate({ to: '/app' })
+										},
+									},
+								)
+							}
+						>
+							{WEB_STRINGS.projectsManage.confirmDelete}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</main>
 	)
 }

@@ -4,12 +4,18 @@ import { notes, projectMembers, projects, taskNoteLinks, tasks } from '../../db/
 import type { ActorContext } from '../../middleware/auth'
 import { ConflictError, HttpError, versionConflictError } from '../../utils/errors'
 import { findPgError, PG_RAISE_EXCEPTION, PG_UNIQUE_VIOLATION } from '../../utils/pg-errors'
-import type { CreateNoteBody, PaginatedNoteSummaries } from '../notes/model'
+import type { CreateNoteBody } from '../notes/model'
 import { NotesService } from '../notes/service'
 import { assertProjectMember } from '../projects/access'
-import type { PaginatedTasks } from '../tasks/model'
 import { TasksService } from '../tasks/service'
-import type { CreateLinkBody, DeletedLink, NoteFromTaskResult, TaskNoteLink } from './model'
+import type {
+	CreateLinkBody,
+	DeletedLink,
+	NoteFromTaskResult,
+	PaginatedLinkedNoteSummaries,
+	PaginatedLinkedTasks,
+	TaskNoteLink,
+} from './model'
 
 export class LinkNotFoundError extends HttpError {
 	constructor(message = 'Link not found') {
@@ -130,6 +136,19 @@ async function softDeleteActiveLinks(
 		.where(and(targetCondition, isNull(taskNoteLinks.deletedAt)))
 }
 
+function attachLinkMeta<Item extends { id: string }>(
+	items: readonly Item[],
+	linkMetaById: ReadonlyMap<string, { id: string; version: number }>,
+): Array<Item & { link_id: string; link_version: number }> {
+	return items.flatMap((item) => {
+		const linkMeta = linkMetaById.get(item.id)
+		if (!linkMeta) {
+			return []
+		}
+		return [{ ...item, link_id: linkMeta.id, link_version: linkMeta.version }]
+	})
+}
+
 export const LinksService = {
 	getMemberLink: async (
 		db: Db,
@@ -158,10 +177,14 @@ export const LinksService = {
 		userId: string,
 		taskId: string,
 		options: { cursor?: string; limit?: number } = {},
-	): Promise<PaginatedNoteSummaries> => {
+	): Promise<PaginatedLinkedNoteSummaries> => {
 		const task = await TasksService.getMemberTask(db, userId, taskId)
 		const linkRows = await db
-			.select({ noteId: taskNoteLinks.noteId })
+			.select({
+				id: taskNoteLinks.id,
+				noteId: taskNoteLinks.noteId,
+				version: taskNoteLinks.version,
+			})
 			.from(taskNoteLinks)
 			.where(
 				and(
@@ -170,8 +193,16 @@ export const LinksService = {
 					isNull(taskNoteLinks.deletedAt),
 				),
 			)
+		const linkMetaByNoteId = new Map<string, { id: string; version: number }>()
+		for (const linkRow of linkRows) {
+			linkMetaByNoteId.set(linkRow.noteId, { id: linkRow.id, version: linkRow.version })
+		}
 		const noteIds = linkRows.map((linkRow) => linkRow.noteId)
-		return NotesService.listActiveByIdsInProject(db, task.projectId, noteIds, options)
+		const result = await NotesService.listActiveByIdsInProject(db, task.projectId, noteIds, options)
+		return {
+			items: attachLinkMeta(result.items, linkMetaByNoteId),
+			next_cursor: result.next_cursor,
+		}
 	},
 
 	listTasksForNote: async (
@@ -179,10 +210,14 @@ export const LinksService = {
 		userId: string,
 		noteId: string,
 		options: { cursor?: string; limit?: number } = {},
-	): Promise<PaginatedTasks> => {
+	): Promise<PaginatedLinkedTasks> => {
 		const note = await NotesService.getMemberNote(db, userId, noteId)
 		const linkRows = await db
-			.select({ taskId: taskNoteLinks.taskId })
+			.select({
+				id: taskNoteLinks.id,
+				taskId: taskNoteLinks.taskId,
+				version: taskNoteLinks.version,
+			})
 			.from(taskNoteLinks)
 			.where(
 				and(
@@ -191,8 +226,16 @@ export const LinksService = {
 					isNull(taskNoteLinks.deletedAt),
 				),
 			)
+		const linkMetaByTaskId = new Map<string, { id: string; version: number }>()
+		for (const linkRow of linkRows) {
+			linkMetaByTaskId.set(linkRow.taskId, { id: linkRow.id, version: linkRow.version })
+		}
 		const taskIds = linkRows.map((linkRow) => linkRow.taskId)
-		return TasksService.listActiveByIdsInProject(db, note.projectId, taskIds, options)
+		const result = await TasksService.listActiveByIdsInProject(db, note.projectId, taskIds, options)
+		return {
+			items: attachLinkMeta(result.items, linkMetaByTaskId),
+			next_cursor: result.next_cursor,
+		}
 	},
 
 	create: async (db: Db, body: CreateLinkBody, actor: ActorContext): Promise<TaskNoteLink> =>

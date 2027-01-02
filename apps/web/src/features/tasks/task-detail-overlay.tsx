@@ -35,6 +35,7 @@ import {
 	PlusIcon,
 	RefreshCwIcon,
 	Trash2Icon,
+	XIcon,
 } from 'lucide-react'
 import * as React from 'react'
 import { CardColorPicker, type CardColorValue } from '../../components/card-color-picker'
@@ -55,6 +56,7 @@ import {
 	useDeleteTaskMutation,
 	useDuplicateTaskMutation,
 	useLinkTaskNoteMutation,
+	useUnlinkTaskNoteMutation,
 	useUpdateTaskMutation,
 	type WebTaskStatus,
 } from './queries'
@@ -98,6 +100,7 @@ export function TaskDetailOverlay({
 	const deleteTaskMutation = useDeleteTaskMutation(projectId)
 	const createNoteFromTaskMutation = useCreateNoteFromTaskMutation(projectId)
 	const linkTaskNoteMutation = useLinkTaskNoteMutation(projectId)
+	const unlinkTaskNoteMutation = useUnlinkTaskNoteMutation(projectId)
 
 	const [draftTitle, setDraftTitle] = React.useState('')
 	const [draftDescription, setDraftDescription] = React.useState('')
@@ -489,10 +492,26 @@ export function TaskDetailOverlay({
 						) : (
 							<div className="flex flex-col gap-1.5">
 								{(linkedNotesQuery.data ?? []).map((note) => (
-									<div key={note.id}>
+									<div key={note.id} className="flex items-center justify-between gap-2">
 										<Button variant="ghost" size="sm" onClick={() => onOpenNote(note.id)}>
 											<FileTextIcon className="size-3.5" aria-hidden="true" />
 											<span className="truncate">{note.title}</span>
+										</Button>
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											aria-label={`${WEB_STRINGS.taskDetail.unlinkNote}: ${note.title}`}
+											disabled={unlinkTaskNoteMutation.isPending}
+											onClick={() =>
+												unlinkTaskNoteMutation.mutate({
+													link_id: note.link_id,
+													expected_version: note.link_version,
+													task_id: loadedTask.id,
+													note_id: note.id,
+												})
+											}
+										>
+											<XIcon className="size-3.5" aria-hidden="true" />
 										</Button>
 									</div>
 								))}

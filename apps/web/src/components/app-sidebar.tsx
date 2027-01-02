@@ -26,15 +26,18 @@ import {
 	SidebarSeparator,
 } from '@not/ui/components/sidebar'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
 	ChevronsUpDownIcon,
 	ClockIcon,
 	LayoutGridIcon,
 	LogOutIcon,
+	PlusIcon,
 	RefreshCwIcon,
 	SettingsIcon,
 } from 'lucide-react'
+import * as React from 'react'
+import { ProjectFormOverlay } from '../features/projects/project-form-overlay'
 import { projectsListQueryOptions } from '../features/projects/queries'
 import { useSignOut } from '../hooks/use-sign-out'
 import { getAuthClient } from '../lib/auth-client'
@@ -44,10 +47,12 @@ import { BrandMark } from './brand-mark'
 import { ProjectIcon } from './project-icon'
 
 export function AppSidebar() {
+	const navigate = useNavigate()
 	const authClient = getAuthClient()
 	const { data: session } = authClient.useSession()
 	const signOut = useSignOut()
 	const pathname = useRouterState({ select: (state) => state.location.pathname })
+	const [createProjectOpen, setCreateProjectOpen] = React.useState(false)
 
 	const projectsQuery = useQuery(projectsListQueryOptions())
 
@@ -105,9 +110,19 @@ export function AppSidebar() {
 					<SidebarGroupLabel>
 						<div className="flex w-full items-center justify-between gap-2">
 							<span>{WEB_STRINGS.nav.projects}</span>
-							{projectsQuery.data ? (
-								<span className="tabular-nums text-muted-foreground">{projectsQuery.data.length}</span>
-							) : null}
+							<div className="flex items-center gap-1">
+								{projectsQuery.data ? (
+									<span className="tabular-nums text-muted-foreground">{projectsQuery.data.length}</span>
+								) : null}
+								<Button
+									variant="ghost"
+									size="icon-xs"
+									aria-label={WEB_STRINGS.projectsManage.newProject}
+									onClick={() => setCreateProjectOpen(true)}
+								>
+									<PlusIcon className="size-3.5" aria-hidden="true" />
+								</Button>
+							</div>
 						</div>
 					</SidebarGroupLabel>
 					<SidebarGroupContent>
@@ -215,6 +230,17 @@ export function AppSidebar() {
 			</SidebarFooter>
 
 			<SidebarRail />
+			<ProjectFormOverlay
+				mode="create"
+				open={createProjectOpen}
+				onOpenChange={setCreateProjectOpen}
+				onCreated={(created) => {
+					void navigate({
+						to: '/app/projects/$projectId',
+						params: { projectId: created.id },
+					})
+				}}
+			/>
 		</Sidebar>
 	)
 }

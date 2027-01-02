@@ -45,8 +45,8 @@ export function ResponsiveOverlay({
 						<DrawerTitle>{title}</DrawerTitle>
 						{description ? <DrawerDescription>{description}</DrawerDescription> : null}
 					</DrawerHeader>
-					<ScrollArea className="max-h-96">
-						<div className="px-4 pb-2">{children}</div>
+					<ScrollArea className="max-h-96 min-w-0">
+						<div className="min-w-0 px-4 py-1.5">{children}</div>
 					</ScrollArea>
 					{footer ? <DrawerFooter>{footer}</DrawerFooter> : null}
 				</DrawerContent>
@@ -61,8 +61,8 @@ export function ResponsiveOverlay({
 					<DialogTitle>{title}</DialogTitle>
 					{description ? <DialogDescription>{description}</DialogDescription> : null}
 				</DialogHeader>
-				<ScrollArea className="max-h-128">
-					<div className="pr-2">{children}</div>
+				<ScrollArea className="max-h-128 min-w-0">
+					<div className="min-w-0 py-1.5 pl-1.5 pr-3">{children}</div>
 				</ScrollArea>
 				{footer ? <DialogFooter>{footer}</DialogFooter> : null}
 			</DialogContent>

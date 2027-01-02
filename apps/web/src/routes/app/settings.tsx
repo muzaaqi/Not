@@ -6,6 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from '@not/ui/components/toggle-group'
 import { createFileRoute } from '@tanstack/react-router'
 import { CheckIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
 import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-states'
+import { AgentKeysSection } from '../../features/settings/agent-keys-section'
 import { useSignOut } from '../../hooks/use-sign-out'
 import { getAuthClient } from '../../lib/auth-client'
 import { WEB_STRINGS } from '../../lib/strings'
@@ -94,12 +95,7 @@ function SettingsPage() {
 				</CardContent>
 			</Card>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>{WEB_STRINGS.settings.agentKeysTitle}</CardTitle>
-					<CardDescription>{WEB_STRINGS.settings.agentKeysDescription}</CardDescription>
-				</CardHeader>
-			</Card>
+			<AgentKeysSection />
 
 			<Card>
 				<CardHeader>

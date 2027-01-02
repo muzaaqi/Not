@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ClockIcon, FolderKanbanIcon, NotebookPenIcon } from 'lucide-react'
+import * as React from 'react'
 import { RouteErrorView, RoutePendingSkeleton } from '../../components/route-states'
 import {
 	InProgressSection,
@@ -9,6 +10,7 @@ import {
 } from '../../features/overview/overview-sections'
 import { activeTasksQueryOptions, recentNotesQueryOptions } from '../../features/overview/queries'
 import { SummaryTile } from '../../features/overview/summary-tile'
+import { ProjectFormOverlay } from '../../features/projects/project-form-overlay'
 import { projectsListQueryOptions } from '../../features/projects/queries'
 import { WEB_STRINGS } from '../../lib/strings'
 
@@ -21,7 +23,10 @@ export const Route = createFileRoute('/app/')({
 const MAX_PREVIEW_ITEMS = 6
 
 function OverviewPage() {
-	const projectsQuery = useQuery(projectsListQueryOptions())
+	const navigate = useNavigate()
+	const [showArchived, setShowArchived] = React.useState(false)
+	const [createProjectOpen, setCreateProjectOpen] = React.useState(false)
+	const projectsQuery = useQuery(projectsListQueryOptions({ includeArchived: showArchived }))
 	const activeTasksQuery = useQuery(activeTasksQueryOptions())
 	const recentNotesQuery = useQuery(recentNotesQueryOptions())
 
@@ -40,6 +45,7 @@ function OverviewPage() {
 	}
 
 	const projects = projectsQuery.data
+	const activeProjectsCount = projects.filter((project) => project.archived_at === null).length
 	const projectNamesById = new Map(projects.map((project) => [project.id, project.name]))
 	const visibleActiveTasks = activeTasksQuery.data?.items.slice(0, MAX_PREVIEW_ITEMS) ?? []
 	const visibleNotes = recentNotesQuery.data?.items.slice(0, MAX_PREVIEW_ITEMS) ?? []
@@ -69,7 +75,7 @@ function OverviewPage() {
 					tone="lavender"
 					label={WEB_STRINGS.overview.projectCountLabel}
 					icon={<FolderKanbanIcon className="size-4 shrink-0" aria-hidden="true" />}
-					count={projects.length}
+					count={activeProjectsCount}
 					href="#projects"
 				/>
 				<SummaryTile
@@ -88,7 +94,12 @@ function OverviewPage() {
 
 			<div className="grid items-start gap-8 lg:grid-cols-12">
 				<div className="flex flex-col gap-8 lg:col-span-7">
-					<ProjectsSection projects={projects} />
+					<ProjectsSection
+						projects={projects}
+						showArchived={showArchived}
+						onToggleArchived={setShowArchived}
+						onNewProject={() => setCreateProjectOpen(true)}
+					/>
 					<InProgressSection
 						tasks={visibleActiveTasks}
 						isPending={activeTasksQuery.isPending}
@@ -105,6 +116,18 @@ function OverviewPage() {
 					onRetry={() => void recentNotesQuery.refetch()}
 				/>
 			</div>
+
+			<ProjectFormOverlay
+				mode="create"
+				open={createProjectOpen}
+				onOpenChange={setCreateProjectOpen}
+				onCreated={(created) => {
+					void navigate({
+						to: '/app/projects/$projectId',
+						params: { projectId: created.id },
+					})
+				}}
+			/>
 		</main>
 	)
 }

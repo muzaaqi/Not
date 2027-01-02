@@ -9242,6 +9242,13 @@
                           },
                           "version": {
                             "type": "integer"
+                          },
+                          "link_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "link_version": {
+                            "type": "integer"
                           }
                         },
                         "required": [
@@ -9256,7 +9263,9 @@
                           "created_by_label",
                           "created_at",
                           "updated_at",
-                          "version"
+                          "version",
+                          "link_id",
+                          "link_version"
                         ],
                         "additionalProperties": false
                       }
@@ -9922,6 +9931,13 @@
                           },
                           "version": {
                             "type": "integer"
+                          },
+                          "link_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "link_version": {
+                            "type": "integer"
                           }
                         },
                         "required": [
@@ -9937,7 +9953,9 @@
                           "created_by_label",
                           "created_at",
                           "updated_at",
-                          "version"
+                          "version",
+                          "link_id",
+                          "link_version"
                         ],
                         "additionalProperties": false
                       }

@@ -8,9 +8,9 @@ import {
 } from '../../middleware/auth'
 import { PaginationQuerySchema } from '../../utils/pagination'
 import { publishRealtimeChange } from '../../utils/realtime'
-import { CreateNoteBodySchema, NoteParamsSchema, PaginatedNoteSummariesSchema } from '../notes/model'
+import { CreateNoteBodySchema, NoteParamsSchema } from '../notes/model'
 import { NotesService } from '../notes/service'
-import { PaginatedTasksSchema, TaskParamsSchema } from '../tasks/model'
+import { TaskParamsSchema } from '../tasks/model'
 import { TasksService } from '../tasks/service'
 import {
 	CreateLinkBodySchema,
@@ -19,6 +19,8 @@ import {
 	ErrorResponseSchema,
 	LinkParamsSchema,
 	NoteFromTaskResultSchema,
+	PaginatedLinkedNoteSummariesSchema,
+	PaginatedLinkedTasksSchema,
 	TaskNoteLinkSchema,
 } from './model'
 import { LinksService } from './service'
@@ -31,7 +33,7 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				params: TaskParamsSchema,
 				query: PaginationQuerySchema,
 				response: {
-					200: PaginatedNoteSummariesSchema,
+					200: PaginatedLinkedNoteSummariesSchema,
 					401: ErrorResponseSchema,
 					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
@@ -105,7 +107,7 @@ export const linksModule = (acquireDb: DbProvider, options: AuthProviderOptions 
 				params: NoteParamsSchema,
 				query: PaginationQuerySchema,
 				response: {
-					200: PaginatedTasksSchema,
+					200: PaginatedLinkedTasksSchema,
 					401: ErrorResponseSchema,
 					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,

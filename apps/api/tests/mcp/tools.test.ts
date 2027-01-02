@@ -149,8 +149,26 @@ function makeStubServices(overrides: Partial<McpToolServices> = {}): McpToolServ
 			created_by_label: null,
 			created_at: baseNoteRow.createdAt.toISOString(),
 		}),
-		listNotesForTask: async () => ({ items: [makeWireNoteSummary()], next_cursor: null }),
-		listTasksForNote: async () => ({ items: [makeWireTask()], next_cursor: null }),
+		listNotesForTask: async () => ({
+			items: [
+				{
+					...makeWireNoteSummary(),
+					link_id: '5f2b8c1e-0b5a-4f0e-9d49-6f1c1f100099',
+					link_version: 1,
+				},
+			],
+			next_cursor: null,
+		}),
+		listTasksForNote: async () => ({
+			items: [
+				{
+					...makeWireTask(),
+					link_id: '5f2b8c1e-0b5a-4f0e-9d49-6f1c1f100098',
+					link_version: 1,
+				},
+			],
+			next_cursor: null,
+		}),
 		search: async () => ({ items: [] }),
 		...overrides,
 	}
@@ -255,7 +273,16 @@ describe('MCP read tools', () => {
 			{ note_id: baseNoteRow.id },
 			makeStubServices({
 				...services,
-				listTasksForNote: async () => ({ items: [makeWireTask()], next_cursor: 'more-tasks' }),
+				listTasksForNote: async () => ({
+					items: [
+						{
+							...makeWireTask(),
+							link_id: '5f2b8c1e-0b5a-4f0e-9d49-6f1c1f100098',
+							link_version: 1,
+						},
+					],
+					next_cursor: 'more-tasks',
+				}),
 			}),
 		)
 		expect(result.isError).toBeUndefined()
@@ -381,7 +408,13 @@ describe('MCP read tools', () => {
 			}),
 			getTask: async () => makeWireTask({ description: oversizedDescription }),
 			listTasksForNote: async () => ({
-				items: [makeWireTask({ description: oversizedDescription })],
+				items: [
+					{
+						...makeWireTask({ description: oversizedDescription }),
+						link_id: '5f2b8c1e-0b5a-4f0e-9d49-6f1c1f100098',
+						link_version: 1,
+					},
+				],
 				next_cursor: null,
 			}),
 		})
@@ -458,7 +491,16 @@ describe('MCP read tools', () => {
 			{ task_id: baseTaskRow.id },
 			makeStubServices({
 				listTasks: async () => ({ items: [makeWireTask()], next_cursor: 'more-subtasks' }),
-				listNotesForTask: async () => ({ items: [makeWireNoteSummary()], next_cursor: 'more-notes' }),
+				listNotesForTask: async () => ({
+					items: [
+						{
+							...makeWireNoteSummary(),
+							link_id: '5f2b8c1e-0b5a-4f0e-9d49-6f1c1f100099',
+							link_version: 1,
+						},
+					],
+					next_cursor: 'more-notes',
+				}),
 			}),
 		)
 		expect(result.isError).toBeUndefined()
