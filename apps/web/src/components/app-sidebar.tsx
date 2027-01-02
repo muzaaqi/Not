@@ -1,3 +1,4 @@
+import { Avatar, AvatarFallback, AvatarImage } from '@not/ui/components/avatar'
 import { Badge } from '@not/ui/components/badge'
 import { Button } from '@not/ui/components/button'
 import {
@@ -172,19 +173,10 @@ export function AppSidebar() {
 				</SidebarMenu>
 				<SidebarSeparator />
 				<div className="flex items-center gap-2.5 px-2 py-1.5 group-data-[collapsible=icon]:hidden">
-					{session?.user.image ? (
-						<img
-							src={session.user.image}
-							alt={userDisplayName}
-							width={28}
-							height={28}
-							className="size-7 shrink-0 rounded-full object-cover"
-						/>
-					) : (
-						<span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
-							{userInitial}
-						</span>
-					)}
+					<Avatar size="sm">
+						{session?.user.image ? <AvatarImage src={session.user.image} alt={userDisplayName} /> : null}
+						<AvatarFallback>{userInitial}</AvatarFallback>
+					</Avatar>
 					<div className="flex min-w-0 flex-col">
 						<span className="truncate text-xs font-medium">{userDisplayName}</span>
 						{userEmail && userEmail !== userDisplayName ? (

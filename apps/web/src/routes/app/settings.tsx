@@ -1,3 +1,4 @@
+import { Avatar, AvatarFallback, AvatarImage } from '@not/ui/components/avatar'
 import { Button } from '@not/ui/components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@not/ui/components/card'
 import { useTheme } from '@not/ui/components/theme-provider'
@@ -44,7 +45,13 @@ function SettingsPage() {
 				</CardHeader>
 				<CardContent>
 					<div className="flex flex-wrap items-center justify-between gap-4">
-						<span className="text-sm font-medium">{userDisplayName}</span>
+						<div className="flex min-w-0 items-center gap-3">
+							<Avatar>
+								{session?.user.image ? <AvatarImage src={session.user.image} alt={userDisplayName} /> : null}
+								<AvatarFallback>{userDisplayName.charAt(0).toUpperCase()}</AvatarFallback>
+							</Avatar>
+							<span className="truncate text-sm font-medium">{userDisplayName}</span>
+						</div>
 						<Button variant="outline" onClick={() => void signOut()}>
 							<LogOutIcon className="size-4" />
 							{WEB_STRINGS.settings.signOut}
