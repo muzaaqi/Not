@@ -1,0 +1,100 @@
+export const WEB_STRINGS = {
+	appName: 'Not',
+	brandMark: 'N',
+	landing: {
+		title: 'Not',
+		headline: 'Tasks, notes, and diagrams for people and their AI agents.',
+		subtitle:
+			'Organize every project with a calm kanban board, structured Markdown notes, and a built-in MCP server that restores context in any session.',
+		signIn: 'Sign in',
+		getStarted: 'Get started',
+		openApp: 'Open app',
+		features: [
+			{
+				title: 'Projects and kanban',
+				description:
+					'Track work by project with clear status columns, subtasks, and optimistic conflict checks.',
+			},
+			{
+				title: 'Markdown notes and diagrams',
+				description:
+					'Write linked notes with Mermaid diagrams and keep one context note per project for quick orientation.',
+			},
+			{
+				title: 'Built for AI agents',
+				description:
+					'Connect assistants through MCP with scoped permissions, explicit attribution, and soft deletes.',
+			},
+		],
+		footer: 'Calm workspace for humans and AI agents.',
+	},
+	login: {
+		title: 'Sign in to Not',
+		subtitle: 'Continue with your Google account to open your workspace.',
+		continueWithGoogle: 'Continue with Google',
+		signingIn: 'Redirecting to Google...',
+		errorGeneric: 'Sign in could not be completed. Please try again.',
+		backToHome: 'Back to home',
+	},
+	nav: {
+		overview: 'Overview',
+		projects: 'Projects',
+		settings: 'Settings',
+		signOut: 'Sign out',
+		toggleSidebar: 'Toggle sidebar',
+		toggleTheme: 'Toggle theme',
+	},
+	sidebar: {
+		loadingProjects: 'Loading projects',
+		emptyProjects: 'No projects yet.',
+		errorProjects: 'Could not load projects.',
+		retry: 'Retry',
+		userFallback: 'Account',
+	},
+	overview: {
+		title: 'Overview',
+		subtitle: 'Select a project to review its workspace.',
+		projectCountLabel: 'Active projects',
+		emptyTitle: 'No projects yet',
+		emptyDescription: 'Projects created in Not appear here.',
+		errorTitle: 'Could not load projects',
+		pinnedBadge: 'Pinned',
+		inboxBadge: 'Inbox',
+	},
+	project: {
+		notFoundTitle: 'Project not found',
+		notFoundDescription: 'This project does not exist or you do not have access to it.',
+		errorTitle: 'Could not load project',
+		pinnedBadge: 'Pinned',
+		archivedBadge: 'Archived',
+		inboxBadge: 'Inbox',
+		phasePlaceholderTitle: 'Board and notes coming next',
+		phasePlaceholderDescription:
+			'Kanban tasks, Markdown notes, and linked context arrive in the next web phase.',
+		backToOverview: 'Back to overview',
+	},
+	settings: {
+		title: 'Settings',
+		subtitle: 'Manage your account and appearance preferences.',
+		accountTitle: 'Account',
+		appearanceTitle: 'Appearance',
+		appearanceDescription: 'Choose how Not looks on this browser.',
+		themeSystem: 'System',
+		themeLight: 'Light',
+		themeDark: 'Dark',
+		agentKeysTitle: 'Agent API keys',
+		agentKeysDescription: 'API key management for the web client arrives in an upcoming phase.',
+		connectedAppsTitle: 'Connected apps',
+		connectedAppsDescription: 'OAuth connection controls arrive in an upcoming phase.',
+		signOut: 'Sign out',
+	},
+	errors: {
+		genericTitle: 'Something went wrong',
+		genericMessage: 'An unexpected error occurred. Try again.',
+		requestFailed: 'Request failed',
+		retry: 'Retry',
+		notFoundTitle: 'Page not found',
+		notFoundDescription: 'The page you requested does not exist.',
+		goHome: 'Go to overview',
+	},
+} as const

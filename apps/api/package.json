@@ -3,7 +3,7 @@
 	"version": "1.0.50",
 	"exports": {
 		"./app-type": {
-			"types": "./src/app.ts"
+			"types": "./src/app-type.ts"
 		}
 	},
 	"scripts": {
