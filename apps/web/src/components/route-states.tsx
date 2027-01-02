@@ -91,7 +91,9 @@ export function RouteNotFoundView({
 					<EmptyDescription>{description}</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					<Button render={<Link to={actionTo} />}>{actionLabel}</Button>
+					<Button nativeButton={false} render={<Link to={actionTo} />}>
+						{actionLabel}
+					</Button>
 				</EmptyContent>
 			</Empty>
 		</div>

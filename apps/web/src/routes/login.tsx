@@ -88,7 +88,7 @@ function LoginPage() {
 					</CardContent>
 				</Card>
 				<div className="flex justify-center">
-					<Button variant="ghost" size="sm" render={<Link to="/" />}>
+					<Button variant="ghost" size="sm" nativeButton={false} render={<Link to="/" />}>
 						<ArrowLeftIcon className="size-4" />
 						{WEB_STRINGS.login.backToHome}
 					</Button>

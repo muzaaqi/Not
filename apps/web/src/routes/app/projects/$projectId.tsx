@@ -49,7 +49,7 @@ function ProjectDetailPage() {
 	return (
 		<main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
 			<div>
-				<Button variant="ghost" size="sm" render={<Link to="/app" />}>
+				<Button variant="ghost" size="sm" nativeButton={false} render={<Link to="/app" />}>
 					<ArrowLeftIcon className="size-4" />
 					{WEB_STRINGS.project.backToOverview}
 				</Button>

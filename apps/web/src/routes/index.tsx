@@ -28,12 +28,12 @@ function LandingPage() {
 						<span className="text-base font-semibold tracking-tight">{WEB_STRINGS.appName}</span>
 					</Link>
 					{isAuthenticated ? (
-						<Button size="sm" render={<Link to="/app" />}>
+						<Button size="sm" nativeButton={false} render={<Link to="/app" />}>
 							{WEB_STRINGS.landing.openApp}
 							<ArrowRightIcon className="size-4" />
 						</Button>
 					) : (
-						<Button variant="outline" size="sm" render={<Link to="/login" />}>
+						<Button variant="outline" size="sm" nativeButton={false} render={<Link to="/login" />}>
 							{WEB_STRINGS.landing.signIn}
 						</Button>
 					)}
@@ -50,12 +50,12 @@ function LandingPage() {
 					</p>
 					<div className="flex flex-wrap items-center gap-3 pt-2">
 						{isAuthenticated ? (
-							<Button size="lg" render={<Link to="/app" />}>
+							<Button size="lg" nativeButton={false} render={<Link to="/app" />}>
 								{WEB_STRINGS.landing.openApp}
 								<ArrowRightIcon className="size-4" />
 							</Button>
 						) : (
-							<Button size="lg" render={<Link to="/login" />}>
+							<Button size="lg" nativeButton={false} render={<Link to="/login" />}>
 								{WEB_STRINGS.landing.getStarted}
 								<ArrowRightIcon className="size-4" />
 							</Button>
