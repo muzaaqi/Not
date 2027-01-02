@@ -1,7 +1,7 @@
 name: not_mobile
 description: "Not: tasks and notes for people and their agents"
 publish_to: "none"
-version: 0.1.0-beta.7+7
+version: 0.1.0-beta.8+8
 
 environment:
   sdk: ^3.14.4
