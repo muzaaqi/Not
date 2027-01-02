@@ -9,39 +9,38 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/theme.dart';
 
 Map<String, TextStyle> _buildHighlightTheme(
-  ColorScheme scheme,
-  NotColors notColors,
+  NotCodePalette palette,
   TextStyle baseStyle,
 ) {
   return <String, TextStyle>{
-    'root': baseStyle.copyWith(color: scheme.onSurface),
+    'root': baseStyle.copyWith(color: palette.foreground),
     'comment': baseStyle.copyWith(
-      color: scheme.onSurfaceVariant,
+      color: palette.muted,
       fontStyle: FontStyle.italic,
     ),
     'quote': baseStyle.copyWith(
-      color: scheme.onSurfaceVariant,
+      color: palette.muted,
       fontStyle: FontStyle.italic,
     ),
     'keyword': baseStyle.copyWith(
-      color: scheme.primary,
+      color: palette.keyword,
       fontWeight: FontWeight.w600,
     ),
-    'selector-tag': baseStyle.copyWith(color: scheme.primary),
-    'literal': baseStyle.copyWith(color: scheme.tertiary),
-    'symbol': baseStyle.copyWith(color: scheme.tertiary),
-    'string': baseStyle.copyWith(color: notColors.successSoftForeground),
-    'attr': baseStyle.copyWith(color: notColors.warningSoftForeground),
-    'attribute': baseStyle.copyWith(color: notColors.warningSoftForeground),
-    'number': baseStyle.copyWith(color: scheme.secondary),
-    'type': baseStyle.copyWith(color: scheme.tertiary),
-    'class': baseStyle.copyWith(color: scheme.tertiary),
-    'title': baseStyle.copyWith(color: scheme.primary),
-    'function': baseStyle.copyWith(color: scheme.primary),
-    'built_in': baseStyle.copyWith(color: scheme.secondary),
-    'variable': baseStyle.copyWith(color: scheme.onSurface),
-    'deletion': baseStyle.copyWith(color: scheme.error),
-    'addition': baseStyle.copyWith(color: notColors.successSoftForeground),
+    'selector-tag': baseStyle.copyWith(color: palette.keyword),
+    'literal': baseStyle.copyWith(color: palette.type),
+    'symbol': baseStyle.copyWith(color: palette.type),
+    'string': baseStyle.copyWith(color: palette.string),
+    'attr': baseStyle.copyWith(color: palette.attribute),
+    'attribute': baseStyle.copyWith(color: palette.attribute),
+    'number': baseStyle.copyWith(color: palette.number),
+    'type': baseStyle.copyWith(color: palette.type),
+    'class': baseStyle.copyWith(color: palette.type),
+    'title': baseStyle.copyWith(color: palette.keyword),
+    'function': baseStyle.copyWith(color: palette.keyword),
+    'built_in': baseStyle.copyWith(color: palette.number),
+    'variable': baseStyle.copyWith(color: palette.foreground),
+    'deletion': baseStyle.copyWith(color: palette.deletion),
+    'addition': baseStyle.copyWith(color: palette.string),
   };
 }
 
@@ -79,11 +78,13 @@ class MarkdownCodeBlock extends StatefulWidget {
     required this.code,
     this.language,
     required this.enableLigatures,
+    this.themePreset = CodeThemePreset.appTheme,
   });
 
   final String code;
   final String? language;
   final bool enableLigatures;
+  final CodeThemePreset themePreset;
 
   @override
   State<MarkdownCodeBlock> createState() => _MarkdownCodeBlockState();
@@ -132,8 +133,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
 
   List<InlineSpan> _buildHighlightedSpans(
     TextStyle baseStyle,
-    ColorScheme scheme,
-    NotColors notColors,
+    NotCodePalette palette,
   ) {
     final rawLanguage = widget.language?.trim().toLowerCase();
     if (rawLanguage == null || rawLanguage.isEmpty) {
@@ -141,7 +141,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     }
     try {
       final result = highlight.parse(widget.code, language: rawLanguage);
-      final theme = _buildHighlightTheme(scheme, notColors, baseStyle);
+      final theme = _buildHighlightTheme(palette, baseStyle);
       final spans = _nodesToSpans(result.nodes, theme, baseStyle);
       if (spans.isEmpty) {
         return <InlineSpan>[TextSpan(text: widget.code, style: baseStyle)];
@@ -157,22 +157,24 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     final scheme = context.colorScheme;
     final notColors = context.notColors;
     final textTheme = context.textTheme;
+    final palette = NotCodePalette.resolve(
+      widget.themePreset,
+      scheme: scheme,
+      notColors: notColors,
+    );
     final codeStyle = NotTypography.monoStyle(
       textTheme.bodySmall,
       enableLigatures: widget.enableLigatures,
-      color: scheme.onSurface,
+      color: palette.foreground,
     );
 
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(vertical: NotSpacing.xs),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
+        color: palette.background,
         borderRadius: BorderRadius.circular(NotRadius.lg),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-          width: NotBorder.width,
-        ),
+        border: Border.all(color: palette.border, width: NotBorder.width),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,13 +186,13 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
               right: NotSpacing.xxs,
             ),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
+              color: palette.headerBackground,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(NotRadius.lg),
               ),
               border: Border(
                 bottom: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  color: palette.border,
                   width: NotBorder.width,
                 ),
               ),
@@ -201,7 +203,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
                   child: Text(
                     _normalizeLanguageLabel(widget.language),
                     style: textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                      color: palette.muted,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -218,9 +220,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
                     icon: Icon(
                       _copied ? LucideIcons.check : LucideIcons.copy,
                       size: NotIconSize.sm,
-                      color: _copied
-                          ? notColors.successSoftForeground
-                          : scheme.onSurfaceVariant,
+                      color: _copied ? palette.string : palette.muted,
                     ),
                     onPressed: _copyCode,
                   ),
@@ -235,11 +235,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
               child: Text.rich(
                 TextSpan(
                   style: codeStyle,
-                  children: _buildHighlightedSpans(
-                    codeStyle,
-                    scheme,
-                    notColors,
-                  ),
+                  children: _buildHighlightedSpans(codeStyle, palette),
                 ),
               ),
             ),

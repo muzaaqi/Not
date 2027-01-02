@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/settings/code_ligatures_provider.dart';
+import '../../../core/settings/code_theme_preset_provider.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../../core/theme/theme.dart';
@@ -830,6 +831,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                             markdown: _bodyController.text,
                             enableLigatures: ref.watch(
                               codeLigaturesSettingProvider,
+                            ),
+                            codeThemePreset: ref.watch(
+                              codeThemePresetSettingProvider,
                             ),
                             onWikiLinkTap: (target) =>
                                 _handleWikiLinkTap(target, projectNotesAsync),

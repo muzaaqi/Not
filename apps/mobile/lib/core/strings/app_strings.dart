@@ -421,6 +421,13 @@ abstract final class AppStrings {
   static const String calloutWarningLabel = 'Warning';
   static const String calloutCautionLabel = 'Caution';
   static const String closeImageViewerLabel = 'Close image viewer';
+  static const String settingsCodeThemeTitle = 'Code theme';
+  static const String codeThemeAppDefault = 'App theme';
+  static const String codeThemeOneDark = 'One Dark';
+  static const String codeThemeGithubDark = 'GitHub Dark';
+  static const String codeThemeGithubLight = 'GitHub Light';
+  static const String codeThemeCatppuccinMocha = 'Catppuccin Mocha';
+  static const String codeThemeCatppuccinLatte = 'Catppuccin Latte';
   static const String appUpdatesSection = 'App updates';
   static const String appVersionLabel = 'Version';
   static const String checkForUpdates = 'Check for updates';

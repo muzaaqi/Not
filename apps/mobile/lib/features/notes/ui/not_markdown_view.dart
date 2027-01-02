@@ -36,9 +36,13 @@ class _WikiLinkSyntax extends md.InlineSyntax {
 }
 
 class _MermaidCodeBlockBuilder extends MarkdownElementBuilder {
-  _MermaidCodeBlockBuilder({required this.enableLigatures});
+  _MermaidCodeBlockBuilder({
+    required this.enableLigatures,
+    required this.codeThemePreset,
+  });
 
   final bool enableLigatures;
+  final CodeThemePreset codeThemePreset;
 
   @override
   bool isBlockElement() => true;
@@ -75,6 +79,7 @@ class _MermaidCodeBlockBuilder extends MarkdownElementBuilder {
       code: targetElement.textContent.trimRight(),
       language: language,
       enableLigatures: enableLigatures,
+      themePreset: codeThemePreset,
     );
   }
 }
@@ -195,6 +200,7 @@ class NotMarkdownView extends StatelessWidget {
     super.key,
     required this.markdown,
     this.enableLigatures = true,
+    this.codeThemePreset = CodeThemePreset.appTheme,
     this.onWikiLinkTap,
     this.onExternalLinkTap,
     this.onAnchorTap,
@@ -204,6 +210,7 @@ class NotMarkdownView extends StatelessWidget {
 
   final String markdown;
   final bool enableLigatures;
+  final CodeThemePreset codeThemePreset;
   final ValueChanged<String>? onWikiLinkTap;
   final ValueChanged<String>? onExternalLinkTap;
   final ValueChanged<String>? onAnchorTap;
@@ -393,7 +400,10 @@ class NotMarkdownView extends StatelessWidget {
           );
         },
         builders: <String, MarkdownElementBuilder>{
-          'pre': _MermaidCodeBlockBuilder(enableLigatures: enableLigatures),
+          'pre': _MermaidCodeBlockBuilder(
+            enableLigatures: enableLigatures,
+            codeThemePreset: codeThemePreset,
+          ),
           'code': _InlineCodeBuilder(enableLigatures: enableLigatures),
           'blockquote': _CalloutBlockBuilder(),
           'wikilink': _WikiLinkBuilder(onWikiLinkTap: onWikiLinkTap),

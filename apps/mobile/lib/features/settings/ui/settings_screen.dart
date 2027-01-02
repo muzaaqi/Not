@@ -12,6 +12,7 @@ import '../../../core/api/api_error.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/settings/code_ligatures_provider.dart';
+import '../../../core/settings/code_theme_preset_provider.dart';
 import '../../../core/settings/swipe_actions_provider.dart';
 import '../../../core/settings/theme_mode_provider.dart';
 import '../../../core/strings/app_strings.dart';
@@ -28,6 +29,17 @@ import '../providers/app_update_providers.dart';
 import '../providers/oauth_connections_provider.dart';
 import '../providers/settings_providers.dart';
 import 'app_update_sheet.dart';
+
+String _codeThemeLabel(CodeThemePreset preset) {
+  return switch (preset) {
+    CodeThemePreset.appTheme => AppStrings.codeThemeAppDefault,
+    CodeThemePreset.oneDark => AppStrings.codeThemeOneDark,
+    CodeThemePreset.githubDark => AppStrings.codeThemeGithubDark,
+    CodeThemePreset.githubLight => AppStrings.codeThemeGithubLight,
+    CodeThemePreset.catppuccinMocha => AppStrings.codeThemeCatppuccinMocha,
+    CodeThemePreset.catppuccinLatte => AppStrings.codeThemeCatppuccinLatte,
+  };
+}
 
 String _projectSwipeLabel(ProjectSwipeAction action) {
   return switch (action) {
@@ -514,26 +526,56 @@ class SettingsScreen extends ConsumerWidget {
             borderColor: scheme.outlineVariant.withValues(alpha: 0.6),
             showShadow: false,
             padding: EdgeInsets.zero,
-            child: SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: NotSpacing.lg,
-                vertical: NotSpacing.xs,
-              ),
-              title: const Text(AppStrings.settingsCodeLigaturesTitle),
-              subtitle: Text(
-                AppStrings.settingsCodeLigaturesSubtitle,
-                style: NotTypography.monoStyle(
-                  textTheme.bodySmall,
-                  enableLigatures: ref.watch(codeLigaturesSettingProvider),
-                  color: scheme.onSurfaceVariant,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: NotSpacing.lg,
+                    vertical: NotSpacing.xs,
+                  ),
+                  title: const Text(AppStrings.settingsCodeLigaturesTitle),
+                  subtitle: Text(
+                    AppStrings.settingsCodeLigaturesSubtitle,
+                    style: NotTypography.monoStyle(
+                      textTheme.bodySmall,
+                      enableLigatures: ref.watch(codeLigaturesSettingProvider),
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  value: ref.watch(codeLigaturesSettingProvider),
+                  onChanged: (value) {
+                    ref
+                        .read(codeLigaturesSettingProvider.notifier)
+                        .setEnabled(value);
+                  },
                 ),
-              ),
-              value: ref.watch(codeLigaturesSettingProvider),
-              onChanged: (value) {
-                ref
-                    .read(codeLigaturesSettingProvider.notifier)
-                    .setEnabled(value);
-              },
+                Divider(
+                  height: NotBorder.width,
+                  indent: NotSpacing.lg,
+                  endIndent: NotSpacing.lg,
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
+                ),
+                _SettingsActionRow(
+                  label: AppStrings.settingsCodeThemeTitle,
+                  value: _codeThemeLabel(
+                    ref.watch(codeThemePresetSettingProvider),
+                  ),
+                  onTap: () => _pickSwipeAction<CodeThemePreset>(
+                    context: context,
+                    title: AppStrings.settingsCodeThemeTitle,
+                    options: CodeThemePreset.values,
+                    selected: ref.read(codeThemePresetSettingProvider),
+                    labelOf: _codeThemeLabel,
+                    iconOf: (_) => LucideIcons.palette,
+                    onSelected: (preset) {
+                      ref
+                          .read(codeThemePresetSettingProvider.notifier)
+                          .setPreset(preset);
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: NotSpacing.xl),
