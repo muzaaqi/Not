@@ -59,7 +59,7 @@ void main() {
     },
   );
 
-  testWidgets('inline code renders with JetBrainsMono', (tester) async {
+  testWidgets('inline code renders inline with JetBrainsMono', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: NotTheme.light(),
@@ -69,8 +69,23 @@ void main() {
       ),
     );
 
-    final codeText = tester.widget<Text>(find.text('const x = 1'));
-    expect(codeText.style?.fontFamily, 'JetBrainsMono');
+    final richText = tester.widget<RichText>(
+      find.textContaining('const x = 1', findRichText: true),
+    );
+    final rootSpan = richText.text as TextSpan;
+    TextSpan? codeSpan;
+    void findSpan(InlineSpan span) {
+      if (span is TextSpan) {
+        if (span.text == 'const x = 1') {
+          codeSpan = span;
+          return;
+        }
+        span.children?.forEach(findSpan);
+      }
+    }
+
+    findSpan(rootSpan);
+    expect(codeSpan?.style?.fontFamily, 'JetBrainsMono');
   });
 
   testWidgets(

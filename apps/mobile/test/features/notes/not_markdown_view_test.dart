@@ -109,11 +109,11 @@ flowchart TD
       );
 
       expect(find.byType(Math), findsNothing);
-      expect(find.text(r'$x$'), findsOneWidget);
+      expect(find.textContaining(r'$x$', findRichText: true), findsOneWidget);
     },
   );
 
-  testWidgets('ensures interactive checkbox tap target is at least 48dp', (
+  testWidgets('renders interactive checkbox with Semantics button', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -129,10 +129,11 @@ flowchart TD
     );
 
     final checkboxFinder = find.byWidgetPredicate(
-      (widget) => widget is Semantics && widget.properties.checked == false,
+      (widget) =>
+          widget is Semantics &&
+          widget.properties.checked == false &&
+          widget.properties.button == true,
     );
-    final size = tester.getSize(checkboxFinder.first);
-    expect(size.width, greaterThanOrEqualTo(NotSizes.minTouchTarget));
-    expect(size.height, greaterThanOrEqualTo(NotSizes.minTouchTarget));
+    expect(checkboxFinder, findsOneWidget);
   });
 }

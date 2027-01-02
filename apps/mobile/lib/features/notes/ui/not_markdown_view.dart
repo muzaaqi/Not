@@ -84,45 +84,6 @@ class _MermaidCodeBlockBuilder extends MarkdownElementBuilder {
   }
 }
 
-class _InlineCodeBuilder extends MarkdownElementBuilder {
-  _InlineCodeBuilder({required this.enableLigatures});
-
-  final bool enableLigatures;
-
-  @override
-  Widget? visitElementAfterWithContext(
-    BuildContext context,
-    md.Element element,
-    TextStyle? preferredStyle,
-    TextStyle? parentStyle,
-  ) {
-    final text = element.textContent;
-    if (text.contains('\n')) {
-      return null;
-    }
-    final scheme = context.colorScheme;
-    final textTheme = context.textTheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: NotSpacing.xs,
-        vertical: NotSpacing.xxs,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NotRadius.sm),
-      ),
-      child: Text(
-        text,
-        style: NotTypography.monoStyle(
-          textTheme.bodySmall,
-          enableLigatures: enableLigatures,
-          color: scheme.onSurface,
-        ),
-      ),
-    );
-  }
-}
-
 class _CalloutBlockBuilder extends MarkdownElementBuilder {
   @override
   bool isBlockElement() => true;
@@ -312,37 +273,16 @@ class NotMarkdownView extends StatelessWidget {
 
     return MarkdownStyleSheet(
       p: body,
-      pPadding: const EdgeInsets.only(bottom: NotSpacing.xs),
-      blockSpacing: NotSpacing.md,
-      listIndent: NotSizes.minTouchTarget,
       a: body?.copyWith(
         color: scheme.primary,
         decoration: TextDecoration.underline,
       ),
       h1: textTheme.headlineMedium?.copyWith(color: scheme.onSurface),
-      h1Padding: const EdgeInsets.only(
-        top: NotSpacing.md,
-        bottom: NotSpacing.xs,
-      ),
       h2: textTheme.headlineSmall?.copyWith(color: scheme.onSurface),
-      h2Padding: const EdgeInsets.only(
-        top: NotSpacing.md,
-        bottom: NotSpacing.xs,
-      ),
       h3: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
-      h3Padding: const EdgeInsets.only(
-        top: NotSpacing.sm,
-        bottom: NotSpacing.xxs,
-      ),
       h4: textTheme.titleMedium?.copyWith(color: scheme.onSurface),
-      h4Padding: const EdgeInsets.only(
-        top: NotSpacing.sm,
-        bottom: NotSpacing.xxs,
-      ),
       h5: textTheme.titleSmall?.copyWith(color: scheme.onSurface),
-      h5Padding: const EdgeInsets.only(top: NotSpacing.xs),
       h6: textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
-      h6Padding: const EdgeInsets.only(top: NotSpacing.xs),
       code: code,
       codeblockPadding: EdgeInsets.zero,
       codeblockDecoration: const BoxDecoration(),
@@ -439,12 +379,9 @@ class NotMarkdownView extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(NotRadius.sm),
               onTap: () => onChecklistToggle!(currentIndex),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: NotSizes.minTouchTarget,
-                  minHeight: NotSizes.minTouchTarget,
-                ),
-                child: Center(child: icon),
+              child: Padding(
+                padding: const EdgeInsets.only(right: NotSpacing.xs),
+                child: icon,
               ),
             ),
           );
@@ -473,7 +410,6 @@ class NotMarkdownView extends StatelessWidget {
             enableLigatures: enableLigatures,
             codeThemePreset: codeThemePreset,
           ),
-          'code': _InlineCodeBuilder(enableLigatures: enableLigatures),
           'blockquote': _CalloutBlockBuilder(),
           'table': _ScrollableTableBuilder(),
           'wikilink': _WikiLinkBuilder(onWikiLinkTap: onWikiLinkTap),
